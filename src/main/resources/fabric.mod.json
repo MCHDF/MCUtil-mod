@@ -1,0 +1,37 @@
+{
+	"schemaVersion": 1,
+	"id": "mcutil",
+	"version": "${version}",
+	"name": "MCUtil",
+	"description": "Minecraft utility mod.",
+	"authors": [
+		"MCHDF"
+	],
+	"contact": {
+		"sources": "https://github.com/MCHDF/MCUtil-mod"
+	},
+	"license": "All-Rights-Reserved",
+	"icon": "assets/mcutil/icon.png",
+	"environment": "*",
+	"entrypoints": {
+		"main": [
+			"io.github.mchdf.mcutil.MCUtil"
+		],
+		"client": [
+			"io.github.mchdf.mcutil.client.MCUtilClient"
+		]
+	},
+	"mixins": [
+		"mcutil.mixins.json",
+		{
+			"config": "mcutil.client.mixins.json",
+			"environment": "client"
+		}
+	],
+	"depends": {
+		"fabricloader": ">=0.20.1",
+		"minecraft": "~26.3",
+		"java": ">=25",
+		"fabric-api": "*"
+	}
+}
