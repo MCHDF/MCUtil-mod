@@ -19,6 +19,8 @@ public final class HudModel {
 	private static final double FLASH = .35;
 	/** At this share of the HP the heartbeat starts. */
 	private static final double LOW = .3;
+	/** The rows of the relic's slot. */
+	private static final int SHADE = 20;
 
 	private Wire.@Nullable Hud said;
 	private double saidAt;
@@ -41,6 +43,8 @@ public final class HudModel {
 		}
 		if (hud.relic() != null && hud.relic().cooldown() > 0) {
 			readyAt = now + hud.relic().cooldown();
+		} else if (said != null && full(hud.relic()) && !full(said.relic())) {
+			readyAt = now;
 		}
 		said = hud;
 		saidAt = now;
@@ -106,13 +110,24 @@ public final class HudModel {
 		return Math.min(1 - share(), absorption / maxHealth);
 	}
 
+	/** Whether it has cells and all of them are full. */
+	private static boolean full(Wire.@Nullable Relic relic) {
+		return relic != null && relic.chargeOf() > 0 && relic.charge() >= relic.chargeOf();
+	}
+
+	/** How many rows of the relic's slot are dark: its wait, or the cells that are still empty. */
+	private static int shade(Wire.Relic relic, double left) {
+		double dark = relic.spent() ? 1 : left > 0 ? left / relic.cooldownOf() : relic.chargeOf() > 0 ? 1 - (double) relic.charge() / relic.chargeOf() : 0;
+		return (int) Math.round(SHADE * Math.min(1, dark));
+	}
+
 	public Look look(List<String> keys, double now) {
 		Wire.Relic relic = said == null ? null : said.relic();
 		double left = relic == null ? 0 : Math.max(0, relic.cooldown() - (now - saidAt));
-		boolean ready = relic != null && left <= 0 && !relic.spent();
-		int shade = ready || relic == null ? 0 : relic.spent() ? 20 : (int) Math.round(20 * Math.min(1, left / relic.cooldownOf()));
+		boolean ready = relic != null && left <= 0 && !relic.spent() && relic.charge() >= relic.chargeOf();
 		return new Look(keys, Arrays.asList(slot(0), slot(1), slot(2), slot(3)), now < pressedUntil ? pressed : -1, waiting(now),
-				relic == null ? null : relic.id(), ready, ready && now >= readyAt && now < readyAt + FLASH, shade, (int) Math.ceil(left),
+				relic == null ? null : relic.id(), ready, ready && now >= readyAt && now < readyAt + FLASH,
+				relic == null ? 0 : shade(relic, left), (int) Math.ceil(left),
 				said == null ? 0 : said.silver(), now < gainUntil ? gain : 0, (int) Math.ceil(health), (int) Math.ceil(maxHealth),
 				(int) Math.ceil(absorption));
 	}

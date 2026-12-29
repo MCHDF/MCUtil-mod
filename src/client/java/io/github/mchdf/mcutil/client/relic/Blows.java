@@ -5,6 +5,7 @@ import io.github.mchdf.mcutil.client.fx.Burst;
 import io.github.mchdf.mcutil.client.fx.Light;
 import io.github.mchdf.mcutil.client.fx.Scene;
 import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.Nullable;
 
 /** What a relic's blow leaves on a mob. */
 final class Blows {
@@ -13,7 +14,8 @@ final class Blows {
 	private Blows() {
 	}
 
-	static void strike(Scene scene, Body mob, Light c, Vec3 direction) {
+	/** {@code direction} is where the blow drives it, or null for one that comes from no side. */
+	static void strike(Scene scene, Body mob, Light c, @Nullable Vec3 direction) {
 		scene.burst(mob.chest(), 14, Burst.of(c, SPARK).speed(6).life(.45).size(.05).gravity(9).towards(direction, .9));
 	}
 }

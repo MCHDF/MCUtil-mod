@@ -191,14 +191,28 @@ public final class Pixels {
 	 * {@code from} to {@code to} in radians; 0 is to the right.
 	 */
 	public void arc(double cx, double cy, double r, double from, double to, double thick, int color) {
-		double reach = r + thick / 2 + 1;
+		arc(cx, cy, r, from, to, thick, 0, color);
+	}
+
+	/** The same with a shine around it, as wide as a canvas's {@code shadowBlur} of {@code shine} pixels. */
+	public void arc(double cx, double cy, double r, double from, double to, double thick, double shine, int color) {
+		double reach = Math.max(thick / 2 + 1, shine * 1.25);
 		double turn = Math.PI * 2;
-		for (int y = (int) Math.floor(cy - reach); y <= cy + reach; y++) {
-			for (int x = (int) Math.floor(cx - reach); x <= cx + reach; x++) {
+		double sigma = shine / 2;
+		double strength = shine > 0 ? Math.min(1, thick / (sigma * Math.sqrt(turn))) : 0;
+		for (int y = (int) Math.floor(cy - r - reach); y <= cy + r + reach; y++) {
+			for (int x = (int) Math.floor(cx - r - reach); x <= cx + r + reach; x++) {
 				double dx = x + .5 - cx;
 				double dy = y + .5 - cy;
-				double there = Math.min(1, thick / 2 + .5 - Math.abs(Math.hypot(dx, dy) - r));
-				double angle = Math.atan2(dy, dx) - from;
+				double off = Math.abs(Math.sqrt(dx * dx + dy * dy) - r);
+				if (off >= reach) {
+					continue;
+				}
+				double there = Math.clamp(thick / 2 + .5 - off, 0, 1);
+				if (strength > 0) {
+					there = 1 - (1 - there) * (1 - strength * Math.exp(-off * off / (2 * sigma * sigma)));
+				}
+				double angle = to - from >= turn ? 0 : Math.atan2(dy, dx) - from;
 				if (there > 0 && angle - turn * Math.floor(angle / turn) <= to - from) {
 					dot(x, y, Colors.alpha(color, there));
 				}

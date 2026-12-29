@@ -124,6 +124,13 @@ public final class Scene {
 		Stillness.hold(entity);
 	}
 
+	/** Leaves a mob out of the picture until the next step, such as one the player sees out of; its light is still drawn. */
+	public void hide(int entity) {
+		if (own) {
+			Unseen.hide(entity);
+		}
+	}
+
 	/** Lets the player see from another place, without their hand, until the next step; call it in every step that wants it. */
 	public void seeFrom(Vec3 at, double yaw, double pitch) {
 		if (own) {

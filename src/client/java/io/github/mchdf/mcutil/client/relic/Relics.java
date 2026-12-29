@@ -19,14 +19,22 @@ public final class Relics {
 			Map.entry("lightning_rod", Handling.aimed("lightning_rod")),
 			// The eight that need the mod.
 			Map.entry("chain_hook", Handling.aimed("chain_hook")),
+			Map.entry("beating_heart", BeatingHeart.HANDLING),
 			Map.entry("rewind_glass", Handling.once("rewind_glass")),
 			Map.entry("black_star", Handling.aimed("black_star")));
 	private static final Map<String, Consumer<Wire.RelicFx>> EFFECTS = Map.ofEntries(
 			// The plugin's own eight.
-			Map.entry("charge_horn", ChargeHorn::hear));
+			Map.entry("charge_horn", ChargeHorn::hear),
 			// The eight that need the mod.
+			Map.entry("beating_heart", BeatingHeart::hear));
 
 	private Relics() {
+	}
+
+	/** Whether this is the relic the player wears now. */
+	static boolean worn(String relic) {
+		Wire.Hud hud = Session.get(Wire.Hud.class);
+		return hud != null && hud.relic() != null && hud.relic().id().equals(relic);
 	}
 
 	public static void init() {
