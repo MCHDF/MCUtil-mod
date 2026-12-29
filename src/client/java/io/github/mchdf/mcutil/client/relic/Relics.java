@@ -19,6 +19,10 @@ public final class Relics {
 			Map.entry("lightning_rod", Handling.aimed("lightning_rod")),
 			// The eight that need the mod.
 			Map.entry("chain_hook", Handling.aimed("chain_hook")),
+			Map.entry("beating_heart", BeatingHeart.HANDLING),
+			Map.entry("blood_brush", BloodBrush.HANDLING),
+			Map.entry("puppet_string", PuppetString.HANDLING),
+			Map.entry("torn_map", TornMap.HANDLING),
 			Map.entry("rewind_glass", Handling.once("rewind_glass")),
 			Map.entry("black_star", Handling.aimed("black_star")));
 	private static final Map<String, Consumer<Wire.RelicFx>> EFFECTS = Map.ofEntries(
@@ -30,14 +34,27 @@ public final class Relics {
 			Map.entry("blood_tear", BloodTear::hear),
 			Map.entry("greed_idol", GreedIdol::hear),
 			Map.entry("stopped_clock", StoppedClock::hear),
-			Map.entry("lightning_rod", LightningRod::hear));
+			Map.entry("lightning_rod", LightningRod::hear),
 			// The eight that need the mod.
+			Map.entry("beating_heart", BeatingHeart::hear),
+			Map.entry("blood_brush", BloodBrush::hear),
+			Map.entry("puppet_string", PuppetString::hear),
+			Map.entry("torn_map", TornMap::hear));
 
 	private Relics() {
 	}
 
+	/** Whether this is the relic the player wears now. */
+	static boolean worn(String relic) {
+		Wire.Hud hud = Session.get(Wire.Hud.class);
+		return hud != null && hud.relic() != null && hud.relic().id().equals(relic);
+	}
+
 	public static void init() {
 		new RelicKey(HANDLINGS);
+		BloodBrush.init();
+		PuppetString.init();
+		TornMap.init();
 		Session.on(Wire.RelicFx.class, message -> EFFECTS.getOrDefault(message.relic(), unknown -> {
 		}).accept(message));
 	}

@@ -10,9 +10,9 @@ import java.util.Set;
 import org.jspecify.annotations.Nullable;
 
 /** One state of the floor as the server described it, with its rooms by their cell on the grid. */
-final class Chart {
+public final class Chart {
 	/** A doorway between two known rooms, seen from the western or northern one. */
-	record Link(Wire.Room from, Wire.Room to, boolean east, boolean shut) {
+	public record Link(Wire.Room from, Wire.Room to, boolean east, boolean shut) {
 		boolean touches(Wire.@Nullable Room room) {
 			return room != null && (same(from, room) || same(to, room));
 		}
@@ -23,13 +23,13 @@ final class Chart {
 		}
 	}
 
-	final Wire.Floor floor;
-	final Wire.@Nullable Room here;
-	final List<Link> links = new ArrayList<>();
+	public final Wire.Floor floor;
+	public final Wire.@Nullable Room here;
+	public final List<Link> links = new ArrayList<>();
 	private final Map<Integer, Wire.Room> rooms = new HashMap<>();
 	private final Set<Integer> party = new HashSet<>();
 
-	Chart(Wire.Floor floor) {
+	public Chart(Wire.Floor floor) {
 		this.floor = floor;
 		for (Wire.Room room : floor.rooms()) {
 			rooms.put(cell(room.x(), room.z()), room);
@@ -69,7 +69,7 @@ final class Chart {
 		return party.contains(cell(room.x(), room.z()));
 	}
 
-	boolean here(Wire.Room room) {
+	public boolean here(Wire.Room room) {
 		return here != null && same(here, room);
 	}
 

@@ -139,6 +139,7 @@ public final class Effects {
 		Eye.begin(passed);
 		Stillness.begin();
 		Tumble.begin();
+		Unseen.begin();
 		if (PLAYING.isEmpty()) {
 			RENDERER.idle(passed);
 			return;
@@ -184,7 +185,8 @@ public final class Effects {
 		CameraRenderState camera = context.levelState().cameraRenderState;
 		FRAME.begin(new Sight(camera, projection, client.options.fov().get()));
 		int watching = watching(client);
-		boolean first = client.options.getCameraType().isFirstPerson();
+		// From another place the player always sees as if out of eyes, whatever the camera usually does.
+		boolean first = Eye.place() != null || client.options.getCameraType().isFirstPerson();
 		for (Playing playing : List.copyOf(PLAYING)) {
 			playing.scene.locate(watching);
 			FRAME.hold(playing.scene.me(), playing.scene.own(), first);
@@ -211,9 +213,18 @@ public final class Effects {
 	}
 
 	private static void drawMarks(GuiGraphicsExtractor graphics, View view) {
-		if (PLAYING.stream().noneMatch(Effects::marked)) {
-			return;
+		if (PLAYING.stream().anyMatch(Effects::marked)) {
+			paintMarks(view);
+			MARKS.draw(graphics, 0, 0);
 		}
+		for (Playing playing : List.copyOf(PLAYING)) {
+			if (playing.effect instanceof Placed placed && !playing.ended && playing.scene.own()) {
+				guard(playing, one -> placed.place(one.scene, view, graphics));
+			}
+		}
+	}
+
+	private static void paintMarks(View view) {
 		MARKS.resize(view.width(), view.height());
 		MARKS.paint(px -> {
 			for (Playing playing : List.copyOf(PLAYING)) {
@@ -222,7 +233,6 @@ public final class Effects {
 				}
 			}
 		});
-		MARKS.draw(graphics, 0, 0);
 	}
 
 	private static boolean marked(Playing playing) {
