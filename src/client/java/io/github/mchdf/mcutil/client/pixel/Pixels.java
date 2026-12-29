@@ -14,6 +14,9 @@ import java.util.Map;
  * in that order; {@link #save} and {@link #restore} keep and bring back all three.
  */
 public final class Pixels {
+	/** How finely the colours across an arc's line are worked out, in steps to a pixel. */
+	private static final int RING_STEPS = 16;
+
 	public final int width;
 	public final int height;
 	/** The pixels, row by row. */
@@ -191,19 +194,52 @@ public final class Pixels {
 	 * {@code from} to {@code to} in radians; 0 is to the right.
 	 */
 	public void arc(double cx, double cy, double r, double from, double to, double thick, int color) {
-		double reach = r + thick / 2 + 1;
+		arc(cx, cy, r, from, to, thick, 0, color);
+	}
+
+	/** The same with a shine around it, as wide as a canvas's {@code shadowBlur} of {@code shine} pixels. */
+	public void arc(double cx, double cy, double r, double from, double to, double thick, double shine, int color) {
+		double reach = Math.max(thick / 2 + 1, shine * 1.25);
 		double turn = Math.PI * 2;
-		for (int y = (int) Math.floor(cy - reach); y <= cy + reach; y++) {
-			for (int x = (int) Math.floor(cx - reach); x <= cx + reach; x++) {
+		boolean whole = to - from >= turn;
+		int[] colors = ring(reach, thick, shine, color);
+		double hole = Math.max(0, r - reach);
+		for (int y = (int) Math.floor(cy - r - reach); y <= cy + r + reach; y++) {
+			double dy = y + .5 - cy;
+			double empty = hole > Math.abs(dy) ? Math.sqrt(hole * hole - dy * dy) : 0;
+			for (int x = (int) Math.floor(cx - r - reach); x <= cx + r + reach; x++) {
 				double dx = x + .5 - cx;
-				double dy = y + .5 - cy;
-				double there = Math.min(1, thick / 2 + .5 - Math.abs(Math.hypot(dx, dy) - r));
-				double angle = Math.atan2(dy, dx) - from;
-				if (there > 0 && angle - turn * Math.floor(angle / turn) <= to - from) {
-					dot(x, y, Colors.alpha(color, there));
+				if (dx > -empty && dx < empty - 1) {
+					x = (int) Math.floor(cx + empty - 1);
+					continue;
+				}
+				int at = (int) (Math.abs(Math.sqrt(dx * dx + dy * dy) - r) * RING_STEPS);
+				if (at >= colors.length || colors[at] == 0) {
+					continue;
+				}
+				double angle = whole ? 0 : Math.atan2(dy, dx) - from;
+				if (whole || angle - turn * Math.floor(angle / turn) <= to - from) {
+					dot(x, y, colors[at]);
 				}
 			}
 		}
+	}
+
+	/** The colours of an arc from the middle of its line outwards, {@link #RING_STEPS} to a pixel; 0 where nothing is seen. */
+	private static int[] ring(double reach, double thick, double shine, int color) {
+		double sigma = shine / 2;
+		double strength = shine > 0 ? Math.min(1, thick / (sigma * Math.sqrt(Math.PI * 2))) : 0;
+		int[] colors = new int[(int) (reach * RING_STEPS)];
+		for (int i = 0; i < colors.length; i++) {
+			double off = (i + .5) / RING_STEPS;
+			double there = Math.clamp(thick / 2 + .5 - off, 0, 1);
+			if (strength > 0) {
+				there = 1 - (1 - there) * (1 - strength * Math.exp(-off * off / (2 * sigma * sigma)));
+			}
+			int c = Colors.alpha(color, there);
+			colors[i] = c >>> 24 < 2 ? 0 : c;
+		}
+		return colors;
 	}
 
 	/** A line one pixel thick, ends included. */

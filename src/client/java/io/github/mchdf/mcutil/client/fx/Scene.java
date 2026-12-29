@@ -139,6 +139,13 @@ public final class Scene {
 		Stillness.hold(entity);
 	}
 
+	/** Leaves a mob out of the picture until the next step, such as one the player sees out of; its light is still drawn. */
+	public void hide(int entity) {
+		if (own) {
+			Unseen.hide(entity);
+		}
+	}
+
 	/**
 	 * Sweeps a mob off its feet until the next step: turned further round, tilted (less than 0 leans back) and rolled
 	 * about its feet, in radians. Call it in every step that wants it.

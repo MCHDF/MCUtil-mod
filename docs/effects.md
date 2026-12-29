@@ -123,6 +123,7 @@ the same things float before that player's face, and `over()` lets the world hid
 | `w.stopBits` | `scene.stopped` |
 | `w.eye = { x, y, z, yaw, pitch }`, `w.noHand` | `scene.seeFrom(at, yaw, pitch)`, in every step; the hand is gone meanwhile and the player's own body is there (the design's `D.mob(mine)`) |
 | `m.still` | `scene.hold(entityId)`, in every step |
+| a mob the view is inside of | `scene.hide(entityId)`, in every step; only its owner misses it, and its aura is still drawn |
 | `m.tilt`, `m.turn` | `scene.tumble(entityId, turn, tilt, roll)`, in every step |
 | `m.dead` | `!body.alive()`: still falling over |
 | `I.hit && !me.swing` | `scene.struck()`: true in the one step in which they raise their weapon |
@@ -157,7 +158,18 @@ chroma slow`.
 
 The design's `ui(w, U)`: implement `Marked` instead of `Effect`. `marks` draws in GUI pixels, only for the effect's owner and
 below the chat. `U.cx, U.cy` are `view.width() / 2, view.height() / 2`; `U.text` is centred on its middle, `Pixels.centered`
-stands on a line: add 4 to y. `U.arc` is `px.arc`, always clockwise from the smaller angle; its shine is left out.
+stands on a line: add 4 to y. `U.arc` is `px.arc`, always clockwise from the smaller angle; with a `shine` it glows as in the
+design.
+
+For lines as fine as the screen, or marks that stay for long and fill little of it, implement `Placed` and draw canvases of
+your own: `BeatingHeart` and `TornMap` do.
+
+## The player's mouse and keys
+
+An effect that needs them implements `Reins`: while `holds()` is true the player's body neither turns, walks, attacks nor uses
+anything, the mouse goes to `turn` and the attack key to `attack`. Nothing is switched off for that, so the body has them back
+as soon as the effect is gone, however it ended. `BloodBrush` moves its brush with it, `PuppetString` the puppet. If a cursor is
+needed, open a screen that draws nothing, as `TornMap` does with `MapScreen`: the HUD stays behind it.
 
 ## Looking at it
 
@@ -170,7 +182,8 @@ tools/play stop
 
 `film` moves the clock by the same step for every picture, however slow the machine: picture 32 of 20 a second is the
 moment 1.6 s. Entities still move in real time, so a test that needs them somewhere puts them there itself, as
-`EffectGallery.horn` does. `RelicFilms` plays the plugin's part of the old relics. The design at the same moments: `node shot.js out.png "charge_horn:0.9,1.6,2.15" 640 360 3`.
+`EffectGallery.horn` does. `RelicPlays` and `RelicFilms` play the plugin's part of whole relics on the same clock. The design
+at the same moments: `node shot.js out.png "charge_horn:0.9,1.6,2.15" 640 360 3`.
 Look at everything in third person (`view 1`) and with `calm true` as well.
 
 ## Inside
