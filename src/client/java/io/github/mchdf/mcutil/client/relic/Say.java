@@ -16,7 +16,7 @@ final class Say {
 	/** No relic reaches farther, lightning_rod's 24 blocks included. */
 	private static final double REACH = 26;
 	/** How far beside a mob still counts, in blocks; the plugin allows for more. */
-	private static final float MARGIN = .3f;
+	static final float MARGIN = .3f;
 
 	private Say() {
 	}

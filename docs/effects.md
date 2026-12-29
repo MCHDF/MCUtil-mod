@@ -28,7 +28,7 @@ final class Gust implements Effect {
 - `Effects.start(effect, entityId)` plays it for whoever it belongs to. `Effects.find(Gust.class, entityId)` gives the
   one still playing, to tell it what the server says next. `Effects.stop(effect)` ends it at once.
 - `step` moves things on, `draw` only looks. `dt` is at most 1/30 s; a slow picture gets several steps. Things that
-  happen at random use `Maths.chance(perSecond, dt)`, never once per step.
+  happen at random use `Maths.chance(perSecond, dt)`, or `count` for how many, never once per step.
 - When `step` returns false, sparks, waves and the risen relic still burn out by themselves, and the view goes back.
 - An exception ends only the effect it came from (it is in the log). All of them end when the player leaves the dungeon,
   the level or the server.
@@ -121,6 +121,7 @@ the same things float before that player's face, and `over()` lets the world hid
 | `w.stopBits` | `scene.stopped` |
 | `w.eye = { x, y, z, yaw, pitch }`, `w.noHand` | `scene.seeFrom(at, yaw, pitch)`, in every step; the hand is gone meanwhile and the player's own body is there (the design's `D.mob(mine)`) |
 | `m.still` | `scene.hold(entityId)`, in every step |
+| `m.turn`, `m.tilt`, `m.roll` | `scene.tumble(entityId, turn, tilt, roll)`, in every step; only seen, the mob itself stays as the server has it |
 
 A burst whose sparks fall finds the ground below itself; other rings and circles lie where you put them
 (`Ground.below(p)`).

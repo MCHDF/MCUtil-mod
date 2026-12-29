@@ -130,7 +130,7 @@ final class ChargeHorn implements Marked {
 		}
 		dash += dt / DASH;
 		scene.fov = lerp(scene.fov, 98, Math.min(1, dt * 16));
-		scene.burst(me.feet().add(rnd(-1, 1), rnd(.1, 2), rnd(-1, 1)), sparks(dt), Burst.of(GOLD, FIRE).speed(2).life(.5).size(.06));
+		scene.burst(me.feet().add(rnd(-1, 1), rnd(.1, 2), rnd(-1, 1)), Maths.count(300, dt), Burst.of(GOLD, FIRE).speed(2).life(.5).size(.06));
 		if (dash < 1) {
 			return true;
 		}
@@ -150,12 +150,6 @@ final class ChargeHorn implements Marked {
 			Vec3 from = add(me.eye(), me.look(), 2.2).add(rnd(-2, 2), rnd(-1.4, 1.2), rnd(-1, 1));
 			scene.burst(from, 1, Burst.of(GOLD).speed(0).life(.7).size(.05).gravity(0).pull(26, () -> add(scene.me().eye(), scene.me().look(), 1.5)));
 		}
-	}
-
-	/** Five in every sixtieth of a second, as in the design. */
-	private static int sparks(double dt) {
-		double n = 5 * 60 * dt;
-		return (int) n + (chance(1, n - Math.floor(n)) ? 1 : 0);
 	}
 
 	private void strike(Scene scene) {

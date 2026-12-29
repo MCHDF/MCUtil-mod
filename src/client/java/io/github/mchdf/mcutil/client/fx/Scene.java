@@ -124,6 +124,14 @@ public final class Scene {
 		Stillness.hold(entity);
 	}
 
+	/**
+	 * Sweeps a mob off its feet until the next step: turned further round, tilted (less than 0 leans back) and rolled
+	 * about its feet, in radians. Call it in every step that wants it.
+	 */
+	public void tumble(int entity, double turn, double tilt, double roll) {
+		Tumble.want(entity, turn, tilt, roll);
+	}
+
 	/** Lets the player see from another place, without their hand, until the next step; call it in every step that wants it. */
 	public void seeFrom(Vec3 at, double yaw, double pitch) {
 		if (own) {

@@ -14,6 +14,15 @@ final class Blows {
 	}
 
 	static void strike(Scene scene, Body mob, Light c, Vec3 direction) {
-		scene.burst(mob.chest(), 14, Burst.of(c, SPARK).speed(6).life(.45).size(.05).gravity(9).towards(direction, .9));
+		scene.burst(mob.chest(), 14, sparks(c).towards(direction, .9));
+	}
+
+	/** Without a direction it sprays to all sides. */
+	static void strike(Scene scene, Body mob, Light c) {
+		scene.burst(mob.chest(), 14, sparks(c));
+	}
+
+	private static Burst sparks(Light c) {
+		return Burst.of(c, SPARK).speed(6).life(.45).size(.05).gravity(9);
 	}
 }
