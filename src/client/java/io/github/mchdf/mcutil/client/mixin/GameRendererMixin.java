@@ -30,7 +30,7 @@ abstract class GameRendererMixin {
 
 	@Inject(method = "renderItemInHand", at = @At("HEAD"), cancellable = true)
 	private void mcutil$hideHand(CallbackInfo info) {
-		if (Eye.place() != null) {
+		if (Eye.alone()) {
 			info.cancel();
 		}
 	}

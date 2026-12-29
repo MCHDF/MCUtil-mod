@@ -25,6 +25,8 @@ layout(std140) uniform Frame {
     vec4 Flash;
     vec4 Mood;         // grey, speed, rewind, veins
     vec4 Mind;         // ice, chroma, slow, tunnel
+    vec4 Away;         // how far away the hole is, along the view
+    vec4 Wall;         // the wall before the room in the lens: the way it faces, how far that way from the camera
 };
 
 #define Time Camera.w

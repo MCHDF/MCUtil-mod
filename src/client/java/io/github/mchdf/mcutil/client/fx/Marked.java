@@ -7,4 +7,9 @@ import io.github.mchdf.mcutil.client.pixel.Pixels;
 public interface Marked extends Effect {
 	/** Draws over the whole screen in GUI pixels; the crosshair is in its middle. {@link Effects#spot} finds places in the world. */
 	void marks(Scene scene, View view, Pixels px);
+
+	/** Whether the crosshair stays meanwhile. */
+	default boolean crosshair() {
+		return true;
+	}
 }

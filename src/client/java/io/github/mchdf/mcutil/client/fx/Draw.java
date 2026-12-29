@@ -9,10 +9,13 @@ import static io.github.mchdf.mcutil.client.fx.Maths.unit;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.BinaryOperator;
 import java.util.function.Consumer;
 import java.util.function.DoubleFunction;
 import java.util.function.DoubleUnaryOperator;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4d;
 import org.joml.Vector3d;
@@ -62,7 +65,7 @@ public final class Draw {
 		return frame.overDraw;
 	}
 
-	/** Seen only through the lens of {@link Post#lens}. */
+	/** Seen only through the lens of {@link Post#lens}, and in the room of {@link Post#room} if there is one. */
 	public Draw far() {
 		return frame.farDraw;
 	}
@@ -188,9 +191,18 @@ public final class Draw {
 
 	/** A band whose width lies along {@code side}. */
 	public void ribbon(List<Vec3> points, DoubleUnaryOperator wide, DoubleFunction<Light> c, Style style, double a, double b, double q, Vec3 side) {
+		Vec3 eye = frame.sight.at;
+		band(points, side != null ? (p, along) -> side : (p, along) -> unit(along.cross(eye.subtract(p))), wide, c, style, a, b, q);
+	}
+
+	/** A band that lies flat on the ground, whichever way it turns. */
+	public void trail(List<Vec3> points, DoubleUnaryOperator wide, DoubleFunction<Light> c, Style style, double a, double b, double q) {
+		band(points, (p, along) -> unit(along.cross(Maths.UP)), wide, c, style, a, b, q);
+	}
+
+	private void band(List<Vec3> points, BinaryOperator<Vec3> side, DoubleUnaryOperator wide, DoubleFunction<Light> c, Style style, double a, double b, double q) {
 		int n = points.size();
 		Batch batch = batch();
-		Vec3 eye = frame.sight.at;
 		Vec3 before = null;
 		Vec3 left = null;
 		Vec3 right = null;
@@ -198,7 +210,7 @@ public final class Draw {
 		for (int i = 0; i < n; i++) {
 			Vec3 p = points.get(i);
 			double u = n == 1 ? 0 : (double) i / (n - 1);
-			Vec3 s = side != null ? side : unit(points.get(Math.min(n - 1, i + 1)).subtract(points.get(Math.max(0, i - 1))).cross(eye.subtract(p)));
+			Vec3 s = side.apply(p, points.get(Math.min(n - 1, i + 1)).subtract(points.get(Math.max(0, i - 1))));
 			double w = wide.applyAsDouble(u);
 			Vec3 l = add(p, s, -w);
 			Vec3 r = add(p, s, w);
@@ -290,7 +302,7 @@ public final class Draw {
 	}
 
 	private double depth() {
-		return layer == Layer.WORLD ? HIDDEN : ALWAYS;
+		return layer == Layer.WORLD || layer == Layer.FAR && frame.post.room != null ? HIDDEN : ALWAYS;
 	}
 
 	private void vertex(Batch batch, double x, double y, double z, double u, double v, Light c, Style style, double a, double b, double q,
@@ -307,6 +319,11 @@ public final class Draw {
 		models(entity, null, null, c, Style.AURA, power, waver, depth());
 	}
 
+	/** The outline of somebody who is only in a {@link Room}. */
+	public void aura(Room.Guest guest, Light c, double power, double waver) {
+		models(guest.who(), guest.feet(), guest.pose(), c, Style.AURA, power, waver, depth());
+	}
+
 	/** A colour laid over what is to be seen of a mob, {@code c.a} of it. */
 	public void wash(int entity, Light c) {
 		models(entity, null, null, c, Style.WASH, 0, 0, CLINGING);
@@ -320,7 +337,14 @@ public final class Draw {
 		models(entity, feet, pose, c, Style.AURA, power, waver, depth());
 	}
 
-	private void models(int entity, Vec3 feet, Consumer<LivingEntityRenderState> pose, Light c, Style style, double a, double b, double depth) {
+	private void models(int id, Vec3 feet, Consumer<LivingEntityRenderState> pose, Light c, Style style, double a, double b, double depth) {
+		Entity entity = Minecraft.getInstance().level.getEntity(id);
+		if (entity != null) {
+			models(entity, feet, pose, c, style, a, b, depth);
+		}
+	}
+
+	private void models(Entity entity, Vec3 feet, Consumer<LivingEntityRenderState> pose, Light c, Style style, double a, double b, double depth) {
 		if (c.a() <= 0) {
 			return;
 		}

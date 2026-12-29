@@ -13,6 +13,7 @@ import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.Model;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.SubmitNodeStorage;
 import net.minecraft.client.renderer.entity.EntityRenderDispatcher;
 import net.minecraft.client.renderer.entity.LivingEntityRenderer;
@@ -47,16 +48,12 @@ final class Models {
 	}
 
 	/**
-	 * Gives the corners of an entity's shape, if it is there: its body, and what it wears and holds. With {@code feet} it
-	 * is drawn somewhere else, after {@code pose} has changed how it stands.
+	 * Gives the corners of an entity's shape: its body, and what it wears and holds. With {@code feet} it is
+	 * drawn somewhere else, after {@code pose} has changed how it stands.
 	 */
-	void trace(int id, @Nullable Vec3 feet, @Nullable Consumer<LivingEntityRenderState> pose, CameraRenderState camera, Corners body, Corners gear,
+	void trace(Entity entity, @Nullable Vec3 feet, @Nullable Consumer<LivingEntityRenderState> pose, CameraRenderState camera, Corners body, Corners gear,
 			BooleanSupplier room) {
-		Entity entity = client.level.getEntity(id);
-		if (entity == null) {
-			return;
-		}
-		List<SubmitNode> parts = feet == null ? seen.computeIfAbsent(id, key -> submit(entity, null, null, camera)) : submit(entity, feet, pose, camera);
+		List<SubmitNode> parts = feet == null ? seen.computeIfAbsent(entity.getId(), key -> submit(entity, null, null, camera)) : submit(entity, feet, pose, camera);
 		VertexConsumer corners = new Collector(body, room);
 		VertexConsumer gearCorners = new Collector(gear, room);
 		Model<?> own = client.getEntityRenderDispatcher().getRenderer(entity) instanceof LivingEntityRenderer<?, ?, ?> living ? living.getModel() : null;
@@ -80,6 +77,15 @@ final class Models {
 	}
 
 	private List<SubmitNode> submit(Entity entity, @Nullable Vec3 feet, @Nullable Consumer<LivingEntityRenderState> pose, CameraRenderState camera) {
+		submit(entity, feet, pose, camera, storage);
+		List<SubmitNode> parts = new ArrayList<>();
+		storage.drainPhases(phase -> phase.sortInto((part, ordered) -> parts.add(part)));
+		return parts;
+	}
+
+	/** Has the game submit an entity as it is in this picture, or at {@code feet} after {@code pose} has changed how it stands. */
+	static void submit(Entity entity, @Nullable Vec3 feet, @Nullable Consumer<LivingEntityRenderState> pose, CameraRenderState camera, SubmitNodeCollector to) {
+		Minecraft client = Minecraft.getInstance();
 		EntityRenderDispatcher dispatcher = client.getEntityRenderDispatcher();
 		EntityRenderState state = dispatcher.extractEntity(entity, client.getDeltaTracker().getGameTimeDeltaPartialTick(!client.level.tickRateManager().isEntityFrozen(entity)));
 		if (feet != null) {
@@ -90,14 +96,11 @@ final class Models {
 		if (pose != null && state instanceof LivingEntityRenderState living) {
 			pose.accept(living);
 		}
-		dispatcher.submit(state, camera, state.x - camera.pos.x, state.y - camera.pos.y, state.z - camera.pos.z, new PoseStack(), storage);
-		List<SubmitNode> parts = new ArrayList<>();
-		storage.drainPhases(phase -> phase.sortInto((part, ordered) -> parts.add(part)));
-		return parts;
+		dispatcher.submit(state, camera, state.x - camera.pos.x, state.y - camera.pos.y, state.z - camera.pos.z, new PoseStack(), to);
 	}
 
 	/** Passes on the places and normals of corners and leaves out the rest. */
-	private static final class Collector implements VertexConsumer {
+	private static final class Collector extends VertexListener {
 		private final Corners out;
 		private final BooleanSupplier room;
 		private float x;
@@ -127,41 +130,6 @@ final class Models {
 			if (open) {
 				out.add(x, y, z, nx, ny, nz);
 			}
-			return this;
-		}
-
-		@Override
-		public VertexConsumer setColor(int r, int g, int b, int a) {
-			return this;
-		}
-
-		@Override
-		public VertexConsumer setColor(int color) {
-			return this;
-		}
-
-		@Override
-		public VertexConsumer setUv(float u, float v) {
-			return this;
-		}
-
-		@Override
-		public VertexConsumer setUv1(int u, int v) {
-			return this;
-		}
-
-		@Override
-		public VertexConsumer setUv2(int u, int v) {
-			return this;
-		}
-
-		@Override
-		public VertexConsumer setUv3(float u, float v) {
-			return this;
-		}
-
-		@Override
-		public VertexConsumer setLineWidth(float width) {
 			return this;
 		}
 	}
