@@ -195,10 +195,8 @@ public final class ShopWindow {
 	private void renew(Wire.@Nullable Shop before) {
 		for (int i = 0; i < Places.COUNT; i++) {
 			Offer offer = Offer.at(shop, i, token && i == picked);
-			boolean same = i == Places.REROLL || before != null && i < before.goods().size() && i < shop.goods().size()
-					&& before.goods().get(i).left() > 0 && shop.goods().get(i).left() > 0
-					&& before.rerolls() == shop.rerolls();
-			counter.put(i, offer, same && counter.thing(i) != null ? counter.thing(i) : Offer.thing(shop, i));
+			Thing thing = counter.thing(i);
+			counter.put(i, offer, thing != null && before != null && offer.sameThing(offers[i]) ? thing : Offer.thing(shop, i));
 			offers[i] = offer;
 		}
 	}

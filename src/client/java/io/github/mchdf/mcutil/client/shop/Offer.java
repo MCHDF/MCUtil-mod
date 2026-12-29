@@ -76,6 +76,11 @@ record Offer(int left, String kind, String name, int color, int tier, String tag
 		return blocked == null && silver >= cost;
 	}
 
+	/** Whether the same thing is still for sale, whatever has changed about its price. */
+	boolean sameThing(Offer before) {
+		return left > 0 && before.left > 0 && kind.equals(before.kind) && name.equals(before.name);
+	}
+
 	private Offer sold(String text) {
 		return new Offer(0, kind, name, color, tier, tag, List.of(new Text("", text)), "", List.of(), List.of(), 0, 0, false, null, verb);
 	}
@@ -117,7 +122,9 @@ record Offer(int left, String kind, String name, int color, int tier, String tag
 			boolean same = melee(worn) && melee(weapon);
 			rows.add(new Row("공격 속도", pace(worn), pace(weapon), same ? better(weapon.speed(), worn.speed()) : Colors.TEXT));
 		}
-		rows.add(new Row("특성", traits(worn), traits(weapon), Colors.TEXT));
+		if (!worn.traits().isEmpty() || !weapon.traits().isEmpty()) {
+			rows.add(new Row("특성", traits(worn), traits(weapon), Colors.TEXT));
+		}
 		if (melee(worn) != melee(weapon)) {
 			rows.add(new Row("근접 태세", stance(worn), stance(weapon), melee(weapon) ? Colors.GREEN : Colors.RED));
 		}
