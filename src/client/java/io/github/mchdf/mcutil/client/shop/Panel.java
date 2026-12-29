@@ -15,6 +15,9 @@ final class Panel {
 	private static final int BOTTOM = 262;
 	private static final int FIRST_LINE = 191;
 	private static final int LINE = 10;
+	private static final int COMPARE_RIGHT = 326;
+	/** Between two words of a line that are written on their own. */
+	private static final int GAP = 4;
 	private static final int BUTTON_X = 342;
 	private static final int BUTTON_Y = 236;
 	private static final int BUTTON_WIDTH = 118;
@@ -87,11 +90,18 @@ final class Panel {
 		sheet.print(PixelFont.NORMAL, offer.versus(), 180, FIRST_LINE, LINE, Colors.DIM);
 		double y = FIRST_LINE + LINE + 2;
 		for (Offer.Row row : offer.rows()) {
-			sheet.print(PixelFont.NORMAL, row.name(), 180, y, LINE, Colors.SOFT);
-			double x = sheet.right(PixelFont.BOLD, row.now(), 326, y, LINE, row.color());
-			if (!row.was().isEmpty()) {
-				x = sheet.right(PixelFont.NORMAL, "→", x - 4, y, LINE, Colors.DIM);
-				sheet.right(PixelFont.NORMAL, row.was(), x - 4, y, LINE, Colors.SOFT);
+			double end = sheet.print(PixelFont.NORMAL, row.name(), 180, y, LINE, Colors.SOFT);
+			if (row.was().isEmpty()) {
+				sheet.right(PixelFont.BOLD, row.now(), COMPARE_RIGHT, y, LINE, row.color());
+			} else {
+				double now = sheet.width(PixelFont.BOLD, row.now()) + GAP + sheet.width(PixelFont.NORMAL, "→");
+				double was = COMPARE_RIGHT - now - GAP;
+				// What does not fit on one line goes on below.
+				boolean fits = was - sheet.width(PixelFont.NORMAL, row.was()) >= end + GAP;
+				sheet.right(PixelFont.NORMAL, row.was(), fits ? was : COMPARE_RIGHT, y, LINE, Colors.SOFT);
+				y += fits ? 0 : LINE + 1;
+				sheet.print(PixelFont.NORMAL, "→", COMPARE_RIGHT - now, y, LINE, Colors.DIM);
+				sheet.right(PixelFont.BOLD, row.now(), COMPARE_RIGHT, y, LINE, row.color());
 			}
 			y += LINE + 1;
 		}
@@ -103,8 +113,8 @@ final class Panel {
 			sheet.print(PixelFont.NORMAL, bill.name(), BUTTON_X, y, LINE, Colors.SOFT);
 			double x = sheet.right(PixelFont.BOLD, bill.amount(), 460, y, LINE, bill.color());
 			if (!bill.before().isEmpty()) {
-				double from = sheet.right(PixelFont.NORMAL, bill.before(), x - 4, y, LINE, Colors.DIM);
-				sheet.strike(from, x - 4, y + 5, Colors.DIM);
+				double from = sheet.right(PixelFont.NORMAL, bill.before(), x - GAP, y, LINE, Colors.DIM);
+				sheet.strike(from, x - GAP, y + 5, Colors.DIM);
 			}
 			y += LINE + 1;
 		}

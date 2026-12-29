@@ -23,7 +23,7 @@ public final class PixelFont {
 
 	private final String name;
 	private final @Nullable PixelFont spare;
-	private Glyph[] glyphs;
+	private volatile Glyph[] glyphs;
 
 	private PixelFont(String name, @Nullable PixelFont spare) {
 		this.name = name;

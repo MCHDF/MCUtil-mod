@@ -2,6 +2,7 @@ package io.github.mchdf.mcutil.client.shop;
 
 import io.github.mchdf.mcutil.client.pixel.Colors;
 import io.github.mchdf.mcutil.net.Wire;
+import java.util.List;
 import java.util.function.Consumer;
 import org.jspecify.annotations.Nullable;
 
@@ -73,14 +74,26 @@ public final class ShopWindow {
 		repaint();
 	}
 
+	/**
+	 * Runs a window without goods that nobody sees. The first one is slow, for its pictures are yet to be read and its
+	 * code is new to the machine; this way that is over before the player meets the merchant. Any thread may do it.
+	 */
+	static void rehearse(Frame frame) {
+		ShopWindow window = new ShopWindow(new Wire.Shop(true, 0, 0, 0, 0, 0, 0, List.of(), null, null), frame, false, "", message -> {
+		});
+		for (int i = 0; i < 120; i++) {
+			window.step(i / 60., false);
+		}
+	}
+
 	int id() {
 		return shop.id();
 	}
 
-	/** Lays everything out anew for another size of the screen. */
-	void resize(Frame frame) {
+	/** Lays everything out anew for another size of the screen. Whether that was necessary. */
+	boolean resize(Frame frame) {
 		if (frame.equals(this.frame)) {
-			return;
+			return false;
 		}
 		this.frame = frame;
 		// No finer than four pixels to one of the window's, or painting would take too long on very large screens.
@@ -101,6 +114,7 @@ public final class ShopWindow {
 		renew(null);
 		fittings.say(said);
 		repaint();
+		return true;
 	}
 
 	// ---- what the server says -----------------------------------------------------------------------------

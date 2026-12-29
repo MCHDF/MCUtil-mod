@@ -180,9 +180,15 @@ record Offer(int left, String kind, String name, int color, int tier, String tag
 	private static Offer supply(Wire.Good good) {
 		Wire.Supply supply = good.supply();
 		boolean power = good.kind().equals("POWER");
-		return unpriced(good, power ? "파워업" : "소모품", supplyColor(good), 0, supply.tag(),
-				power ? List.of(new Text("", supply.text()), new Text("", "던전에서 나갈 때까지 이어져요")) : List.of(new Text("", supply.text())),
-				"지금과 비교", power ? powerRows(supply) : consumableRows(good, supply));
+		List<Text> texts = new ArrayList<>();
+		for (String line : supply.text().split("\n")) {
+			texts.add(new Text("", line));
+		}
+		if (power) {
+			texts.add(new Text("", "던전에서 나갈 때까지 이어져요"));
+		}
+		return unpriced(good, power ? "파워업" : "소모품", supplyColor(good), 0, supply.tag(), texts, "지금과 비교",
+				power ? powerRows(supply) : consumableRows(good, supply));
 	}
 
 	private static List<Row> powerRows(Wire.Supply supply) {

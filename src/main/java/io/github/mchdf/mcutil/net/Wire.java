@@ -183,9 +183,9 @@ public final class Wire {
 
 	/**
 	 * A consumable or a power-up. {@code icon} is the consumable's id or the vanilla item that stands for the power-up,
-	 * {@code rarity} counts from 0 and {@code tag} is its word. The player has {@code have} of at most {@code max}.
-	 * One more of a power-up changes {@code value} from {@code now}, null without any, to {@code next}; {@code value}
-	 * is null where no number grows.
+	 * {@code rarity} counts from 0 and {@code tag} is its word. {@code text} has a paragraph on every line. The player
+	 * has {@code have} of at most {@code max}. One more of a power-up changes {@code value} from {@code now}, null
+	 * without any, to {@code next}; {@code value} is null where no number grows.
 	 */
 	public record Supply(String icon, int rarity, String tag, String text, int have, int max, String value, String now, String next) {
 	}

@@ -22,10 +22,6 @@ final class Air {
 
 	private final List<Bit> bits = new ArrayList<>();
 
-	void clear() {
-		bits.clear();
-	}
-
 	void spark(double at, double life, double x, double y, double dx, double dy, int color) {
 		bits.add(new Bit(Kind.SPARK, at, life, x, y, dx, dy, color, 0));
 	}

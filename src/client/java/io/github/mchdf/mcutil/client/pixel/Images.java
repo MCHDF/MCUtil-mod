@@ -2,13 +2,14 @@ package io.github.mchdf.mcutil.client.pixel;
 
 import java.io.IOException;
 import java.io.InputStream;
-import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Pictures by resource path, such as {@code "mcutil:textures/shop/stall.png"} or
  * {@code "minecraft:textures/entity/slime/slime.png"}. They are read once and kept until resources are reloaded.
- * How to read is set from outside, so the drawing code also runs without the game (see {@code Preview}).
+ * How to read is set from outside, so the drawing code also runs without the game (see {@code Preview}). Any thread
+ * may ask for them.
  */
 public final class Images {
 	/** Opens a resource. */
@@ -21,7 +22,7 @@ public final class Images {
 		Image decode(InputStream in) throws IOException;
 	}
 
-	private static final Map<String, Image> CACHE = new HashMap<>();
+	private static final Map<String, Image> CACHE = new ConcurrentHashMap<>();
 	private static final Image MISSING = new Image(2, 2, new int[] {0xFFFF00FF, 0xFF000000, 0xFF000000, 0xFFFF00FF});
 	private static Opener opener;
 	private static Decoder decoder;
