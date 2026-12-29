@@ -56,6 +56,7 @@ public final class Remote implements ClientModInitializer {
 		if (port == null) {
 			return;
 		}
+		Relics.init();
 		shots = Path.of(System.getProperty("mcutil.dev.shots", "shots"));
 		Thread thread = new Thread(() -> listen(port), "mcutil-remote");
 		thread.setDaemon(true);
@@ -109,6 +110,9 @@ public final class Remote implements ClientModInitializer {
 	 * cmd summon zombie ~ ~ ~3  run a command as the player (in the own world: as the server, at the player)
 	 * send Hud {"slots":[]}     take in a message as if the plugin had sent it
 	 * state [Hud]               the messages the mod remembers, or the one of this type
+	 * relic chain_hook release look
+	 *                           tell the plugin what the player does with their relic, see Relics
+	 * relicfx                   the relic effects the plugin has sent since the last time
 	 * wait 500                  milliseconds
 	 * key e | down w | up w     press a key by its name in InputConstants (KEY_E), or hold and let go
 	 * click 100 40 [right]      click at GUI pixels
@@ -163,6 +167,10 @@ public final class Remote implements ClientModInitializer {
 					}
 				}
 				return out.isEmpty() ? "nothing" : out.toString().strip();
+			}
+			case "relic" -> on(() -> Relics.use(words));
+			case "relicfx" -> {
+				return get(Relics::heard);
 			}
 			case "wait" -> Thread.sleep(Long.parseLong(rest));
 			case "key" -> {
