@@ -15,6 +15,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.Model;
 import net.minecraft.client.renderer.SubmitNodeStorage;
 import net.minecraft.client.renderer.entity.EntityRenderDispatcher;
+import net.minecraft.client.renderer.entity.LivingEntityRenderer;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.client.renderer.feature.ItemFeatureRenderer;
@@ -46,22 +47,25 @@ final class Models {
 	}
 
 	/**
-	 * Gives the corners of an entity's shape, if it is there. With {@code feet} it is drawn somewhere else, after
-	 * {@code pose} has changed how it stands.
+	 * Gives the corners of an entity's shape, if it is there: its body with what it holds, and what it wears over the
+	 * body. With {@code feet} it is drawn somewhere else, after {@code pose} has changed how it stands.
 	 */
-	void trace(int id, @Nullable Vec3 feet, @Nullable Consumer<LivingEntityRenderState> pose, CameraRenderState camera, Corners out, BooleanSupplier room) {
+	void trace(int id, @Nullable Vec3 feet, @Nullable Consumer<LivingEntityRenderState> pose, CameraRenderState camera, Corners body, Corners worn,
+			BooleanSupplier room) {
 		Entity entity = client.level.getEntity(id);
 		if (entity == null) {
 			return;
 		}
 		List<SubmitNode> parts = feet == null ? seen.computeIfAbsent(id, key -> submit(entity, null, null, camera)) : submit(entity, feet, pose, camera);
-		VertexConsumer corners = new Collector(out, room);
+		VertexConsumer corners = new Collector(body, room);
+		VertexConsumer wornCorners = new Collector(worn, room);
+		Model<?> own = client.getEntityRenderDispatcher().getRenderer(entity) instanceof LivingEntityRenderer<?, ?, ?> living ? living.getModel() : null;
 		PoseStack stack = new PoseStack();
 		Set<Model<?>> drawn = new HashSet<>();
 		for (SubmitNode part : parts) {
 			if (part instanceof ModelFeatureRenderer.Submit<?> model && drawn.add(model.model())) {
 				stack.last().set(model.pose());
-				draw(model, stack, corners);
+				draw(model, stack, own == null || own == model.model() ? corners : wornCorners);
 			} else if (part instanceof ItemFeatureRenderer.Submit item) {
 				for (BakedQuad side : item.quads()) {
 					corners.putBakedQuad(item.pose(), side, quad);

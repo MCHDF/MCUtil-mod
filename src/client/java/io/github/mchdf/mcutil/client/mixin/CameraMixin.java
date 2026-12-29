@@ -59,6 +59,12 @@ abstract class CameraMixin {
 		}
 	}
 
+	/** Away from their own eyes the player sees their own body. */
+	@ModifyReturnValue(method = "isDetached", at = @At("RETURN"))
+	private boolean mcutil$leaveBody(boolean detached) {
+		return detached || Eye.place() != null;
+	}
+
 	@ModifyReturnValue(method = "calculateFov", at = @At("RETURN"))
 	private float mcutil$widen(float fov) {
 		return fov * Eye.width();

@@ -90,7 +90,9 @@ float seen(int st) {
         return 1.;
     }
     if (gl_FragCoord.z < world) discard;
-    return st == 6 ? clamp((distanceAt(world) - distanceAt(gl_FragCoord.z)) / .3, 0., 1.) : 1.;
+    // A spark that all but touches the eye would fill the screen with white.
+    float close = smoothstep(.15, .7, length(place));
+    return st == 6 ? clamp((distanceAt(world) - distanceAt(gl_FragCoord.z)) / .3, 0., 1.) * close : close;
 }
 
 void main() {

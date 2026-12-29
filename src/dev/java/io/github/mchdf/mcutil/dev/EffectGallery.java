@@ -1,6 +1,7 @@
 package io.github.mchdf.mcutil.dev;
 
 import io.github.mchdf.mcutil.client.Session;
+import io.github.mchdf.mcutil.client.fx.Body;
 import io.github.mchdf.mcutil.client.fx.Burst;
 import io.github.mchdf.mcutil.client.fx.Draw;
 import io.github.mchdf.mcutil.client.fx.Effect;
@@ -15,6 +16,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.entity.Entity;
@@ -43,9 +45,15 @@ final class EffectGallery {
 	}
 
 	private static String play(Picture picture) {
+		return play(scene -> {
+		}, picture);
+	}
+
+	private static String play(Consumer<Scene> step, Picture picture) {
 		Effects.start(new Effect() {
 			@Override
 			public boolean step(Scene scene, double dt) {
+				step.accept(scene);
 				return scene.t < SECONDS;
 			}
 
@@ -274,11 +282,43 @@ final class EffectGallery {
 
 	/** Tilts and widens the view as far as any relic does, and shakes it all the while. */
 	static String view() {
-		return play((scene, d, post) -> {
+		return play(scene -> {
 			scene.shake(1);
 			scene.fov = 98;
 			scene.roll = .3;
+		}, (scene, d, post) -> {
 		});
+	}
+
+	/** Sees through the eyes of the nearest mob, without the player's hand. */
+	static String elsewhere() {
+		int mob = nearest();
+		return play(scene -> {
+			Body body = scene.body(mob);
+			if (body != null) {
+				scene.seeFrom(Maths.add(body.eye(), body.look(), .4), body.yaw(), 0);
+			}
+		}, (scene, d, post) -> {
+		});
+	}
+
+	/** Stops the nearest mob in its pose. */
+	static String still() {
+		int mob = nearest();
+		return play(scene -> scene.hold(mob), (scene, d, post) -> d.wash(mob, CYAN.fade(.3)));
+	}
+
+	private static int nearest() {
+		LocalPlayer player = player();
+		int nearest = -1;
+		double least = Double.MAX_VALUE;
+		for (Entity entity : Minecraft.getInstance().level.entitiesForRendering()) {
+			if (entity instanceof Mob && entity.distanceToSqr(player) < least) {
+				least = entity.distanceToSqr(player);
+				nearest = entity.getId();
+			}
+		}
+		return nearest;
 	}
 
 	// ---- how it holds up ----

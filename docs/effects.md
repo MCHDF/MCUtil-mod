@@ -76,6 +76,9 @@ final class Gust implements Effect {
 | `D.over` to show through walls | `d.through().aura(…)` |
 | `D.far = true` | `d.far()…`: only seen in the lens |
 
+Light in the world fades out within .7 blocks of the camera, so that a spark flying past does not fill the screen; `over()`
+and `through()` do not.
+
 `view` hangs on the eyes the effect belongs to. In first person that is the screen; in third person and on other players
 the same things float before that player's face, and `over()` lets the world hide them as usual.
 
@@ -115,7 +118,7 @@ the same things float before that player's face, and `over()` lets the world hid
 | `swing(w, c, wide)` | `scene.swing(c, wide)` |
 | `later(w, s, f)` | `scene.later(s, f)` |
 | `w.stopBits` | `scene.stopped` |
-| `w.eye = { x, y, z, yaw, pitch }`, `w.noHand` | `scene.seeFrom(at, yaw, pitch)`, in every step; the hand is gone meanwhile |
+| `w.eye = { x, y, z, yaw, pitch }`, `w.noHand` | `scene.seeFrom(at, yaw, pitch)`, in every step; the hand is gone meanwhile and the player's own body is there (the design's `D.mob(mine)`) |
 | `m.still` | `scene.hold(entityId)`, in every step |
 
 A burst whose sparks fall finds the ground below itself; other rings and circles lie where you put them
