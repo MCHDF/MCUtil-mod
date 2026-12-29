@@ -114,6 +114,7 @@ public final class Remote implements ClientModInitializer {
 	 * click 100 40 [right]      click at GUI pixels
 	 * move 100 40               move the mouse to GUI pixels
 	 * press left | release left mouse buttons where the mouse is
+	 * scroll -1                 turn the mouse wheel where the mouse is, towards the player if below 0
 	 * look 90 10                turn to yaw and pitch
 	 * view 1                    0 first person, 1 from behind, 2 from the front
 	 * scale 3                   GUI scale
@@ -182,6 +183,7 @@ public final class Remote implements ClientModInitializer {
 			}
 			case "press" -> button(rest, 1);
 			case "release" -> button(rest, 0);
+			case "scroll" -> on(() -> client.mouseHandler.onScroll(client.getWindow().handle(), 0, Double.parseDouble(rest)));
 			case "look" -> on(() -> {
 				client.player.setYRot(Float.parseFloat(words[0]));
 				client.player.setXRot(Float.parseFloat(words[1]));

@@ -3,7 +3,12 @@
 	"package": "io.github.mchdf.mcutil.client.mixin",
 	"compatibilityLevel": "JAVA_25",
 	"client": [
-		"AccessibilityOptionsScreenMixin"
+		"AccessibilityOptionsScreenMixin",
+		"ArmedEntityRenderStateMixin",
+		"AvatarRendererMixin",
+		"FirstPersonHandsAndItemsMixin",
+		"GuiMixin",
+		"HudMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1
