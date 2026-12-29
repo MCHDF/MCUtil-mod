@@ -128,7 +128,8 @@ public final class Marks implements Effect {
 		}
 		if (iced > 0) {
 			d.aura(mob.id(), Hues.ICE.fade(.30 * iced), 0, .2);
-			d.wash(mob.id(), COLD.fade(.5 * iced));
+			// Half of the design's .5: the game's mobs are darker than its own and would lose their faces.
+			d.wash(mob.id(), COLD.fade(.28 * iced));
 			drawCrystals(d, mob);
 		}
 	}
