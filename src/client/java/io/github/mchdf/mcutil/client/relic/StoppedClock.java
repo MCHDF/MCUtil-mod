@@ -232,8 +232,9 @@ final class StoppedClock extends Fading implements Marked {
 		if (mob == null || !mob.alive()) {
 			return;
 		}
-		d.wash(id, STILL.fade(.45 * go));
-		d.aura(id, ICE.fade(.26 * go), 0, 0);
+		// Half of what the design lays over them: the game's mobs are darker than its own and would lose their faces.
+		d.wash(id, STILL.fade(.2 * go));
+		d.aura(id, ICE.fade(.14 * go), 0, 0);
 		for (int j = 0; j < 7; j++) {
 			double q = number * 11 + j;
 			double h = hash(q) * TAU;
