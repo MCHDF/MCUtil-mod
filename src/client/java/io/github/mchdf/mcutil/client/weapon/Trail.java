@@ -34,14 +34,16 @@ final class Trail {
 		way += place.distanceTo(last);
 		last = place;
 		Vec3 point = Maths.add(place, aside, Math.max(0, 1 - way / LEAD));
-		int end = points.size() - 1;
-		points.set(end, point);
-		if (point.distanceTo(points.get(end - 1)) >= spacing) {
+		Vec3 before = points.get(points.size() - 2);
+		for (double far = before.distanceTo(point); far >= spacing; far -= spacing) {
+			before = before.lerp(point, spacing / far);
+			points.set(points.size() - 1, before);
 			points.add(point);
 			if (points.size() > most) {
 				points.removeFirst();
 			}
 		}
+		points.set(points.size() - 1, point);
 	}
 
 	/** Lets it follow its end and disappear there, {@code n} points at a time. */

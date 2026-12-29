@@ -128,7 +128,7 @@ public final class Marks implements Effect {
 		}
 		if (iced > 0) {
 			d.aura(mob.id(), Hues.ICE.fade(.30 * iced), 0, .2);
-			d.wash(mob.id(), COLD.fade(.38 * iced));
+			d.wash(mob.id(), COLD.fade(.5 * iced));
 			drawCrystals(d, mob);
 		}
 	}
