@@ -138,6 +138,7 @@ public final class Effects {
 		}
 		Eye.begin(passed);
 		Stillness.begin();
+		Tumble.begin();
 		if (PLAYING.isEmpty()) {
 			RENDERER.idle(passed);
 			return;

@@ -15,7 +15,7 @@ public final class Burst {
 	private final Light[] colors;
 	private Kind kind = Kind.SPARK;
 	private double speed = 3;
-	private double up;
+	private Vec3 drift = Vec3.ZERO;
 	private @Nullable Vec3 direction;
 	private double wide = .3;
 	private double from;
@@ -49,7 +49,12 @@ public final class Burst {
 
 	/** Blocks a second upwards on top of that. */
 	public Burst up(double up) {
-		this.up = up;
+		return drift(new Vec3(0, up, 0));
+	}
+
+	/** Blocks a second all of them have in common, on top of that. */
+	public Burst drift(Vec3 drift) {
+		this.drift = drift;
 		return this;
 	}
 
@@ -107,7 +112,7 @@ public final class Burst {
 		double s = speed * Maths.rnd(.35, 1);
 		Vec3 out = new Vec3(Math.cos(e) * Math.cos(h), Math.sin(e), Math.cos(e) * Math.sin(h));
 		Vec3 v = direction == null ? out.scale(s) : Maths.add(direction.scale(s), out, s * wide);
-		return new Spark(kind, Maths.add(at, out, from), v.add(0, up, 0), life * Maths.rnd(.6, 1.2), size * Maths.rnd(.6, 1.3),
+		return new Spark(kind, Maths.add(at, out, from), v.add(drift), life * Maths.rnd(.6, 1.2), size * Maths.rnd(.6, 1.3),
 				colors[ThreadLocalRandom.current().nextInt(colors.length)], drag, gravity, dark, target, pull, floor);
 	}
 
