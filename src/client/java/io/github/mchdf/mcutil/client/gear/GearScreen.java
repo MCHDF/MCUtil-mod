@@ -9,6 +9,7 @@ import io.github.mchdf.mcutil.client.gui.Hud;
 import io.github.mchdf.mcutil.net.Wire;
 import java.util.ArrayList;
 import java.util.List;
+import net.minecraft.client.InputType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.events.GuiEventListener;
@@ -198,6 +199,12 @@ public final class GearScreen extends Screen implements FullScreen {
 		boolean used = super.keyPressed(event);
 		update();
 		return used;
+	}
+
+	/** Minecraft counts only clicks as using the mouse; here pointing at something does as well. */
+	@Override
+	public void mouseMoved(double x, double y) {
+		minecraft.setLastInputType(InputType.MOUSE);
 	}
 
 	@Override
