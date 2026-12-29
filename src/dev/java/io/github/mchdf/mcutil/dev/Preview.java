@@ -4,6 +4,7 @@ import io.github.mchdf.mcutil.client.pixel.Image;
 import io.github.mchdf.mcutil.client.pixel.Images;
 import io.github.mchdf.mcutil.client.pixel.PixelFont;
 import io.github.mchdf.mcutil.client.pixel.Pixels;
+import java.awt.color.ColorSpace;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.File;
@@ -92,7 +93,15 @@ public final class Preview {
 		BufferedImage image = ImageIO.read(in);
 		int w = image.getWidth();
 		int h = image.getHeight();
-		return new Image(w, h, image.getRGB(0, 0, w, h, null, 0, w));
+		int[] argb = image.getRGB(0, 0, w, h, null, 0, w);
+		if (image.getColorModel().getColorSpace().getType() == ColorSpace.TYPE_GRAY) {
+			// Java takes grey pictures for linear light and brightens them; the game does not.
+			int white = (1 << image.getColorModel().getComponentSize(0)) - 1;
+			for (int i = 0; i < argb.length; i++) {
+				argb[i] = argb[i] & 0xFF000000 | image.getRaster().getSample(i % w, i / w, 0) * 255 / white * 0x010101;
+			}
+		}
+		return new Image(w, h, argb);
 	}
 
 	private void write(String name, File file, Map<String, String> options) throws IOException {

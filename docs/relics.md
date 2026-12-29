@@ -220,11 +220,11 @@ Hold to aim, let go to throw. Cooldown 35 s.
 
 - → `aim` · `cancel` · `release` `[dx, dy, dz]`
 - For the line drawn while aiming: the star starts 0.5 ahead of and 0.2 below the eyes with 20.7 blocks a second along
-  the look and 2.7 upwards, falls by 29.16 blocks a second², and stops 1.5 over the floor, 0.9 before a block or at
+  the look and 2.7 upwards, falls by 29.16 blocks a second², and stops 0.5 over the floor, 0.9 before a block or at
   the room's walls, after 2 s at the latest.
 - ← `throw` `[x, y, z, vx, vy, vz, gravity, ex, ey, ez, flight]`: flies from x, y, z and stops at ex, ey, ez after
   `flight` seconds. Sound: ender pearl thrown.
-- ← `open` `[x, y, z, seconds 3, radius 7]`: 0.05 s after the flight. It hangs there, at least 1.9 over the floor.
+- ← `open` `[x, y, z, seconds 3, radius 7]`: 0.05 s after the flight. It hangs there, risen to at least 1.9 over the floor.
   Sounds: portal, then a beacon humming every second.
 - ← `pull` `mobs`: caught just now. They circle the star, closer and faster. Bosses are not.
 - ← `burst` `[x, y, z, radius 7]` `mobs` hit: 3 s after `open`. ×3, bosses too; the others are thrown and dazed
