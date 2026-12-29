@@ -258,8 +258,13 @@ final class RewindGlass implements Marked {
 		}
 	}
 
+	/** How much of the shadow is seen: nothing of it while the player stands in it. */
+	private double apart(Moment then) {
+		return clamp((eyes.subtract(then.feet).horizontalDistance() - .8) / 1.4);
+	}
+
 	private void drawShadow(Scene scene, Draw d, Moment then, double k) {
-		double there = k * clamp((eyes.subtract(then.feet).horizontalDistance() - .8) / 1.4);
+		double there = k * apart(then);
 		if (there <= .02) {
 			return;
 		}
@@ -330,7 +335,7 @@ final class RewindGlass implements Marked {
 		} else if (ghost > .5 && !past.isEmpty()) {
 			Moment then = past.getFirst();
 			Vec3 spot = Effects.spot(then.feet.add(0, 2.25, 0), view);
-			if (spot != null && spot.z > 2) {
+			if (spot != null && apart(then) > .5) {
 				Caption.write(px, PixelFont.NORMAL, Math.round(scene.t - then.t) + "초 전 · 체력 " + (int) Math.ceil(then.health), spot.x, spot.y, NOTE);
 			}
 		}
