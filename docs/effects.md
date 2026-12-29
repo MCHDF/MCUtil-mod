@@ -33,6 +33,7 @@ final class Gust implements Effect {
 - An exception ends only the effect it came from (it is in the log). All of them end when the player leaves the dungeon,
   the level or the server.
 - The server moves, hurts and throws. Port only what is seen: leave out the design's `m.vx`, `m.hp`, `m.stun`, `me.x`.
+  `setup`, `auto`, `w.dusk` and `roomLight` are the demo's stage, not the relic; the world has its own light.
 - An effect that waits for the server ends when `scene.gone()`. Bodies may vanish: `scene.body(id)` is null then.
 - Relics: add a line to `Relics.EFFECTS`, and say in the effect's comment what `act`, `n` and `mobs` of `RelicFx` mean.
 
@@ -144,7 +145,7 @@ chroma slow`.
 
 The design's `ui(w, U)`: implement `Marked` instead of `Effect`. `marks` draws in GUI pixels, only for the effect's owner and
 below the chat. `U.cx, U.cy` are `view.width() / 2, view.height() / 2`; `U.text` is centred on its middle, `Pixels.centered`
-stands on a line: add 4 to y.
+stands on a line: add 4 to y. `U.arc` is `px.arc`, always clockwise from the smaller angle; its shine is left out.
 
 ## Looking at it
 

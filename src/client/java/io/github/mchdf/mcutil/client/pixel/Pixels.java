@@ -186,6 +186,26 @@ public final class Pixels {
 		}
 	}
 
+	/**
+	 * Part of a ring around a corner between pixels, {@code thick} pixels wide with soft edges, clockwise from the angle
+	 * {@code from} to {@code to} in radians; 0 is to the right.
+	 */
+	public void arc(double cx, double cy, double r, double from, double to, double thick, int color) {
+		double reach = r + thick / 2 + 1;
+		double turn = Math.PI * 2;
+		for (int y = (int) Math.floor(cy - reach); y <= cy + reach; y++) {
+			for (int x = (int) Math.floor(cx - reach); x <= cx + reach; x++) {
+				double dx = x + .5 - cx;
+				double dy = y + .5 - cy;
+				double there = Math.min(1, thick / 2 + .5 - Math.abs(Math.hypot(dx, dy) - r));
+				double angle = Math.atan2(dy, dx) - from;
+				if (there > 0 && angle - turn * Math.floor(angle / turn) <= to - from) {
+					dot(x, y, Colors.alpha(color, there));
+				}
+			}
+		}
+	}
+
 	/** A line one pixel thick, ends included. */
 	public void line(int x0, int y0, int x1, int y1, int color) {
 		int steps = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0));
