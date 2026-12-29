@@ -20,13 +20,15 @@ public final class Relics {
 			// The eight that need the mod.
 			Map.entry("chain_hook", Handling.aimed("chain_hook")),
 			Map.entry("beating_heart", BeatingHeart.HANDLING),
+			Map.entry("blood_brush", BloodBrush.HANDLING),
 			Map.entry("rewind_glass", Handling.once("rewind_glass")),
 			Map.entry("black_star", Handling.aimed("black_star")));
 	private static final Map<String, Consumer<Wire.RelicFx>> EFFECTS = Map.ofEntries(
 			// The plugin's own eight.
 			Map.entry("charge_horn", ChargeHorn::hear),
 			// The eight that need the mod.
-			Map.entry("beating_heart", BeatingHeart::hear));
+			Map.entry("beating_heart", BeatingHeart::hear),
+			Map.entry("blood_brush", BloodBrush::hear));
 
 	private Relics() {
 	}
@@ -39,6 +41,7 @@ public final class Relics {
 
 	public static void init() {
 		new RelicKey(HANDLINGS);
+		BloodBrush.init();
 		Session.on(Wire.RelicFx.class, message -> EFFECTS.getOrDefault(message.relic(), unknown -> {
 		}).accept(message));
 	}

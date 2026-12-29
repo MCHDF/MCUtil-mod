@@ -8,6 +8,11 @@ import net.minecraft.world.phys.Vec3;
  * from north to the right, and upwards, in radians.
  */
 public record Body(int id, Vec3 feet, double width, double height, double eyeHeight, double yaw, double pitch) {
+	/** Where it is by the last tick, for what is done in a tick rather than drawn. */
+	public static Body of(Entity entity) {
+		return of(entity, 1);
+	}
+
 	static Body of(Entity entity, float partial) {
 		return new Body(entity.getId(), entity.getPosition(partial), entity.getBbWidth(), entity.getBbHeight(), entity.getEyeHeight(),
 				(entity.getViewYRot(partial) + 180) * Maths.RAD, -entity.getViewXRot(partial) * Maths.RAD);
