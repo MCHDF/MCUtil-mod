@@ -99,8 +99,9 @@ One press, once a room. Worn, it gives +20 % silver.
 One press. Cooldown 40 s.
 
 - → `use`
-- ← `use` `[x, y, z, radius 8, wind 0.55, seconds 3, boss seconds 1]`: the hands turn. Sound: bell resonating.
-- ← `stop` `mobs`: 0.55 s after `use`. These stand still, for 3 s, a boss for 1 s. Sound: a trapdoor shutting.
+- ← `use` `[x, y, z, radius 8, wind 0.55, seconds 3]`: the hands turn. Sound: bell resonating.
+- ← `stop` `[seconds, …]` `mobs`: 0.55 s after `use`. These stand still, each for as long as the number at its place
+  says: 3 s, a boss 1 s. Sound: a trapdoor shutting.
 - ← `cut` `[damage]` `mobs` one: a player with the mod hit a stopped mob. The damage waits; the cut stays visible.
   Never a boss: it is hurt as ever.
 - ← `go` `mobs` those with cuts: 3 s after `stop`. All their cuts burst at once. Sound: glass breaking, if there are
@@ -111,7 +112,8 @@ Hold to choose the place, let go. Range 24. Cooldown 35 s.
 
 - → `aim` · `cancel` · `release` `[dx, dy, dz]` `target`
 - ← `fall` `[x, y, z, first 0.3, gap 0.4, strikes 3, radius 2]`: the rod falls to that place; the first strike comes
-  0.3 s later, the others 0.4 s apart. The plugin has settled the place: a mob's feet or the point on the block.
+  0.3 s later, the others 0.4 s apart. The plugin has settled the place: a mob's feet, the point on the floor, or, for
+  a wall, the floor 0.5 blocks before it. `LightningRod.ground` in the mod finds the same place for the mark.
 - ← `strike` `[i, x, y, z]` `mobs` hit, ×2 each: i from 0. The vanilla lightning is hidden from players with the
   mod; they hear impact and thunder.
 
