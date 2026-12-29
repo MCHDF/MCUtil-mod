@@ -9,6 +9,7 @@ import static io.github.mchdf.mcutil.client.fx.Maths.unit;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.BinaryOperator;
 import java.util.function.Consumer;
 import java.util.function.DoubleFunction;
 import java.util.function.DoubleUnaryOperator;
@@ -188,9 +189,18 @@ public final class Draw {
 
 	/** A band whose width lies along {@code side}. */
 	public void ribbon(List<Vec3> points, DoubleUnaryOperator wide, DoubleFunction<Light> c, Style style, double a, double b, double q, Vec3 side) {
+		Vec3 eye = frame.sight.at;
+		band(points, side != null ? (p, along) -> side : (p, along) -> unit(along.cross(eye.subtract(p))), wide, c, style, a, b, q);
+	}
+
+	/** A band that lies flat on the ground, whichever way it turns. */
+	public void trail(List<Vec3> points, DoubleUnaryOperator wide, DoubleFunction<Light> c, Style style, double a, double b, double q) {
+		band(points, (p, along) -> unit(along.cross(Maths.UP)), wide, c, style, a, b, q);
+	}
+
+	private void band(List<Vec3> points, BinaryOperator<Vec3> side, DoubleUnaryOperator wide, DoubleFunction<Light> c, Style style, double a, double b, double q) {
 		int n = points.size();
 		Batch batch = batch();
-		Vec3 eye = frame.sight.at;
 		Vec3 before = null;
 		Vec3 left = null;
 		Vec3 right = null;
@@ -198,7 +208,7 @@ public final class Draw {
 		for (int i = 0; i < n; i++) {
 			Vec3 p = points.get(i);
 			double u = n == 1 ? 0 : (double) i / (n - 1);
-			Vec3 s = side != null ? side : unit(points.get(Math.min(n - 1, i + 1)).subtract(points.get(Math.max(0, i - 1))).cross(eye.subtract(p)));
+			Vec3 s = side.apply(p, points.get(Math.min(n - 1, i + 1)).subtract(points.get(Math.max(0, i - 1))));
 			double w = wide.applyAsDouble(u);
 			Vec3 l = add(p, s, -w);
 			Vec3 r = add(p, s, w);

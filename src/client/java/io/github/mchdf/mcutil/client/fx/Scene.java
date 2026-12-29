@@ -135,7 +135,17 @@ public final class Scene {
 	/** Lets the player see from another place, without their hand, until the next step; call it in every step that wants it. */
 	public void seeFrom(Vec3 at, double yaw, double pitch) {
 		if (own) {
-			elsewhere = new Eye.Elsewhere(at, yaw, pitch);
+			elsewhere = new Eye.Elsewhere(at, yaw, pitch, true);
+		}
+	}
+
+	/**
+	 * Carries the player along: their eyes are at {@code at} until the next step, as if they stood there themself. Their
+	 * hand stays and their body is not seen where it really is. In third person nothing happens, the body moves alone.
+	 */
+	public void carry(Vec3 at, double yaw, double pitch) {
+		if (own && Minecraft.getInstance().options.getCameraType().isFirstPerson()) {
+			elsewhere = new Eye.Elsewhere(at, yaw, pitch, false);
 		}
 	}
 

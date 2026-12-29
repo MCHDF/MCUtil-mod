@@ -7,8 +7,8 @@ import org.jspecify.annotations.Nullable;
 
 /** What the effects do to the view itself: a slight shake, tilt and width. With 흔들림 제거 none of it happens. */
 public final class Eye {
-	/** Another place to see from. */
-	record Elsewhere(Vec3 at, double yaw, double pitch) {
+	/** Another place to see from. {@code alone}: the player's body and hand stay behind. */
+	record Elsewhere(Vec3 at, double yaw, double pitch, boolean alone) {
 	}
 
 	/** How much of the tilt and width an effect asks for is shown. */
@@ -74,6 +74,11 @@ public final class Eye {
 	/** Where the camera is put instead of its usual place, if anywhere. */
 	public static @Nullable Vec3 place() {
 		return elsewhere == null ? null : elsewhere.at;
+	}
+
+	/** Whether the eyes have left the body, so that it is seen where it stands and the hand is not. */
+	public static boolean alone() {
+		return elsewhere != null && elsewhere.alone;
 	}
 
 	/** Turns the camera from where it looks to where it is to look. */

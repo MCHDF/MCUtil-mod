@@ -61,6 +61,7 @@ final class Gust implements Effect {
 | `D.streak(p, d, len, wide, c)` | `d.streak(…)` |
 | `D.flat(p, r, c, st, a, b, q, x, y)` | `d.flat(p, r, c, Style, a, b, q[, x, y])` |
 | `D.ribbon(pts, wide, c, st, a, b, q, side)` | `d.ribbon(List, u -> wide, u -> c, Style, a, b, q[, side])`; the design's defaults are `Style.ENERGY, 6, 2, 0` |
+| the same with `side` along the ground | `d.trail(List, …)`, which lies flat whichever way it turns |
 | `D.dome(p, r, c, st, a, b, q, low)` | `d.dome(…)`; defaults `Style.SHIELD, 1, 22, 0, -.5` |
 | `D.bolt(a, b, seed, wide, c, twigs, rough)` | `d.bolt(…)`; defaults `3, .16` |
 | `D.quad(o, a, b, c, st, …)` | `d.quad(…)` |
@@ -120,6 +121,7 @@ the same things float before that player's face, and `over()` lets the world hid
 | `later(w, s, f)` | `scene.later(s, f)` |
 | `w.stopBits` | `scene.stopped` |
 | `w.eye = { x, y, z, yaw, pitch }`, `w.noHand` | `scene.seeFrom(at, yaw, pitch)`, in every step; the hand is gone meanwhile and the player's own body is there (the design's `D.mob(mine)`) |
+| the same while `me` itself is moved | `scene.carry(at, yaw, pitch)`, in every step: only the eyes, the hand stays |
 | `m.still` | `scene.hold(entityId)`, in every step |
 | `m.turn`, `m.tilt`, `m.roll` | `scene.tumble(entityId, turn, tilt, roll)`, in every step; only seen, the mob itself stays as the server has it |
 
@@ -148,9 +150,10 @@ chroma slow`.
 
 ## On the HUD
 
-The design's `ui(w, U)`: implement `Marked` instead of `Effect`. `marks` draws in GUI pixels, only for the effect's owner and
-below the chat. `U.cx, U.cy` are `view.width() / 2, view.height() / 2`; `U.text` is centred on its middle, `Pixels.centered`
-stands on a line: add 4 to y. `U.arc` is `px.arc`, always clockwise from the smaller angle; its shine is left out.
+The design's `ui(w, U)`: implement `Marked` instead of `Effect`. `marks` draws in GUI pixels, only for the effect's
+owner and below the chat. `U.cx, U.cy` are `view.width() / 2, view.height() / 2`; `U.text` is centred on its middle,
+`Pixels.centered` stands on a line: add 4 to y. Where `ui` returns false there is no crosshair: `Marked.crosshair()`.
+`U.arc` is `px.arc`, always clockwise from the smaller angle; its shine is left out.
 
 ## Looking at it
 

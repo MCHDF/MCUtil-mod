@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.function.Consumer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.minecraft.client.Minecraft;
@@ -58,6 +59,7 @@ public final class Effects {
 		Pipelines.init();
 		LevelRenderEvents.END_MAIN.register(Effects::drawWorld);
 		Hud.add(Effects::drawMarks);
+		Hud.hide(VanillaHudElements.CROSSHAIR, () -> PLAYING.stream().anyMatch(one -> marked(one) && !((Marked) one.effect).crosshair()));
 		Session.onLeave(Effects::clear);
 		ClientPlayConnectionEvents.DISCONNECT.register((listener, client) -> client.execute(Effects::clear));
 		ClientLifecycleEvents.CLIENT_STARTED.register(client -> {
