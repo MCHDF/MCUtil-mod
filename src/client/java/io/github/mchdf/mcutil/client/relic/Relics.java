@@ -23,7 +23,8 @@ public final class Relics {
 			Map.entry("black_star", Handling.aimed("black_star")));
 	private static final Map<String, Consumer<Wire.RelicFx>> EFFECTS = Map.ofEntries(
 			// The plugin's own eight.
-			Map.entry("charge_horn", ChargeHorn::hear));
+			Map.entry("charge_horn", ChargeHorn::hear),
+			Map.entry("gust_rod", GustRod::hear));
 			// The eight that need the mod.
 
 	private Relics() {
