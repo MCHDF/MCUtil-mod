@@ -25,7 +25,8 @@ public final class Relics {
 			// The plugin's own eight.
 			Map.entry("charge_horn", ChargeHorn::hear),
 			// The eight that need the mod.
-			Map.entry("chain_hook", ChainHook::hear));
+			Map.entry("chain_hook", ChainHook::hear),
+			Map.entry("black_star", BlackStar::hear));
 
 	private Relics() {
 	}
