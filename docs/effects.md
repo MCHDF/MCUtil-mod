@@ -37,6 +37,8 @@ final class Gust implements Effect {
 - An effect that waits for the server ends when `scene.gone()`. Bodies may vanish: `scene.body(id)` is null then.
 - Relics: add a line to `Relics.EFFECTS`. What `act`, `n` and `mobs` of `RelicFx` mean is in `relics.md`. What the relic
   makes of its key is a `Handling`, listed in `Relics.HANDLINGS`: `Handling.once` and `Handling.aimed` do for most.
+- `Fading` in `client/relic` is a relic's effect that fades out where it is on `end`: write `begin` and `go` instead of
+  `step`, multiply what you draw with `there`.
 
 ## Counting
 
@@ -45,7 +47,7 @@ final class Gust implements Effect {
 | Axes | x east, y up, z south, 1 = a block | the same, but places are the world's: the floor is `scene.me().feet().y`, not 0 |
 | Place, direction | `[x, y, z]` | `Vec3`; `add(a, b, k)`, `mix`, `unit`, `across` in `Maths` |
 | Look | `me.yaw`, `me.pitch` in radians, 0 = north | `Body.yaw()`, `pitch()`, the same numbers (not the game's degrees) |
-| `forward(w)`, `mePos(w)`, `chest(m)` | | `me().look()`, `me().eye()`, `body.chest()`; along the ground: `me().ahead()` |
+| `forward(w)`, `mePos(w)`, `chest(m)` | | `me().look()`, `me().eye()`, `body.chest()`; along the ground: `me().ahead()`, `me().side()` (`D3x`) |
 | Time | `w.t` | `scene.t`, seconds since this effect began, on the clock `Hud.now()` |
 | Colour | `light('#FFB43C', 3)`, `[r, g, b]` | `Light.of(0xFFB43C, 3)`, `Light.rgb(r, g, b)` |
 | Its alpha | `fade(c, a)`, `mulv(c, k)` | `c.fade(a)`, `c.times(k)` |
@@ -68,7 +70,7 @@ final class Gust implements Effect {
 | `D.aura(m, c, power, waver)` | `d.aura(entityId, c, power, waver)` |
 | `m.wash = [r, g, b, a]` | `d.wash(entityId, Light.rgb(r, g, b).fade(a))`, every picture while it holds |
 | `D.mob(mine)` standing elsewhere | `d.ghost(entityId, feet, state -> …, c, power, waver)`, a shape of light |
-| `D.sprite(id, m, lit, wash, gone)` | `d.sprite("mcutil:textures/icon/relic/….png", matrix, lit, wash, gone)` |
+| `D.sprite(id, m, lit, wash, gone)` | `d.sprite("mcutil:textures/relic/….png", matrix, lit, wash, gone)`: the relics' icons with their glowing pixels half clear, which is what makes them glow |
 | `D.mesh(m, id, faces, lit, wash, gone)` | `d.solid(picture, Shape, matrix, lit, wash, gone)`, pictures up to 64×64 |
 | `D.view(x, y, z)`, `D.cam` | `d.view(x, y, z)`, `d.viewSpace()` |
 | `D.R`, `D.U`, `D.F` | `d.right()`, `d.up()`, `d.forward()`: the camera's, for boards that face it |
@@ -122,16 +124,22 @@ the same things float before that player's face, and `over()` lets the world hid
 | `w.eye = { x, y, z, yaw, pitch }`, `w.noHand` | `scene.seeFrom(at, yaw, pitch)`, in every step; the hand is gone meanwhile and the player's own body is there (the design's `D.mob(mine)`) |
 | `m.still` | `scene.hold(entityId)`, in every step |
 | a mob the view is inside of | `scene.hide(entityId)`, in every step; only its owner misses it, and its aura is still drawn |
+| `m.tilt`, `m.turn` | `scene.tumble(entityId, turn, tilt, roll)`, in every step |
+| `m.dead` | `!body.alive()`: still falling over |
+| `I.hit && !me.swing` | `scene.struck()`: true in the one step in which they raise their weapon |
+| `w.bits.push({ p, v, … })` with a speed of its own | `scene.burst(p, 1, ….speed(0).drift(v)…)` |
+| so many in every sixtieth of a second | `for (int i = Maths.count(perSecond, dt); i > 0; i--)` |
 
 A burst whose sparks fall finds the ground below itself; other rings and circles lie where you put them
-(`Ground.below(p)`).
+(`Ground.below(p)`). `Ground.free(from, way, most)` says how far something may stand off before a wall is in the way.
 
 ## Post
 
 Give the design's numbers. The engine softens them as `stage.js` does, and where two effects want the same the stronger
 one gets it.
 
-`P.shock.push(…)` → `post.shock(place, radius, strength)` (or `wave.bend`) · `P.hole` → `hole(place, radius, k)` ·
+`P.shock.push(…)` → `post.shock(place, radius, strength)` (or `wave.bend`), round the middle of the screen
+`post.ripple(radius, strength)` · `P.hole` → `hole(place, radius, k)` ·
 `P.scan`, `P.scanC` → `scan(place, radius, c)` · `P.lens`, `P.lensC` → `lens(x, y, radius, open, c)` · `P.tear`, `P.tearC` →
 `tear(open, seed, c)` · `P.tint` → `tint(r, g, b, k)` · `P.vig` → `vignette(c, k)` · `P.flash` → `flash(c, k)` ·
 `P.sword` → `hand(c, k)` · `uShine` → `shine(c, k)` · `P.grey speed rew vein ice chroma slow` → `grey speed rewind veins ice
@@ -174,8 +182,8 @@ tools/play stop
 
 `film` moves the clock by the same step for every picture, however slow the machine: picture 32 of 20 a second is the
 moment 1.6 s. Entities still move in real time, so a test that needs them somewhere puts them there itself, as
-`EffectGallery.horn` does. `RelicPlays` plays the server's part of other relics on the same clock. The design at the same
-moments: `node shot.js out.png "charge_horn:0.9,1.6,2.15" 640 360 3`.
+`EffectGallery.horn` does. `RelicPlays` and `RelicFilms` play the plugin's part of whole relics on the same clock. The design
+at the same moments: `node shot.js out.png "charge_horn:0.9,1.6,2.15" 640 360 3`.
 Look at everything in third person (`view 1`) and with `calm true` as well.
 
 ## Inside

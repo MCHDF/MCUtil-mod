@@ -86,7 +86,7 @@ float seen(int st) {
     float world = texelFetch(WorldDepth, at, 0).r, hand = texelFetch(HandDepth, at, 0).r;
     if (hand > 0. && hand != world) discard;
     if (normal.w > 1.5) {
-        if (dot(normal.xyz, place) > 0. || abs(distanceAt(world) - distanceAt(gl_FragCoord.z)) > .08) discard;
+        if (dot(normal.xyz, place) > 0. || abs(distanceAt(world) - distanceAt(gl_FragCoord.z)) > .015) discard;
         return 1.;
     }
     if (gl_FragCoord.z < world) discard;

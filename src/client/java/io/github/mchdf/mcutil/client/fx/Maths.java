@@ -63,6 +63,12 @@ public final class Maths {
 		return ThreadLocalRandom.current().nextDouble() < perSecond * dt;
 	}
 
+	/** How many of something that happens this many times a second there are in these {@code dt} seconds. */
+	public static int count(double perSecond, double dt) {
+		double n = perSecond * dt;
+		return (int) n + (ThreadLocalRandom.current().nextDouble() < n - Math.floor(n) ? 1 : 0);
+	}
+
 	/** a + b·k. */
 	public static Vec3 add(Vec3 a, Vec3 b, double k) {
 		return new Vec3(a.x + b.x * k, a.y + b.y * k, a.z + b.z * k);

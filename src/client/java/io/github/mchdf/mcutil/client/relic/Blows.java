@@ -14,8 +14,14 @@ final class Blows {
 	private Blows() {
 	}
 
-	/** {@code direction} is where the blow drives it, or null for one that comes from no side. */
+	/** Without a direction the sparks fly off to all sides. */
 	static void strike(Scene scene, Body mob, Light c, @Nullable Vec3 direction) {
-		scene.burst(mob.chest(), 14, Burst.of(c, SPARK).speed(6).life(.45).size(.05).gravity(9).towards(direction, .9));
+		strike(scene, mob.chest(), c, direction);
+	}
+
+	/** At a place, for a mob that may be gone already. */
+	static void strike(Scene scene, Vec3 chest, Light c, @Nullable Vec3 direction) {
+		Burst sparks = Burst.of(c, SPARK).speed(6).life(.45).size(.05).gravity(9);
+		scene.burst(chest, 14, direction == null ? sparks : sparks.towards(direction, .9));
 	}
 }
