@@ -71,6 +71,17 @@ public final class Canvas {
 		}
 	}
 
+	/**
+	 * Places the picture with pixels of another size: {@code 1.0 / guiScale} puts each of them on one pixel of the
+	 * screen, for letters finer than the GUI, and a size above 1 stretches a soft picture over the screen.
+	 */
+	public void draw(GuiGraphicsExtractor graphics, double x, double y, double size, double alpha) {
+		graphics.pose().pushMatrix();
+		graphics.pose().translate((float) x, (float) y).scale((float) size);
+		draw(graphics, 0, 0, alpha);
+		graphics.pose().popMatrix();
+	}
+
 	/** Frees the texture. The canvas can be painted again afterwards. */
 	public void close() {
 		if (texture != null) {
