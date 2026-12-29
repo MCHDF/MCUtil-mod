@@ -8,10 +8,11 @@ set -e
 root=$(cd "$(dirname "$0")/.." && pwd)
 java=${MCUTIL_JAVA:-/usr/lib/jvm/java-25-openjdk-amd64}; [ -d "$java" ] || java=$JAVA_HOME
 gson=$(find ~/.gradle/caches/modules-2 -name 'gson-2*.jar' ! -name '*sources*' | sort | tail -1)
+jspecify=$(find ~/.gradle/caches/modules-2 -name 'jspecify-*.jar' ! -name '*sources*' | sort | tail -1)
 jars=$(find "$root/.gradle/loom-cache/minecraftMaven" -name 'minecraft-*.jar' ! -name '*sources*' | tr '\n' ':')
 out=$root/build/dev/preview
 mkdir -p "$out"
-"$java/bin/javac" -nowarn -implicit:class -d "$out" -cp "$gson:$HOME/.m2/jspecify.jar" \
+"$java/bin/javac" -nowarn -implicit:class -d "$out" -cp "$gson:$jspecify" \
 	-sourcepath "$root/src/client/java:$root/src/main/java:$root/src/dev/java" \
 	"$root"/src/dev/java/io/github/mchdf/mcutil/dev/Preview.java "$root"/src/dev/java/io/github/mchdf/mcutil/dev/*Scenes.java 2>&1 | grep -v 'Picked up' || true
 [ "${PIPESTATUS[0]}" = 0 ] || exit 1

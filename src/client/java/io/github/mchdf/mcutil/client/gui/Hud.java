@@ -42,6 +42,16 @@ public final class Hud {
 		});
 	}
 
+	/** Moves a vanilla part {@code by} GUI pixels up while {@code when} holds. */
+	public static void raise(Identifier element, int by, BooleanSupplier when) {
+		HudElementRegistry.replaceElement(element, original -> (graphics, delta) -> {
+			graphics.pose().pushMatrix();
+			graphics.pose().translate(0, when.getAsBoolean() ? -by : 0);
+			original.extractRenderState(graphics, delta);
+			graphics.pose().popMatrix();
+		});
+	}
+
 	/** Seconds since some moment before the game started; the clock everything on screen moves by. */
 	public static double now() {
 		return clock.getAsDouble();

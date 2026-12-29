@@ -71,6 +71,18 @@ public final class Canvas {
 		}
 	}
 
+	/**
+	 * Places a canvas that has {@code scale} pixels to a GUI pixel, for drawings as fine as the screen itself: letters
+	 * and pictures between the lines of the GUI's grid stay sharp when {@code scale} is the GUI scale.
+	 */
+	public void drawFine(GuiGraphicsExtractor graphics, double x, double y, int scale, double alpha) {
+		graphics.pose().pushMatrix();
+		graphics.pose().translate((float) x, (float) y);
+		graphics.pose().scale(1f / scale);
+		draw(graphics, 0, 0, alpha);
+		graphics.pose().popMatrix();
+	}
+
 	/** Frees the texture. The canvas can be painted again afterwards. */
 	public void close() {
 		if (texture != null) {

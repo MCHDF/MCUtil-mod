@@ -3,7 +3,8 @@
 	"package": "io.github.mchdf.mcutil.client.mixin",
 	"compatibilityLevel": "JAVA_25",
 	"client": [
-		"AccessibilityOptionsScreenMixin"
+		"AccessibilityOptionsScreenMixin",
+		"OverlayMessageAccessor"
 	],
 	"injectors": {
 		"defaultRequire": 1
