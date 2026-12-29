@@ -1,6 +1,8 @@
 package io.github.mchdf.mcutil.client;
 
+import io.github.mchdf.mcutil.client.fx.Effects;
 import io.github.mchdf.mcutil.client.gui.Hud;
+import io.github.mchdf.mcutil.client.relic.Relics;
 import net.fabricmc.api.ClientModInitializer;
 
 public class MCUtilClient implements ClientModInitializer {
@@ -10,6 +12,8 @@ public class MCUtilClient implements ClientModInitializer {
 		GameImages.init();
 		Link.init();
 		Hud.init();
+		Effects.init();
+		Relics.init();
 		// One line per part of the dungeon; each registers its own layers, keys and message listeners.
 	}
 }
