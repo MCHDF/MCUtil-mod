@@ -12,6 +12,7 @@ import io.github.mchdf.mcutil.client.fx.Scene;
 import io.github.mchdf.mcutil.client.fx.Style;
 import java.util.ArrayList;
 import java.util.List;
+import net.minecraft.client.Minecraft;
 import net.minecraft.world.phys.Vec3;
 
 /** 공명포: a wave of sound along a line, and half a second later its smaller, violet echo. */
@@ -28,11 +29,16 @@ final class Cannon {
 		Scene scene = strike.scene();
 		Vec3 from = Aim.muzzle(scene.me());
 		Light c = echo ? Hues.ECHO : Hues.WAVE;
-		strike.show(LIFE, new Beam(from, end, weapon.force(), c, echo, over, scene.own(), Maths.rnd(0, 9)));
+		strike.show(LIFE, new Beam(from, end, weapon.force(), c, echo, over, seenByOwner(scene), Maths.rnd(0, 9)));
 		scene.burst(end, echo ? 8 : 16, Pieces.drops(c).life(.5).gravity(2));
 		if (!echo) {
 			scene.shake(.2);
 		}
+	}
+
+	/** Whether the picture is what the one who fires sees with their own eyes. Only then does the wave bend all of it. */
+	private static boolean seenByOwner(Scene scene) {
+		return scene.own() && Minecraft.getInstance().options.getCameraType().isFirstPerson();
 	}
 
 	/** The wave needs a moment to reach the mob. */
@@ -82,7 +88,7 @@ final class Cannon {
 				double a = (age - l / SPEED - i * .012) / .42;
 				if (l <= far && a > 0 && a < 1) {
 					double radius = (.34 + .05 * i + .14 * k) * s * (.45 + .75 * out3(a));
-					Light ring = i < 3 ? c.mix(Hues.WHITE, over) : c;
+					Light ring = i < 3 ? c.mix(Hues.WHITE, .4 * over) : c;
 					d.flat(add(from, way, l), radius, ring.fade((1 - a) * 1.1), Style.WAVE, .82, .10, i, plane[0], plane[1]);
 				}
 			}

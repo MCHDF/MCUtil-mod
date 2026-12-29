@@ -89,7 +89,7 @@ final class CannonCharge implements Marked {
 		boolean ready = p >= 1;
 		double radius = lerp(.62, .25, p) * (1 + out * .7);
 		double size = (.10 + .07 * p + (ready ? .04 : 0) + .04 * over) * (1 - out);
-		Light wash = Hues.WAVE.mix(Hues.WHITE, over * .7).fade(.18 + (ready ? .3 : 0) + .2 * over);
+		Light wash = Hues.WAVE.mix(Hues.WHITE, .35 * over).fade(.18 + (ready ? .3 : 0) + .1 * over);
 		for (int i = 0; i < SHARDS; i++) {
 			double h = spin + i * TAU / SHARDS;
 			Matrix4d m = d.viewSpace().translate(Math.cos(h) * radius, Math.sin(h) * radius - .05, -AWAY)
