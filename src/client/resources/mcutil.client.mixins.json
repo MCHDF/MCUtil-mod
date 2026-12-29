@@ -5,7 +5,8 @@
 	"client": [
 		"AccessibilityOptionsScreenMixin",
 		"BossHealthOverlayMixin",
-		"OverlayMessageAccessor"
+		"OverlayMessageAccessor",
+		"ToastManagerMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

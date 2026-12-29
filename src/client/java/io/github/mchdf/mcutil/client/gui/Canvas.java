@@ -72,13 +72,12 @@ public final class Canvas {
 	}
 
 	/**
-	 * Places a canvas that has {@code scale} pixels to a GUI pixel, for drawings as fine as the screen itself: letters
-	 * and pictures between the lines of the GUI's grid stay sharp when {@code scale} is the GUI scale.
+	 * Places the picture with pixels of another size: {@code 1.0 / guiScale} puts each of them on one pixel of the
+	 * screen, for letters finer than the GUI, and a size above 1 stretches a soft picture over the screen.
 	 */
-	public void drawFine(GuiGraphicsExtractor graphics, double x, double y, int scale, double alpha) {
+	public void draw(GuiGraphicsExtractor graphics, double x, double y, double size, double alpha) {
 		graphics.pose().pushMatrix();
-		graphics.pose().translate((float) x, (float) y);
-		graphics.pose().scale(1f / scale);
+		graphics.pose().translate((float) x, (float) y).scale((float) size);
 		draw(graphics, 0, 0, alpha);
 		graphics.pose().popMatrix();
 	}

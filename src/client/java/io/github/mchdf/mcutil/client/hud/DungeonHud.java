@@ -112,7 +112,7 @@ public final class DungeonHud {
 		around.draw(graphics, x + Vessel.X - Vessel.MARGIN, y + Vessel.Y - Vessel.MARGIN);
 		plates.draw(graphics, x, y);
 		inside.draw(graphics, x + Vessel.X + 1, y + Vessel.Y + 1);
-		fine.drawFine(graphics, x, y, scale, 1);
+		fine.draw(graphics, x, y, 1.0 / scale, 1);
 	}
 
 	private void drawWaves(GuiGraphicsExtractor graphics, int middle, int y, double now) {
@@ -125,7 +125,7 @@ public final class DungeonHud {
 			waveFrame = frame;
 			wave.paint(on -> WaveLine.paint(on, frame, scale));
 		}
-		wave.drawFine(graphics, middle - WaveLine.WIDTH / 2, y + WAVE_TOP, scale, alpha);
+		wave.draw(graphics, middle - WaveLine.WIDTH / 2, y + WAVE_TOP, 1.0 / scale, alpha);
 	}
 
 	/** The server's action bar, as long as vanilla would show it. */
@@ -144,7 +144,7 @@ public final class DungeonHud {
 				note.paint(on -> next.paint(on, scale));
 			}
 		}
-		note.drawFine(graphics, middle - (double) (note.width() / 2) / scale, y + NOTE_TOP, scale, bar.mcutil$ticksLeft() / 20.0);
+		note.draw(graphics, middle - (double) (note.width() / 2) / scale, y + NOTE_TOP, 1.0 / scale, bar.mcutil$ticksLeft() / 20.0);
 	}
 
 	private static Note note(Component text) {
