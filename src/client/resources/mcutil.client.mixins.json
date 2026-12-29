@@ -3,18 +3,25 @@
 	"package": "io.github.mchdf.mcutil.client.mixin",
 	"compatibilityLevel": "JAVA_25",
 	"client": [
+		"AbstractArrowMixin",
 		"AccessibilityOptionsScreenMixin",
 		"ArmedEntityRenderStateMixin",
 		"AvatarRendererMixin",
 		"BossHealthOverlayMixin",
 		"CameraMixin",
+		"ClientPacketListenerMixin",
+		"CuboidItemModelWrapperMixin",
 		"FirstPersonHandsAndItemsMixin",
 		"GameRendererMixin",
 		"GuiMixin",
 		"HudMixin",
 		"LivingEntityRendererMixin",
+		"MinecraftMixin",
 		"OverlayMessageAccessor",
-		"ToastManagerMixin"
+		"SpecialModelWrapperMixin",
+		"ThrownTridentRendererMixin",
+		"ToastManagerMixin",
+		"TridentSpecialRendererAccessor"
 	],
 	"injectors": {
 		"defaultRequire": 1
