@@ -1,6 +1,7 @@
 package io.github.mchdf.mcutil.client.info;
 
 import io.github.mchdf.mcutil.client.Settings;
+import io.github.mchdf.mcutil.client.boss.BossHud;
 import io.github.mchdf.mcutil.client.gui.Canvas;
 import io.github.mchdf.mcutil.client.gui.Hud;
 import io.github.mchdf.mcutil.client.gui.View;
@@ -13,7 +14,7 @@ import org.jspecify.annotations.Nullable;
 
 /** Plays the {@link FloorCard} the server sends, and tells the {@link Corner} when its stair has arrived there. */
 final class CardLayer implements Hud.Layer {
-	/** Seconds a card waits for the HUD to be seen, such as while the dungeon still loads. */
+	/** Seconds a card may wait until it can be seen, such as while the dungeon still loads. */
 	private static final double PATIENCE = 30;
 	/** GUI pixels to one pixel of the soft light at the edges. */
 	private static final int GLOW_SIZE = 2;
@@ -67,6 +68,10 @@ final class CardLayer implements Hud.Layer {
 			return;
 		}
 		if (Double.isNaN(began)) {
+			// The bar of the boss just beaten crumbles in the same place first.
+			if (BossHud.shown()) {
+				return;
+			}
 			began = view.now();
 		}
 		double t = view.now() - began;

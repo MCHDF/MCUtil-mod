@@ -7,6 +7,7 @@ import io.github.mchdf.mcutil.client.gui.Hud;
 import io.github.mchdf.mcutil.client.hud.DungeonHud;
 import io.github.mchdf.mcutil.client.info.InfoHud;
 import io.github.mchdf.mcutil.client.relic.Relics;
+import io.github.mchdf.mcutil.client.shop.ShopScreen;
 import net.fabricmc.api.ClientModInitializer;
 
 public class MCUtilClient implements ClientModInitializer {
@@ -23,5 +24,6 @@ public class MCUtilClient implements ClientModInitializer {
 		BossHud.init();
 		InfoHud.init();
 		GearScreen.listen();
+		ShopScreen.register();
 	}
 }

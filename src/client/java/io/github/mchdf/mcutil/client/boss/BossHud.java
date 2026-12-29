@@ -36,6 +36,11 @@ public final class BossHud {
 		Hud.hide(VanillaHudElements.BOSS_BAR, () -> bar != null && Session.playing());
 	}
 
+	/** Whether a bar is on the screen, one that is crumbling included. */
+	public static boolean shown() {
+		return bar != null;
+	}
+
 	/** Whether the boss darkens the world. */
 	public static boolean darkens() {
 		Wire.Boss boss = Session.get(Wire.Boss.class);

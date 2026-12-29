@@ -4,6 +4,7 @@ import java.io.BufferedInputStream;
 import java.io.DataInputStream;
 import java.io.IOException;
 import java.util.zip.GZIPInputStream;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The Galmuri pixel fonts (© Lee Minseo, SIL Open Font License, see {@code assets/mcutil/font/license.txt}), as
@@ -11,20 +12,22 @@ import java.util.zip.GZIPInputStream;
  */
 public final class PixelFont {
 	/** The ordinary letters, 12 pixels to a line. */
-	public static final PixelFont NORMAL = new PixelFont("galmuri11");
-	/** The same in bold, for headings and numbers that matter. */
-	public static final PixelFont BOLD = new PixelFont("galmuri11-bold");
+	public static final PixelFont NORMAL = new PixelFont("galmuri11", null);
+	/** The same in bold, for headings and numbers that matter. Signs it lacks, such as −, are those of {@link #NORMAL}. */
+	public static final PixelFont BOLD = new PixelFont("galmuri11-bold", NORMAL);
 	/** Smaller letters, 10 pixels to a line. */
-	public static final PixelFont SMALL = new PixelFont("galmuri9");
+	public static final PixelFont SMALL = new PixelFont("galmuri9", null);
 
 	private record Glyph(int advance, int left, int top, int width, int[] rows) {
 	}
 
 	private final String name;
-	private Glyph[] glyphs;
+	private final @Nullable PixelFont spare;
+	private volatile Glyph[] glyphs;
 
-	private PixelFont(String name) {
+	private PixelFont(String name, @Nullable PixelFont spare) {
 		this.name = name;
+		this.spare = spare;
 	}
 
 	private Glyph glyph(char letter) {
@@ -32,7 +35,7 @@ public final class PixelFont {
 			glyphs = read();
 		}
 		Glyph glyph = glyphs[letter];
-		return glyph != null ? glyph : glyphs['?'];
+		return glyph != null ? glyph : spare != null ? spare.glyph(letter) : glyphs['?'];
 	}
 
 	private Glyph[] read() {
