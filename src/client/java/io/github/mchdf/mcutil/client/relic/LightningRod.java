@@ -48,7 +48,7 @@ final class LightningRod extends Fading {
 	/** How much of the dim blue light is there. */
 	private double dusk;
 
-	/** One of the strikes, falling until the server says it is there. */
+	/** One of the strikes, still to come until the server says it is there. */
 	private static final class Strike {
 		private static final double SECONDS = .9;
 		/** Without word from the server for so long it does not come. */
@@ -198,7 +198,7 @@ final class LightningRod extends Fading {
 			if (strike.struck) {
 				drawStrike(scene, d, strike);
 			} else if (!strike.over()) {
-				drawFall(d, strike, t);
+				drawComing(d, strike, t);
 			}
 		}
 		if (flash > 0) {
@@ -223,7 +223,8 @@ final class LightningRod extends Fading {
 		d.ribbon(List.of(foot, foot.add(0, high / 2, 0), foot.add(0, high, 0)), wide, BOLT.fade(k), Style.MIST, 0, 0, seed);
 	}
 
-	private void drawFall(Draw d, Strike strike, double t) {
+	/** The mark goes out, and just before the strike a spark leaps up from the ground to meet it. */
+	private void drawComing(Draw d, Strike strike, double t) {
 		if (strike.first || strike.age > -.4) {
 			drawMark(d, strike.at, (1 + strike.age) * there, 1, t);
 		}
