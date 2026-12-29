@@ -146,6 +146,13 @@ public final class Scene {
 		}
 	}
 
+	/** Leaves the player of this effect out of the others' picture until the next step. */
+	public void vanish() {
+		if (!own) {
+			Unseen.hide(who);
+		}
+	}
+
 	/**
 	 * Sweeps a mob off its feet until the next step: turned further round, tilted (less than 0 leans back) and rolled
 	 * about its feet, in radians. Call it in every step that wants it.

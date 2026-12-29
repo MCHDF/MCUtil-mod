@@ -53,6 +53,8 @@ final class TornMap implements Placed {
 	private static final double PATIENCE = 1.5;
 	private static final double BUILDING = .5;
 	private static final double CLOSING = .25;
+	/** Seconds the others do not see the traveller, who would slide past them from one place to the other. */
+	private static final double PASSING = .35;
 	/** How long the rift stays behind whoever came through. */
 	private static final double FADING = 4;
 
@@ -198,6 +200,9 @@ final class TornMap implements Placed {
 		}
 		if (through == 0) {
 			scene.burst(add(to.add(0, 1.5, 0), Maths.look(yaw, 0), 2.5), 40, Burst.of(RIFT).speed(3).life(.9));
+		}
+		if (through < PASSING) {
+			scene.vanish();
 		}
 		if (built || !scene.own()) {
 			through += dt;
