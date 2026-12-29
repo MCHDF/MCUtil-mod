@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.function.Consumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.phys.Vec3;
@@ -164,7 +165,7 @@ final class SpaceRelicFilms {
 		Vec3 speed = look.scale(20.7).add(0, 2.7, 0);
 		Vec3 end = start;
 		int flight = 0;
-		for (Vec3 next = start; next.y >= ORIGIN.y + 1.5; flight++) {
+		for (Vec3 next = start; next.y >= ORIGIN.y + .5; flight++) {
 			end = next;
 			double t = (flight + 1) / 20.0;
 			next = start.add(speed.scale(t)).add(0, -29.16 * t * t / 2, 0);
@@ -240,6 +241,33 @@ final class SpaceRelicFilms {
 				}))
 				.from(5.8, t -> once(t, () -> put(player(), way.getFirst())))
 				.from(6.25, t -> once(t, () -> say("rewind_glass", "land", 1, List.of(way.getFirst().x, way.getFirst().y, way.getFirst().z, 20.0), List.of(), null))));
+	}
+
+	/** Looks into the room north of this one, then finds the secret one in the west. */
+	static String eye() {
+		put(player(), at(9.5, 0, 11));
+		turn(180, 1);
+		List<Double> room = List.of(0.0, 1.0, 99.0, -61.0, 78.0, 104.6, -60.0, 92.0, 107.2, -60.0, 91.0, 111.0, -60.0, 91.4, 109.0, -60.0, 88.6, 113.4, -60.0, 89.6);
+		return play(new Film(8.2)
+				.from(.9, t -> once(t, () -> say("piercing_eye", "aim", 1, List.of(), List.of(), null)))
+				.from(1.1, t -> once(t, () -> say("piercing_eye", "see", 1, room, List.of(),
+						"전투 방 · 몹 5\nskeleton\nzombie\nzombie*\nwither_skeleton\nskeleton")))
+				.from(1.15, t -> sweep(164, 3))
+				.from(2.2, t -> sweep(192, 3))
+				.from(3.6, t -> sweep(91, 3))
+				.from(4, t -> once(t, () -> {
+					say("piercing_eye", "see", 1, List.of(3.0, 2.0, 78.0, -61.0, 99.0), List.of(), "숨은 비밀 방");
+					say("piercing_eye", "found", 1, List.of(3.0), List.of(), null);
+				}))
+				.from(4.05, t -> sweep(91, 3))
+				.from(6.8, t -> sweep(128, 0))
+				.from(7, t -> once(t, () -> say("piercing_eye", "end", 1, List.of(), List.of(), null))));
+	}
+
+	/** Turns the look a little further towards there. */
+	private static void sweep(float yaw, float pitch) {
+		LocalPlayer player = player();
+		turn(player.getYRot() + Mth.wrapDegrees(yaw - player.getYRot()) * .1f, player.getXRot() + (pitch - player.getXRot()) * .1f);
 	}
 
 	private static void once(double t, Runnable what) {

@@ -30,6 +30,9 @@ final class Renderer {
 	private final Vertices vertices = new Vertices();
 	private @Nullable Uniforms uniforms;
 	private @Nullable Targets targets;
+	private @Nullable RoomView roomView;
+	/** The world's fog; the hand and the HUD have none. */
+	private @Nullable GpuBufferSlice fog;
 	private GpuBufferSlice[] slices;
 	private boolean broken;
 	private boolean ready;
@@ -76,6 +79,7 @@ final class Renderer {
 		if (uniforms == null) {
 			uniforms = new Uniforms();
 		}
+		fog = RenderSystem.getShaderFog();
 		uniforms.write(frame, main.width, main.height, time, tunnel);
 		slices = vertices.upload(frame.world, frame.over, frame.far, frame.solids);
 		CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
@@ -108,13 +112,9 @@ final class Renderer {
 			quads(pass, frame.world, slices[0]);
 			quads(pass, frame.over, slices[1]);
 		}
-		boolean far = frame.far.vertices() > 0 && frame.post.lens[3] > 0;
+		boolean far = frame.post.lens[3] > 0 && (frame.post.room != null || frame.far.vertices() > 0);
 		if (far) {
-			try (RenderPass pass = encoder.createRenderPass(() -> "Effect far light", targets.far().view(), CLEAR)) {
-				start(pass, Pipelines.LIGHT);
-				depths(pass, main);
-				quads(pass, frame.far, slices[2]);
-			}
+			far(encoder, main, frame.post.room);
 		}
 		bloom(encoder);
 		try (RenderPass pass = encoder.createRenderPass(() -> "Effect merge", targets.picture.view(), Optional.empty())) {
@@ -135,6 +135,48 @@ final class Renderer {
 		}
 		uniforms.rotate();
 		vertices.rotate();
+	}
+
+	/** What is behind the lens: a room, if there is one, and light in it or, without a room, in the world as it is. */
+	private void far(CommandEncoder encoder, RenderTarget main, @Nullable Room room) {
+		boolean inRoom = room != null && paint(encoder, main, room);
+		try (RenderPass pass = encoder.createRenderPass(() -> "Effect far light", targets.far().view(), inRoom ? Optional.empty() : CLEAR)) {
+			start(pass, Pipelines.LIGHT);
+			if (inRoom) {
+				texture(pass, "WorldDepth", targets.roomDepth().view(), FilterMode.NEAREST);
+				texture(pass, "HandDepth", targets.roomDepth().view(), FilterMode.NEAREST);
+			} else {
+				depths(pass, main);
+			}
+			quads(pass, frame.far, slices[2]);
+		}
+	}
+
+	private boolean paint(CommandEncoder encoder, RenderTarget main, Room room) {
+		if (roomView == null) {
+			roomView = new RoomView();
+		}
+		try (RenderPass pass = encoder.createRenderPass(() -> "Effect before the room", targets.room().view(), CLEAR,
+				targets.roomDepth().view(), OptionalDouble.of(0))) {
+			start(pass, Pipelines.BEFORE);
+			depths(pass, main);
+			pass.draw(3, 1, 0, 0);
+		}
+		try {
+			roomView.paint(room, frame.sight, fog, targets.room(), targets.roomDepth());
+		} catch (RuntimeException e) {
+			MCUtil.LOGGER.error("The room behind a wall cannot be drawn", e);
+			room.broken = true;
+			roomView.close();
+			roomView = null;
+			return false;
+		}
+		try (RenderPass pass = encoder.createRenderPass(() -> "Effect room light", targets.far().view(), Optional.empty())) {
+			pass.setPipeline(RenderSystem.getCompiledPipeline(Pipelines.ROOM));
+			texture(pass, "Room", targets.room().view(), FilterMode.NEAREST);
+			pass.draw(3, 1, 0, 0);
+		}
+		return true;
 	}
 
 	private void bloom(CommandEncoder encoder) {

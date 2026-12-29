@@ -15,6 +15,7 @@ final class Sight {
 	final Vec3 right;
 	final Vec3 up;
 	final Vec3 forward;
+	final Matrix4f projection;
 	final Matrix4f viewProj;
 	final double aspect;
 	/** The cotangent of half the field of view. */
@@ -28,6 +29,7 @@ final class Sight {
 	 */
 	Sight(CameraRenderState camera, Matrix4f projection, double fov) {
 		this.camera = camera;
+		this.projection = projection;
 		at = camera.pos;
 		right = new Vec3(camera.orientation.transform(new Vector3f(1, 0, 0)));
 		up = new Vec3(camera.orientation.transform(new Vector3f(0, 1, 0)));

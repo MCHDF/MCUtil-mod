@@ -3,6 +3,7 @@ package io.github.mchdf.mcutil.client.fx;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.Nullable;
 
 /**
  * What the effects do to the finished picture. Give the design's numbers for every picture they hold in; they are
@@ -23,6 +24,7 @@ public final class Post {
 	float[] hole;
 	float[] lens;
 	Light lensLight;
+	@Nullable Room room;
 	float[] tear;
 	Light tearLight;
 	Light tint;
@@ -54,6 +56,7 @@ public final class Post {
 		hole = lens = tear = OFF;
 		grey = speed = rewind = veins = ice = chroma = slow = cut = 0;
 		kept = rushing = false;
+		room = null;
 	}
 
 	/** A ring around a place, radius in blocks, at which the picture bends: .05 slightly, .1 strongly. */
@@ -98,6 +101,13 @@ public final class Post {
 		if (frame.own() && open > 0) {
 			lens = new float[] {(float) x, (float) y, (float) radius, (float) open};
 			lensLight = c;
+		}
+	}
+
+	/** The room to be seen in the lens. Call it before drawing anything with {@link Draw#far}, which then lies in that room. */
+	public void room(Room room) {
+		if (frame.own() && !room.broken) {
+			this.room = room;
 		}
 	}
 

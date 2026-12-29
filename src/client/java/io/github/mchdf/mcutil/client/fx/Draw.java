@@ -13,7 +13,9 @@ import java.util.function.BinaryOperator;
 import java.util.function.Consumer;
 import java.util.function.DoubleFunction;
 import java.util.function.DoubleUnaryOperator;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4d;
 import org.joml.Vector3d;
@@ -63,7 +65,7 @@ public final class Draw {
 		return frame.overDraw;
 	}
 
-	/** Seen only through the lens of {@link Post#lens}. */
+	/** Seen only through the lens of {@link Post#lens}, and in the room of {@link Post#room} if there is one. */
 	public Draw far() {
 		return frame.farDraw;
 	}
@@ -300,7 +302,7 @@ public final class Draw {
 	}
 
 	private double depth() {
-		return layer == Layer.WORLD ? HIDDEN : ALWAYS;
+		return layer == Layer.WORLD || layer == Layer.FAR && frame.post.room != null ? HIDDEN : ALWAYS;
 	}
 
 	private void vertex(Batch batch, double x, double y, double z, double u, double v, Light c, Style style, double a, double b, double q,
@@ -317,6 +319,11 @@ public final class Draw {
 		models(entity, null, null, c, Style.AURA, power, waver, depth());
 	}
 
+	/** The outline of somebody who is only in a {@link Room}. */
+	public void aura(Room.Guest guest, Light c, double power, double waver) {
+		models(guest.who(), guest.feet(), guest.pose(), c, Style.AURA, power, waver, depth());
+	}
+
 	/** A colour laid over what is to be seen of a mob, {@code c.a} of it. */
 	public void wash(int entity, Light c) {
 		models(entity, null, null, c, Style.WASH, 0, 0, CLINGING);
@@ -330,7 +337,14 @@ public final class Draw {
 		models(entity, feet, pose, c, Style.AURA, power, waver, depth());
 	}
 
-	private void models(int entity, Vec3 feet, Consumer<LivingEntityRenderState> pose, Light c, Style style, double a, double b, double depth) {
+	private void models(int id, Vec3 feet, Consumer<LivingEntityRenderState> pose, Light c, Style style, double a, double b, double depth) {
+		Entity entity = Minecraft.getInstance().level.getEntity(id);
+		if (entity != null) {
+			models(entity, feet, pose, c, style, a, b, depth);
+		}
+	}
+
+	private void models(Entity entity, Vec3 feet, Consumer<LivingEntityRenderState> pose, Light c, Style style, double a, double b, double depth) {
 		if (c.a() <= 0) {
 			return;
 		}

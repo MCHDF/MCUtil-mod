@@ -19,6 +19,7 @@ public final class Relics {
 			Map.entry("lightning_rod", Handling.aimed("lightning_rod")),
 			// The eight that need the mod.
 			Map.entry("chain_hook", Handling.aimed("chain_hook")),
+			Map.entry("piercing_eye", PiercingEye.HANDLING),
 			Map.entry("rewind_glass", RewindGlass.HANDLING),
 			Map.entry("black_star", Handling.aimed("black_star")));
 	private static final Map<String, Consumer<Wire.RelicFx>> EFFECTS = Map.ofEntries(
@@ -26,6 +27,7 @@ public final class Relics {
 			Map.entry("charge_horn", ChargeHorn::hear),
 			// The eight that need the mod.
 			Map.entry("chain_hook", ChainHook::hear),
+			Map.entry("piercing_eye", PiercingEye::hear),
 			Map.entry("rewind_glass", RewindGlass::hear),
 			Map.entry("black_star", BlackStar::hear));
 

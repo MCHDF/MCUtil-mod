@@ -76,7 +76,8 @@ final class Gust implements Effect {
 | `D.spot(p)`, `D.post(p)` | `d.spot(p)`: from the middle, y upwards, the screen 1 high; on the HUD `Effects.spot(p, view)` |
 | `D.over = true` … `false` | `d.over().ribbon(…)`: before the player's own eyes, above the hand |
 | `D.over` to show through walls | `d.through().aura(…)` |
-| `D.far = true` | `d.far()…`: only seen in the lens |
+| `D.far = true` | `d.far()…`: only seen in the lens, and hidden by the things of `post.room` |
+| `D.mob(m, room)`, `D.aura(m, …)` behind the wall | `room.guests.add(new Room.Guest(entity, feet, state -> …))`, `d.far().aura(guest, …)` |
 
 Light in the world fades out within .7 blocks of the camera, so that a spark flying past does not fill the screen; `over()`
 and `through()` do not.
@@ -146,7 +147,10 @@ chroma slow`.
   `Settings.calm()` yourself only if the design does (`w.steady`).
 - Another place inside a tear cannot be drawn before the player is there. Call `post.keep()` from before the teleport until
   the tear is open: what is torn is then the picture from before, and behind it lies the world as it is now.
-- The lens shows the same view with the `far()` light in it, not another room.
+- `P.far = { room }` → `post.room(new Room(box, side))`: the lens then shows that room of the level without the wall on
+  this side, with everybody in it. Its blocks are read when it is first seen, so keep the `Room` while it is looked at.
+  What stands close to the eyes before the wall stays; farther things are seen through. Without a room the lens shows the
+  same view, with the `far()` light in it.
 
 ## On the HUD
 
@@ -176,6 +180,10 @@ draws solid things into the game's picture and copies the depth. After the hand 
 (`light.fsh`) into a picture of its own, blooms it (`down`, `up`), lays it over the game's picture with the lamps, scans and
 the look of the hand (`merge`) and bends and colours the result (`post`). The game's picture goes through the inverse of the
 design's tone curve first, so without an effect in it every pixel comes out as it went in.
+
+A `Room` is drawn by the game's own block and entity renderers (`RoomMesh`, `RoomView`) into a picture and a depth of its
+own, after the hand, when none of the game's own pictures is under way. `before` first puts into that depth what is to stay
+before it, `room` makes light of the picture, and the `far()` light is hidden by the same depth.
 
 `Uniforms` and `include/frame.glsl` list the same fields in the same order; change both. No texture is read while it is drawn
 into, and depths are compared in the shader, with the projection's own numbers, so that both Vulkan and OpenGL can do it.

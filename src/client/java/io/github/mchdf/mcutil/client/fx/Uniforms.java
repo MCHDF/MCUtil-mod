@@ -12,7 +12,7 @@ import org.joml.Matrix4f;
 
 /** Writes the block {@code Frame} of {@code include/frame.glsl}, in the same order. */
 final class Uniforms {
-	private static final int VEC4S = 1 + 1 + 1 + 8 + 8 + 3 + 1 + 1 + 1 + 3 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1;
+	private static final int VEC4S = 1 + 1 + 1 + 8 + 8 + 3 + 1 + 1 + 1 + 3 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1;
 	private static final int SIZE = size();
 	private static final float[] NONE = new float[4];
 	private final MappableRingBuffer ring = new MappableRingBuffer(() -> "Effect uniforms", GpuBuffer.USAGE_UNIFORM | GpuBuffer.USAGE_MAP_WRITE, SIZE);
@@ -75,6 +75,7 @@ final class Uniforms {
 		put(out, post.flash);
 		out.putVec4((float) post.grey, (float) post.speed, (float) post.rewind, (float) post.veins);
 		out.putVec4((float) post.ice, (float) post.chroma, (float) post.slow, (float) tunnel);
+		put(out, post.room == null ? NONE : post.room.wall(sight.at));
 	}
 
 	private static void three(Std140Builder out, List<float[]> rows) {
