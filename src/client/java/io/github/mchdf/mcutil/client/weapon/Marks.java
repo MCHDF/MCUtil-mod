@@ -34,6 +34,7 @@ public final class Marks implements Effect {
 	private double frost;
 	private double iced;
 	private double slide;
+	private boolean dead;
 
 	private Marks() {
 	}
@@ -44,7 +45,7 @@ public final class Marks implements Effect {
 		return marks == null ? Effects.start(new Marks(), mob) : marks;
 	}
 
-	/** Whether the fire of a weapon burns on this mob, so the game's own does not have to. */
+	/** Whether a weapon has set this mob on fire, so the game's own flames stay away, even while it falls over. */
 	public static boolean burning(int mob) {
 		Marks marks = Effects.find(Marks.class, mob);
 		return marks != null && marks.fire > 0;
@@ -68,8 +69,12 @@ public final class Marks implements Effect {
 
 	@Override
 	public boolean step(Scene scene, double dt) {
-		if (!alive(scene.me().id())) {
+		if (scene.gone()) {
 			return false;
+		}
+		dead |= dead(scene.me().id());
+		if (dead) {
+			return fire > 0;
 		}
 		Body mob = scene.me();
 		double w = mob.width() / WIDE;
@@ -108,20 +113,22 @@ public final class Marks implements Effect {
 		return fire > 0 || blood > 0 || frost > 0 || iced > 0 || slide > 0;
 	}
 
-	private static boolean alive(int mob) {
-		Minecraft client = Minecraft.getInstance();
-		return client.level != null && client.level.getEntity(mob) instanceof LivingEntity living && !living.isDeadOrDying();
+	private static boolean dead(int mob) {
+		return Minecraft.getInstance().level.getEntity(mob) instanceof LivingEntity living && living.isDeadOrDying();
 	}
 
 	@Override
 	public void draw(Scene scene, Draw d, Post post) {
+		if (dead) {
+			return;
+		}
 		Body mob = scene.me();
 		if (fire > 0) {
 			d.lamp(mob.chest(), 3.4, Hues.FIRE.times(.35 * Math.min(1, fire * 2)));
 		}
 		if (iced > 0) {
 			d.aura(mob.id(), Hues.ICE.fade(.30 * iced), 0, .2);
-			d.wash(mob.id(), COLD.fade(.5 * iced));
+			d.wash(mob.id(), COLD.fade(.38 * iced));
 			drawCrystals(d, mob);
 		}
 	}

@@ -2,9 +2,12 @@ package io.github.mchdf.mcutil.client.weapon;
 
 import io.github.mchdf.mcutil.client.fx.Effect;
 import io.github.mchdf.mcutil.client.fx.Effects;
+import io.github.mchdf.mcutil.client.mixin.AbstractArrowAccessor;
 import java.util.ArrayList;
 import java.util.List;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
 
 /** Effects of arrows and tridents the server has already spoken of but not yet shown. */
 final class Flights {
@@ -34,6 +37,16 @@ final class Flights {
 			Effects.start(one.effect, one.id);
 			return true;
 		});
+	}
+
+	/** Whether an arrow or a trident sticks in a block. */
+	static boolean stuck(int id) {
+		return Minecraft.getInstance().level.getEntity(id) instanceof AbstractArrow arrow && ((AbstractArrowAccessor) arrow).callIsInGround();
+	}
+
+	/** Whether a trident is on its way back to whoever threw it. */
+	static boolean returning(int id) {
+		return Minecraft.getInstance().level.getEntity(id) instanceof AbstractArrow arrow && arrow.isNoPhysics();
 	}
 
 	static void clear() {

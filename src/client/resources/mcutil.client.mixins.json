@@ -3,6 +3,7 @@
 	"package": "io.github.mchdf.mcutil.client.mixin",
 	"compatibilityLevel": "JAVA_25",
 	"client": [
+		"AbstractArrowAccessor",
 		"AbstractArrowMixin",
 		"AccessibilityOptionsScreenMixin",
 		"ArmedEntityRenderStateMixin",

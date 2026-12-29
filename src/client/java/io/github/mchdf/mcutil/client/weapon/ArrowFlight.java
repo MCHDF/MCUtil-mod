@@ -17,13 +17,10 @@ final class ArrowFlight implements Effect {
 	private static final int LENGTH = 48;
 	private static final double SPACING = .9;
 	private static final double FADE = .45;
-	/** After so many seconds in one place it is stuck in a wall. */
-	private static final double REST = .06;
 	private final int shooter;
 	private final Weapon weapon;
 	private final boolean full;
 	private Trail trail;
-	private double resting;
 	/** How long ago its flight ended, or less than 0. */
 	private double over = -1;
 
@@ -57,8 +54,8 @@ final class ArrowFlight implements Effect {
 			over = 0;
 			return true;
 		}
-		resting = trail.to(at) > 1e-3 ? 0 : resting + dt;
-		if (resting > REST) {
+		trail.to(at);
+		if (Flights.stuck(scene.me().id())) {
 			over = 0;
 			scene.burst(at, 8, Pieces.drops(weapon.tone(1.4)).speed(2.4));
 		}

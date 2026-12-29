@@ -12,8 +12,6 @@ import io.github.mchdf.mcutil.client.fx.Post;
 import io.github.mchdf.mcutil.client.fx.Scene;
 import io.github.mchdf.mcutil.client.fx.Style;
 import io.github.mchdf.mcutil.client.fx.Wave;
-import net.minecraft.client.Minecraft;
-import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
 import net.minecraft.world.phys.Vec3;
 
 /** A thrown trident: water trails behind it, splashes where it strikes, and leads it back to the hand. It belongs to the trident. */
@@ -22,15 +20,12 @@ final class TridentFlight implements Effect {
 	private static final double SPACING = .45;
 	/** Points of its trail that catch up with it every second while it waits. */
 	private static final double CATCH_UP = 60;
-	/** After so many seconds in one place it has struck something. */
-	private static final double REST = .06;
 	/** How far below it the floor may be that it lies on. */
 	private static final double LYING = .3;
 	private final int thrower;
 	private final Weapon weapon;
 	private Trail trail;
 	private Vec3 direction;
-	private double resting;
 	private boolean struck;
 	private boolean returning;
 
@@ -61,17 +56,10 @@ final class TridentFlight implements Effect {
 			trail = new Trail(from == null ? at : Aim.muzzle(from), at, LENGTH, SPACING);
 			direction = from == null ? scene.me().look() : from.look();
 		}
-		if (!returning && returns(scene.me().id())) {
-			returning = true;
-			struck = true;
-		}
-		Vec3 before = trail.points().getLast();
-		boolean moved = trail.to(at) > 1e-3;
-		resting = moved ? 0 : resting + dt;
-		if (moved && !struck) {
-			direction = at.subtract(before).normalize();
-		}
-		if (!struck && resting > REST) {
+		returning |= Flights.returning(scene.me().id());
+		struck |= returning;
+		trail.to(at);
+		if (!struck && Flights.stuck(scene.me().id())) {
 			struck = true;
 			splash(scene, at);
 		}
@@ -83,10 +71,6 @@ final class TridentFlight implements Effect {
 			scene.burst(at, 1, Pieces.drops(Hues.SEA).speed(.8).life(.5).size(.04).gravity(5));
 		}
 		return true;
-	}
-
-	private static boolean returns(int id) {
-		return Minecraft.getInstance().level.getEntity(id) instanceof AbstractArrow arrow && arrow.isNoPhysics();
 	}
 
 	private void splash(Scene scene, Vec3 at) {

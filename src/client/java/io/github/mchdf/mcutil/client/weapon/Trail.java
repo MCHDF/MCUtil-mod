@@ -29,10 +29,9 @@ final class Trail {
 		points.add(hand);
 	}
 
-	/** Leads it on to this place and says how far that was. */
-	double to(Vec3 place) {
-		double step = place.distanceTo(last);
-		way += step;
+	/** Leads it on to this place. */
+	void to(Vec3 place) {
+		way += place.distanceTo(last);
 		last = place;
 		Vec3 point = Maths.add(place, aside, Math.max(0, 1 - way / LEAD));
 		int end = points.size() - 1;
@@ -43,7 +42,6 @@ final class Trail {
 				points.removeFirst();
 			}
 		}
-		return step;
 	}
 
 	/** Lets it follow its end and disappear there, {@code n} points at a time. */
