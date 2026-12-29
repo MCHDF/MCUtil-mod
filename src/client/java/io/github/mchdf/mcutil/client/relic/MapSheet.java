@@ -95,17 +95,24 @@ final class MapSheet {
 		double glow = 8 * dot;
 		int[] shades = shades();
 		double reach = .46 * unit;
+		double[] tops = new double[on.width];
+		double[] bottoms = new double[on.width];
+		for (int px = 0; px < on.width; px++) {
+			double along = (px + .5 - middleX + halfWide) / WIDE / unit * 26;
+			tops[px] = -halfTall + rag(along, 0, unit);
+			bottoms[px] = halfTall + rag(along, 80, unit);
+		}
 		for (int py = 0; py < on.height; py++) {
 			double y = py + .5 - middleY;
-			double left = -halfWide + rag((y + halfTall) / TALL / unit * 22, 120, unit);
-			double right = halfWide + rag((y + halfTall) / TALL / unit * 22, 40, unit);
+			double down = (y + halfTall) / TALL / unit * 22;
+			double left = -halfWide + rag(down, 120, unit);
+			double right = halfWide + rag(down, 40, unit);
 			for (int px = 0; px < on.width; px++) {
 				double x = px + .5 - middleX;
-				double along = (x + halfWide) / WIDE / unit * 26;
 				double outX = Math.max(left - x, x - right);
-				double outY = Math.max(-halfTall + rag(along, 0, unit) - y, y - halfTall - rag(along, 80, unit));
+				double outY = Math.max(tops[px] - y, y - bottoms[px]);
 				double out = outX > 0 && outY > 0 ? Math.hypot(outX, outY) : Math.max(outX, outY);
-				if (out > -1) {
+				if (out > -1 && out < 3 * glow) {
 					double fall = Math.max(0, out) / glow;
 					on.dot(px, py, Colors.alpha(SHINE, .5 * Math.exp(-fall * (1.1 + fall * .5))));
 				}
