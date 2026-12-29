@@ -36,8 +36,8 @@ public final class Draw {
 	private static final double HIDDEN = 0;
 	private static final double ALWAYS = 1;
 	private static final double CLINGING = 2;
-	/** How much light armour adds where the body shines through it; all of it would burn out to white. */
-	private static final double WORN = .25;
+	/** How much light armour and weapons add where all their sides are seen at once; all of it would burn out to white. */
+	private static final double GEAR = .25;
 
 	private final Frame frame;
 	private final Layer layer;
@@ -327,7 +327,7 @@ public final class Draw {
 		// A mob that stands there hides its own body behind its armour. Through a wall, and in a ghost, both are seen.
 		boolean open = depth == ALWAYS || feet != null;
 		frame.models.trace(entity, feet, pose, frame.sight.camera, corners(c, style, a, b, depth),
-				corners(open ? c.fade(c.a() * WORN) : c, style, a, b, depth), batch()::room);
+				corners(open ? c.fade(c.a() * GEAR) : c, style, a, b, depth), batch()::room);
 	}
 
 	private Models.Corners corners(Light c, Style style, double a, double b, double depth) {
