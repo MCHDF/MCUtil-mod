@@ -1,6 +1,7 @@
 package io.github.mchdf.mcutil.client.info;
 
 import io.github.mchdf.mcutil.client.Session;
+import io.github.mchdf.mcutil.client.boss.BossHud;
 import io.github.mchdf.mcutil.client.gui.Hud;
 import io.github.mchdf.mcutil.net.Wire;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
@@ -25,10 +26,12 @@ public final class InfoHud {
 		Hud.add(CORNER);
 		Hud.add(CARD);
 		Hud.hide(VanillaHudElements.SCOREBOARD, Session::playing);
-		// The effects' icons sit in the same corner: they move to the left of the map.
+		// The effects' icons sit in the same corner: they move to the left of the map, below the bar of a boss.
 		HudElementRegistry.replaceElement(VanillaHudElements.MOB_EFFECTS, original -> (graphics, delta) -> {
 			graphics.pose().pushMatrix();
-			graphics.pose().translate(Session.playing() && CORNER.width() > 0 ? -CORNER.width() - GAP : 0, 0);
+			if (Session.playing()) {
+				graphics.pose().translate(CORNER.width() > 0 ? -CORNER.width() - GAP : 0, BossHud.bottom(graphics.guiWidth()));
+			}
 			original.extractRenderState(graphics, delta);
 			graphics.pose().popMatrix();
 		});

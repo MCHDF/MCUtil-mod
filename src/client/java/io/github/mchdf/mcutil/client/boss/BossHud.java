@@ -41,6 +41,12 @@ public final class BossHud {
 		return bar != null;
 	}
 
+	/** How far down the bar and its words reach, in GUI pixels; 0 without a bar. */
+	public static int bottom(int width) {
+		int gui = Minecraft.getInstance().getWindow().getGuiScale();
+		return bar == null ? 0 : TOP + Math.ceilDiv(Words.HEIGHT * zoom(width, gui), gui);
+	}
+
 	/** Whether the boss darkens the world. */
 	public static boolean darkens() {
 		Wire.Boss boss = Session.get(Wire.Boss.class);
