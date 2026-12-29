@@ -23,14 +23,25 @@ public final class Link {
 			}
 		});
 		ClientPlayConnectionEvents.JOIN.register((listener, sender, client) -> {
+			forget();
 			if (ClientPlayNetworking.canSend(WirePayload.TYPE)) {
 				hello();
 			}
 		});
-		ClientPlayConnectionEvents.DISCONNECT.register((listener, client) -> client.execute(() -> {
-			ready = false;
-			Session.clear();
-		}));
+		// The game throws away what waits to be executed when it leaves a server, so nothing may wait here, and a
+		// connection that broke off on its own thread is made up for by JOIN.
+		ClientPlayConnectionEvents.DISCONNECT.register((listener, client) -> {
+			if (client.isSameThread()) {
+				forget();
+			} else {
+				client.execute(Link::forget);
+			}
+		});
+	}
+
+	private static void forget() {
+		ready = false;
+		Session.clear();
 	}
 
 	private static void hello() {
