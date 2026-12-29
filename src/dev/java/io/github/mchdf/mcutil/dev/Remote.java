@@ -39,6 +39,7 @@ import net.minecraft.world.level.LevelSettings;
 import net.minecraft.world.level.WorldDataConfiguration;
 import net.minecraft.world.level.levelgen.WorldOptions;
 import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import org.lwjgl.sdl.SDLKeyboard;
 
 /**
  * Lets a script play the game: {@code tools/play} sends one command per line to a port on this machine only. It is
@@ -118,9 +119,11 @@ public final class Remote implements ClientModInitializer {
 	 * click 100 40 [right]      click at GUI pixels
 	 * move 100 40               move the mouse to GUI pixels
 	 * press left | release left mouse buttons where the mouse is
+	 * scroll -1                 turn the mouse wheel where the mouse is, towards the player if below 0
 	 * look 90 10                turn to yaw and pitch
 	 * view 1                    0 first person, 1 from behind, 2 from the front
 	 * scale 3                   GUI scale
+	 * size 854 480              size of the window in pixels
 	 * calm true                 흔들림 제거
 	 * hide true                 hide the HUD (F1)
 	 * shot name                 save the screen as name.png
@@ -190,6 +193,7 @@ public final class Remote implements ClientModInitializer {
 			}
 			case "press" -> button(rest, 1);
 			case "release" -> button(rest, 0);
+			case "scroll" -> on(() -> client.mouseHandler.onScroll(client.getWindow().handle(), 0, Double.parseDouble(rest)));
 			case "look" -> on(() -> {
 				client.player.setYRot(Float.parseFloat(words[0]));
 				client.player.setXRot(Float.parseFloat(words[1]));
@@ -201,6 +205,7 @@ public final class Remote implements ClientModInitializer {
 				client.options.guiScale().set(Integer.parseInt(rest));
 				client.resizeGui();
 			});
+			case "size" -> on(() -> client.getWindow().setWindowed(Integer.parseInt(words[0]), Integer.parseInt(words[1])));
 			case "calm" -> on(() -> io.github.mchdf.mcutil.client.Settings.calmOption().set(Boolean.parseBoolean(rest)));
 			case "hide" -> on(() -> {
 				if (client.gui.hud.isHidden() != Boolean.parseBoolean(rest)) {
@@ -283,7 +288,8 @@ public final class Remote implements ClientModInitializer {
 
 	private void key(String name, int action) throws ReflectiveOperationException {
 		int code = com.mojang.blaze3d.platform.InputConstants.class.getField("KEY_" + name.toUpperCase(java.util.Locale.ROOT)).getInt(null);
-		on(() -> client.keyboardHandler.keyPress(client.getWindow().handle(), action, new KeyEvent(code, code, 0)));
+		on(() -> client.keyboardHandler.keyPress(client.getWindow().handle(), action,
+				new KeyEvent(code, SDLKeyboard.SDL_GetKeyFromScancode(code, (short) 0, false), 0)));
 	}
 
 	private void move(double x, double y) {

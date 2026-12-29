@@ -4,9 +4,14 @@
 	"compatibilityLevel": "JAVA_25",
 	"client": [
 		"AccessibilityOptionsScreenMixin",
+		"ArmedEntityRenderStateMixin",
+		"AvatarRendererMixin",
 		"BossHealthOverlayMixin",
 		"CameraMixin",
+		"FirstPersonHandsAndItemsMixin",
 		"GameRendererMixin",
+		"GuiMixin",
+		"HudMixin",
 		"LivingEntityRendererMixin",
 		"OverlayMessageAccessor",
 		"ToastManagerMixin"
