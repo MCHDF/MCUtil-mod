@@ -30,8 +30,6 @@ public final class Effects {
 	/** The longest step an effect gets, and the longest time it catches up on after a hitch. */
 	private static final double STEP = 1 / 30.0;
 	private static final double HITCH = .5;
-	/** Seconds without an effect after which the engine gives its memory back; the next blow should not have to wait for it. */
-	private static final double REST = 20;
 
 	private static final class Playing {
 		private final Effect effect;
@@ -52,7 +50,6 @@ public final class Effects {
 	private static @Nullable Matrix4f projection;
 	private static double last;
 	private static double passed;
-	private static double idle;
 
 	private Effects() {
 	}
@@ -142,13 +139,9 @@ public final class Effects {
 		Eye.begin(passed);
 		Stillness.begin();
 		if (PLAYING.isEmpty()) {
-			idle += passed;
-			if (idle > REST) {
-				RENDERER.rest();
-			}
+			RENDERER.idle(passed);
 			return;
 		}
-		idle = 0;
 		int watching = watching(client);
 		// By index, and in a copy, because an effect may start another.
 		for (Playing playing : List.copyOf(PLAYING)) {

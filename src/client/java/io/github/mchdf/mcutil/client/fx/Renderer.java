@@ -23,6 +23,8 @@ import org.jspecify.annotations.Nullable;
  * and coloured on its way back. The HUD comes later and is never touched.
  */
 final class Renderer {
+	/** Seconds without an effect after which the memory is given back; the next blow should not have to wait for it. */
+	private static final double REST = 20;
 	private static final Optional<Vector4fc> CLEAR = Optional.of(new Vector4f(0, 0, 0, 0));
 	private final Frame frame;
 	private final Vertices vertices = new Vertices();
@@ -32,6 +34,7 @@ final class Renderer {
 	private boolean broken;
 	private boolean ready;
 	private boolean keeping;
+	private double idle;
 
 	Renderer(Frame frame) {
 		this.frame = frame;
@@ -42,7 +45,16 @@ final class Renderer {
 		broken = false;
 	}
 
-	/** Gives back the memory while nothing is played. */
+	/** Says that nothing has been played for {@code dt} more seconds. */
+	void idle(double dt) {
+		keeping = false;
+		idle += dt;
+		if (idle > REST) {
+			rest();
+		}
+	}
+
+	/** Gives back the memory. */
 	void rest() {
 		if (targets != null) {
 			targets.close();
@@ -53,6 +65,7 @@ final class Renderer {
 
 	void world(RenderTarget main, double time, double tunnel) {
 		ready = false;
+		idle = 0;
 		if (broken || !compiled()) {
 			return;
 		}

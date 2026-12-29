@@ -12,7 +12,9 @@ import io.github.mchdf.mcutil.client.fx.Scene;
 import io.github.mchdf.mcutil.client.fx.Style;
 import io.github.mchdf.mcutil.net.Wire;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.entity.Entity;
@@ -141,10 +143,12 @@ final class EffectGallery {
 	/** A wave with a bend in it, cracks, and a swing of the sword. */
 	static String wave() {
 		Effects.start(new Effect() {
+			private boolean struck;
+
 			@Override
 			public boolean step(Scene scene, double dt) {
-				if (dt > 0 && scene.fov == 70) {
-					scene.fov = 70.001;
+				if (!struck) {
+					struck = true;
 					Vec3 at = Maths.add(scene.me().floor(), scene.me().ahead(), 5);
 					scene.wave(at, 5.5, FIRE).bend(.06).crack(3.6).life(.8);
 					scene.burst(at, 70, Burst.of(GOLD, FIRE).speed(8).life(.8).up(2));
@@ -299,18 +303,17 @@ final class EffectGallery {
 		return "playing";
 	}
 
-
 	// ---- 돌진 뿔 ----
 
 	/**
 	 * The film of the design: gathers from .6 to 2 seconds, then dashes ten blocks north, striking whatever is within
-	 * reach. The server's part, carrying the player along and saying who is struck, is played here.
+	 * reach. The server's part, carrying the player along, throwing mobs aside and saying who is struck, is played here.
 	 */
 	static String horn() {
 		LocalPlayer player = player();
 		Vec3 start = player.position();
 		Vec3 ahead = Maths.look((player.getYRot() + 180) * Maths.RAD, 0);
-		List<Integer> struck = new ArrayList<>();
+		Map<Entity, Vec3> thrown = new HashMap<>();
 		Effects.start(new Effect() {
 			private int part;
 
@@ -330,12 +333,19 @@ final class EffectGallery {
 					player.setOldPosAndRot();
 					player.setDeltaMovement(Vec3.ZERO);
 					for (Entity entity : Minecraft.getInstance().level.entitiesForRendering()) {
-						if (entity instanceof Mob && entity.position().subtract(at).horizontalDistance() < 1.9 && !struck.contains(entity.getId())) {
-							struck.add(entity.getId());
-							((Mob) entity).hurtTime = 8;
-							say(player, "hit", List.of(), List.of(entity.getId()));
+						Vec3 away = entity.position().subtract(at);
+						if (entity instanceof Mob mob && away.horizontalDistance() < 1.9 && !thrown.containsKey(mob)) {
+							double side = away.x * -ahead.z + away.z * ahead.x > 0 ? 1 : -1;
+							thrown.put(mob, new Vec3(ahead.x - ahead.z * side, 0, ahead.z + ahead.x * side).scale(9));
+							mob.hurtTime = 8;
+							say(player, "hit", List.of(), List.of(mob.getId()));
 						}
 					}
+					thrown.replaceAll((mob, speed) -> {
+						mob.setPos(mob.position().add(speed.scale(dt)));
+						mob.setOldPosAndRot();
+						return speed.scale(Math.exp(-dt * 5));
+					});
 				}
 				return scene.t < 2.5;
 			}
