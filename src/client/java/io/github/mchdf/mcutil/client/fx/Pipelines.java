@@ -54,7 +54,7 @@ final class Pipelines {
 			.withDepthStencilState(new DepthStencilState(CompareOp.ALWAYS_PASS, true)));
 	static final RenderPipeline ROOM = add(screen("room", HDR, "Room"));
 	static final RenderPipeline MERGE = add(screen("merge", HDR, FRAME, "Scene", "WorldDepth", "HandDepth", "Light"));
-	static final RenderPipeline POST = add(screen("post", GpuFormat.RGBA8_UNORM, FRAME, "Picture", "Bloom", "Far", "Kept"));
+	static final RenderPipeline POST = add(screen("post", GpuFormat.RGBA8_UNORM, FRAME, "Picture", "Bloom", "Far", "Kept", "WorldDepth"));
 	static final List<RenderPipeline> ALL = List.of(LIGHT, SOLID, BRIGHT, DOWN, UP, BEFORE, ROOM, MERGE, POST);
 
 	private Pipelines() {

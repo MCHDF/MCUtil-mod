@@ -11,6 +11,7 @@ uniform sampler2D Picture;
 uniform sampler2D Bloom;
 uniform sampler2D Far;  // light on the other side, seen only through the lens
 uniform sampler2D Kept; // the picture from before the tear
+uniform sampler2D WorldDepth;
 
 layout(location = 0) in vec2 texCoord;
 
@@ -40,10 +41,13 @@ void main() {
     if (Hole.w > 0.) {
         vec2 d = z - Hole.xy;
         float l = length(d) + 1e-4, R = Hole.z, e = l / R;
-        q = z - d / l * min(R * R / l * 1.5 * Hole.w, l * .98);
-        q += vec2(-d.y, d.x) / l * R * R / (l + R) * .5 * Hole.w;
+        // From behind, the player's own body stands before it.
+        float world = texture(WorldDepth, v).r, seen = world > 0. ? smoothstep(.45, .65, distanceAt(world) / Away.x) : 1.;
+        q = z - d / l * min(R * R / l * 1.5 * Hole.w, l * .98) * seen;
+        q += vec2(-d.y, d.x) / l * R * R / (l + R) * .5 * Hole.w * seen;
         hole = smoothstep(.94, 1.02, e);
-        extra += vec3(1., .72, .45) * exp(-pow((e - 1.06) * 16., 2.)) * 4. * Hole.w + vec3(.6, .25, 1.) * exp(-max(0., e - 1.) * 3.5) * .4 * Hole.w * hole;
+        extra += (vec3(1., .72, .45) * exp(-pow((e - 1.06) * 16., 2.)) * 4. * Hole.w + vec3(.6, .25, 1.) * exp(-max(0., e - 1.) * 3.5) * .4 * Hole.w * hole) * seen;
+        hole = mix(1., hole, seen);
     }
     if (rewind > 0.) {
         float row = floor(v.y * 90.), n = hash(vec2(row, floor(Time * 30.)));

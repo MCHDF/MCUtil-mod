@@ -130,6 +130,7 @@ final class Renderer {
 			texture(pass, "Bloom", targets.bloom[0].view(), FilterMode.LINEAR);
 			// Without a lens or a tear these two are bound but never read.
 			texture(pass, "Far", far ? targets.far().view() : targets.light.view(), FilterMode.LINEAR);
+			texture(pass, "WorldDepth", targets.worldDepth.view(), FilterMode.NEAREST);
 			texture(pass, "Kept", keeping ? targets.kept().view() : targets.picture.view(), FilterMode.LINEAR);
 			pass.draw(3, 1, 0, 0);
 		}

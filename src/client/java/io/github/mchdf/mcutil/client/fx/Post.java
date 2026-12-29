@@ -22,6 +22,7 @@ public final class Post {
 	final List<float[]> scans = new ArrayList<>();
 	Light scanLight;
 	float[] hole;
+	double holeAway;
 	float[] lens;
 	Light lensLight;
 	@Nullable Room room;
@@ -75,11 +76,12 @@ public final class Post {
 		}
 	}
 
-	/** A black hole at a place, radius in blocks: light bends round it and nothing leaves its middle. */
+	/** A black hole at a place, radius in blocks: light bends round it and nothing leaves its middle. What is much nearer hides it. */
 	public void hole(Vec3 at, double radius, double strength) {
 		Vec3 p = frame.sight.spot(at);
 		if (p.z > .3 && strength > hole[3]) {
 			hole = new float[] {(float) p.x, (float) p.y, onScreen(radius, p.z), (float) strength};
+			holeAway = p.z;
 		}
 	}
 

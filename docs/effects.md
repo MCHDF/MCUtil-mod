@@ -142,6 +142,7 @@ chroma slow`.
 
 - Shock, hole and scan are places in the world and seen by everybody. All others, and shake, `fov` and `roll`, reach only
   the player whose effect it is.
+- Whatever stands much nearer than the hole hides it, so from behind it stays behind the player's back.
 - 흔들림 제거 is handled here: no shake, tilt or width. Call `post.rush()` while the player is carried along quickly (the
   design's `w.R.dash`, `w.flying`), and `post.cut(k)` where the design sets `w.cut`; both show only then. Ask
   `Settings.calm()` yourself only if the design does (`w.steady`).
