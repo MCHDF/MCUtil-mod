@@ -3,7 +3,7 @@
 	"id": "mcutil",
 	"version": "${version}",
 	"name": "MCUtil",
-	"description": "Minecraft utility mod.",
+	"description": "던전 화면과 유물을 그리는 모드. MCHDF 서버의 util 플러그인과 함께 동작합니다.",
 	"authors": [
 		"MCHDF"
 	],
@@ -22,7 +22,6 @@
 		]
 	},
 	"mixins": [
-		"mcutil.mixins.json",
 		{
 			"config": "mcutil.client.mixins.json",
 			"environment": "client"

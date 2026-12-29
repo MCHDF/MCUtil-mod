@@ -1,0 +1,18 @@
+#!/bin/bash
+# Draws a screen's pixel art into a PNG without starting the game:
+#   tools/preview                             lists the scenes
+#   tools/preview boss-slime_lord out.png     one picture; --at 0,0.5,1 or --every .1 --for 2 for more of them,
+#                                             --scale 3, --back 3C4A42 the colour behind, --columns 6
+# Scenes are the classes *Scenes in src/dev.
+set -e
+root=$(cd "$(dirname "$0")/.." && pwd)
+java=${MCUTIL_JAVA:-/usr/lib/jvm/java-25-openjdk-amd64}; [ -d "$java" ] || java=$JAVA_HOME
+gson=$(find ~/.gradle/caches/modules-2 -name 'gson-2*.jar' ! -name '*sources*' | sort | tail -1)
+jars=$(find "$root/.gradle/loom-cache/minecraftMaven" -name 'minecraft-*.jar' ! -name '*sources*' | tr '\n' ':')
+out=$root/build/dev/preview
+mkdir -p "$out"
+"$java/bin/javac" -nowarn -implicit:class -d "$out" -cp "$gson:$HOME/.m2/jspecify.jar" \
+	-sourcepath "$root/src/client/java:$root/src/main/java:$root/src/dev/java" \
+	"$root"/src/dev/java/io/github/mchdf/mcutil/dev/Preview.java "$root"/src/dev/java/io/github/mchdf/mcutil/dev/*Scenes.java 2>&1 | grep -v 'Picked up' || true
+[ "${PIPESTATUS[0]}" = 0 ] || exit 1
+"$java/bin/java" -cp "$out:$gson" io.github.mchdf.mcutil.dev.Preview "$@" --root "$root" --assets "${jars%:}" 2>&1 | grep -v 'Picked up'

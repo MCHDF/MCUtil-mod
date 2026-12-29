@@ -3,7 +3,7 @@
 	"package": "io.github.mchdf.mcutil.client.mixin",
 	"compatibilityLevel": "JAVA_25",
 	"client": [
-		"ExampleClientMixin"
+		"AccessibilityOptionsScreenMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1
