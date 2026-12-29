@@ -63,14 +63,27 @@ public final class Post {
 	/** A ring around a place, radius in blocks, at which the picture bends: .05 slightly, .1 strongly. */
 	public void shock(Vec3 at, double radius, double strength) {
 		Vec3 p = frame.sight.spot(at);
-		if (strength <= 0 || p.z < .2) {
+		if (p.z >= .2) {
+			bend((float) p.x, (float) p.y, onScreen(radius, p.z), strength);
+		}
+	}
+
+	/** The same round the middle of the screen, for what happens to the player themselves; the screen is 1 high. */
+	public void ripple(double radius, double strength) {
+		if (frame.own()) {
+			bend(0, 0, (float) radius, strength);
+		}
+	}
+
+	private void bend(float x, float y, float radius, double strength) {
+		if (strength <= 0) {
 			return;
 		}
 		int i = shocks.size();
 		while (i > 0 && shocks.get(i - 1)[3] < strength * .45) {
 			i--;
 		}
-		shocks.add(i, new float[] {(float) p.x, (float) p.y, onScreen(radius, p.z), (float) (strength * .45)});
+		shocks.add(i, new float[] {x, y, radius, (float) (strength * .45)});
 		if (shocks.size() > SHOCKS) {
 			shocks.removeLast();
 		}

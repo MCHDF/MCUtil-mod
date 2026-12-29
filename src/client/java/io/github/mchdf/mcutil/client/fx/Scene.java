@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4d;
 import org.jspecify.annotations.Nullable;
@@ -41,10 +42,13 @@ public final class Scene {
 	private boolean own;
 	private @Nullable Call call;
 	private @Nullable Swing swing;
+	private @Nullable Object blow;
+	private boolean struck;
 
 	Scene(int who, Body me) {
 		this.who = who;
 		this.me = me;
+		blow = blow();
 	}
 
 	// ---- who and where ----
@@ -69,6 +73,17 @@ public final class Scene {
 		Minecraft client = Minecraft.getInstance();
 		Entity entity = client.level == null ? null : client.level.getEntity(id);
 		return entity == null ? null : Body.of(entity, partial(client, entity));
+	}
+
+	/** Whether whoever the effect belongs to has just raised their weapon for another blow. */
+	public boolean struck() {
+		return struck;
+	}
+
+	/** The blow of theirs that is going on, another one every time. */
+	private @Nullable Object blow() {
+		Minecraft client = Minecraft.getInstance();
+		return client.level != null && client.level.getEntity(who) instanceof LivingEntity living ? living.getCurrentSwing() : null;
 	}
 
 	private static float partial(Minecraft client, Entity entity) {
@@ -106,7 +121,7 @@ public final class Scene {
 
 	/** The relic itself rises before the eyes and bursts into light. {@code relic} is its id. */
 	public void call(String relic, Light c) {
-		call = new Call("mcutil:textures/icon/relic/" + relic + ".png", c, t);
+		call = new Call("mcutil:textures/relic/" + relic + ".png", c, t);
 	}
 
 	/** The edge of a blade leaves an arc of light before the eyes, from the right and from the left in turn. */
@@ -167,12 +182,19 @@ public final class Scene {
 	void step(double dt) {
 		t += dt;
 		elsewhere = null;
+		Object now = blow();
+		struck = now != null && now != blow;
+		blow = now;
 		if (!stopped) {
 			sparks.removeIf(spark -> !spark.step(dt));
 		}
 		waves.removeIf(wave -> !wave.step(dt));
-		if (call != null && t - call.began > CALL) {
-			call = null;
+		if (call != null) {
+			if (t - call.began > CALL) {
+				call = null;
+			} else if (t - call.began < .1) {
+				burst(me.before(.10, -.52 + risen((t - call.began) / CALL), -1), Maths.count(180, dt), Burst.of(call.c).speed(.8).life(.5).size(.012).gravity(-.5));
+			}
 		}
 		for (int i = 0; i < due.size(); i++) {
 			if (due.get(i).when <= t) {
@@ -217,11 +239,16 @@ public final class Scene {
 		}
 	}
 
+	/** How far the relic has risen before the eyes, u saying how much of its time is over. */
+	private static double risen(double u) {
+		return Maths.out3(u * 2.4) * .23;
+	}
+
 	private void drawCall(Call c, Draw d) {
 		double u = (t - c.began) / CALL;
-		double up = Maths.out3(u * 2.4);
-		Matrix4d m = d.viewSpace().translate(.10, -.52 + up * .23, -.95).rotateY(-.9 + Maths.out3(u * 2) * 1.1).scale(.23 * (1 + u * .2));
+		double up = -.52 + risen(u);
+		Matrix4d m = d.viewSpace().translate(.10, up, -.95).rotateY(-.9 + Maths.out3(u * 2) * 1.1).scale(.23 * (1 + u * .2));
 		d.over().sprite(c.icon, m, .75, c.c.times(.6).fade(Maths.clamp(u * 2.2 - 1.2) * .8), Maths.clamp(u * 2.3 - 1.25));
-		d.over().glow(d.view(.10, -.52 + up * .23, -1), .30 * (1 - u) + .06, c.c.fade(.16 * (1 - u)), 0);
+		d.over().glow(d.view(.10, up, -1), .30 * (1 - u) + .06, c.c.fade(.16 * (1 - u)), 0);
 	}
 }

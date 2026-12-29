@@ -150,7 +150,7 @@ final class ChainHook implements Marked {
 			Body body = scene.body(mob);
 			if (body != null) {
 				Vec3 ahead = scene.me().ahead();
-				Blows.strike(scene, body, EMBER);
+				Blows.strike(scene, body, EMBER, null);
 				scene.wave(body.chest(), 1.8, EMBER).life(.4).bend(.04).plane(new Vec3(-ahead.z, 0, ahead.x), Maths.UP);
 			}
 			return;
