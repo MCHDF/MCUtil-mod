@@ -3,11 +3,16 @@
 	"package": "io.github.mchdf.mcutil.client.mixin",
 	"compatibilityLevel": "JAVA_25",
 	"client": [
+		"AbstractArrowAccessor",
+		"AbstractArrowMixin",
 		"AccessibilityOptionsScreenMixin",
 		"ArmedEntityRenderStateMixin",
 		"AvatarRendererMixin",
 		"BossHealthOverlayMixin",
 		"CameraMixin",
+		"ClientPacketListenerMixin",
+		"CuboidItemModelWrapperMixin",
+		"EntityRendererMixin",
 		"EntityRenderDispatcherMixin",
 		"FirstPersonHandsAndItemsMixin",
 		"GameRendererMixin",
@@ -19,7 +24,10 @@
 		"MouseHandlerMixin",
 		"MultiPlayerGameModeMixin",
 		"OverlayMessageAccessor",
-		"ToastManagerMixin"
+		"SpecialModelWrapperMixin",
+		"ThrownTridentRendererMixin",
+		"ToastManagerMixin",
+		"TridentSpecialRendererAccessor"
 	],
 	"injectors": {
 		"defaultRequire": 1
