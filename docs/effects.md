@@ -35,7 +35,8 @@ final class Gust implements Effect {
 - The server moves, hurts and throws. Port only what is seen: leave out the design's `m.vx`, `m.hp`, `m.stun`, `me.x`.
   `setup`, `auto`, `w.dusk` and `roomLight` are the demo's stage, not the relic; the world has its own light.
 - An effect that waits for the server ends when `scene.gone()`. Bodies may vanish: `scene.body(id)` is null then.
-- Relics: add a line to `Relics.EFFECTS`, and say in the effect's comment what `act`, `n` and `mobs` of `RelicFx` mean.
+- Relics: add a line to `Relics.EFFECTS`. What `act`, `n` and `mobs` of `RelicFx` mean is in `relics.md`. What the relic
+  makes of its key is a `Handling`, listed in `Relics.HANDLINGS`: `Handling.once` and `Handling.aimed` do for most.
 
 ## Counting
 

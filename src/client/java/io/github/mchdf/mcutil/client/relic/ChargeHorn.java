@@ -24,22 +24,38 @@ import io.github.mchdf.mcutil.client.pixel.Pixels;
 import io.github.mchdf.mcutil.net.Wire;
 import java.util.ArrayList;
 import java.util.List;
+import net.minecraft.client.Minecraft;
 import net.minecraft.world.phys.Vec3;
 
 /**
  * 돌진 뿔: held to gather, let go to charge. The horns of a ram made of light close around the player, then carry them
  * through whatever stands in the way.
  *
- * <p>What {@link Wire.RelicFx} says, by its {@code act}:
- * <ul>
- * <li>{@code hold}: the player begins to gather. {@code n} and {@code mobs} are empty.</li>
- * <li>{@code dash}: the player lets go and is carried along. {@code n}: how many blocks, then x and z of the direction
- * (length 1). {@code mobs} is empty.</li>
- * <li>{@code hit}: the dash strikes {@code mobs} right now. {@code n} is empty.</li>
- * <li>{@code stop}: the player lets go without a dash, or it is taken from them. {@code n} and {@code mobs} are empty.</li>
- * </ul>
+ * <p>What it draws of {@link Wire.RelicFx}, by its {@code act}: from {@code aim} on the player gathers; {@code dash}
+ * carries them along, {@code n} being the strength, how many blocks, the seconds, the place it begins at and x and z of
+ * the direction; {@code hit} strikes {@code mobs}; {@code end} takes the gathering away. The blow at the end comes by
+ * itself, so {@code land} says nothing new.
  */
 final class ChargeHorn implements Marked {
+	/** Held to gather, let go to charge. */
+	static final Handling HANDLING = new Handling() {
+		@Override
+		public void press() {
+			Say.what("charge_horn", "aim");
+		}
+
+		@Override
+		public void release(double seconds) {
+			Vec3 look = Minecraft.getInstance().player.getLookAngle();
+			Say.what("charge_horn", "release", look.x, look.y, look.z, Math.min(1, seconds / GATHERING));
+		}
+
+		@Override
+		public void cancel() {
+			Say.what("charge_horn", "cancel");
+		}
+	};
+
 	private static final Light GOLD = Light.of(0xFFB43C, 3);
 	private static final Light FIRE = Light.of(0xFF6A24, 4);
 	private static final Light WHITE = Light.rgb(6, 5.6, 5);
@@ -61,7 +77,7 @@ final class ChargeHorn implements Marked {
 	static void hear(Wire.RelicFx message) {
 		ChargeHorn horn = Effects.find(ChargeHorn.class, message.who());
 		switch (message.act()) {
-			case "hold" -> {
+			case "aim" -> {
 				if (horn == null || horn.dashing) {
 					Effects.start(new ChargeHorn(), message.who());
 				}
@@ -70,14 +86,15 @@ final class ChargeHorn implements Marked {
 				if (horn == null || horn.dashing) {
 					horn = Effects.start(new ChargeHorn(), message.who());
 				}
-				horn.charge(message.n().get(0), new Vec3(message.n().get(1), 0, message.n().get(2)));
+				List<Double> n = message.n();
+				horn.charge(n.get(1), new Vec3(n.get(6), 0, n.get(7)));
 			}
 			case "hit" -> {
 				if (horn != null) {
 					horn.struck = message.mobs();
 				}
 			}
-			case "stop" -> {
+			case "end" -> {
 				if (horn != null) {
 					horn.stopped = true;
 				}

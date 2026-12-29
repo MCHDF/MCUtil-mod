@@ -17,7 +17,7 @@ import java.util.function.BiConsumer;
 public final class HudScenes {
 	private static final int SCALE = 3;
 	private static final int ABOVE = 16;
-	private static final Wire.Relic CLOCK = new Wire.Relic("stopped_clock", "멈춘 시계", 0, 40, false);
+	private static final Wire.Relic CLOCK = new Wire.Relic("stopped_clock", "멈춘 시계", 0, 40, false, 0, 0);
 
 	private HudScenes() {
 	}
@@ -78,7 +78,7 @@ public final class HudScenes {
 			model.take(hud(2, 2, 4, 1, 1, CLOCK, 186), t);
 			model.press(0, t);
 		});
-		scene(preview, "cd", (model, t) -> model.take(hud(2, 0, 4, 0, 0, new Wire.Relic("stopped_clock", "멈춘 시계", 27, 40, false), 186), t));
+		scene(preview, "cd", (model, t) -> model.take(hud(2, 0, 4, 0, 0, new Wire.Relic("stopped_clock", "멈춘 시계", 27, 40, false, 0, 0), 186), t));
 		scene(preview, "gain", (model, t) -> {
 			model.take(hud(3, 2, 4, 1, 0, CLOCK, 1192), 0);
 			model.take(hud(3, 2, 4, 1, 0, CLOCK, 1204), t);
@@ -87,7 +87,7 @@ public final class HudScenes {
 		preview.scene("hud-gap", HudArt.WIDTH * SCALE, (HudArt.HEIGHT + ABOVE) * SCALE, (on, t) -> {
 			HudModel model = new HudModel();
 			model.health(18, 26, 0, 0);
-			model.take(hud(3, 2, 4, 1, 0, new Wire.Relic("stopped_clock", "멈춘 시계", 12, 40, false), 186), t);
+			model.take(hud(3, 2, 4, 1, 0, new Wire.Relic("stopped_clock", "멈춘 시계", 12, 40, false, 0, 0), 186), t);
 			on.translate(0, ABOVE * SCALE);
 			draw(on, model, t);
 			line(on, new Wire.Wave("GAP", 2, 3, 0), t);

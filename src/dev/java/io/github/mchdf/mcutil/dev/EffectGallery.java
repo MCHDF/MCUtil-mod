@@ -361,11 +361,11 @@ final class EffectGallery {
 			public boolean step(Scene scene, double dt) {
 				if (part == 0 && scene.t > .6) {
 					part = 1;
-					say(player, "hold", List.of(), List.of());
+					say(player, "aim", List.of(), List.of());
 				}
 				if (part == 1 && scene.t > 2) {
 					part = 2;
-					say(player, "dash", List.of(10.0, ahead.x, ahead.z), List.of());
+					say(player, "dash", List.of(1.0, 10.0, .4, start.x, start.y, start.z, ahead.x, ahead.z), List.of());
 				}
 				if (part == 2) {
 					Vec3 at = Maths.add(start, ahead, 10 * Maths.out3((scene.t - 2) / .42));
@@ -378,7 +378,7 @@ final class EffectGallery {
 							double side = away.x * -ahead.z + away.z * ahead.x > 0 ? 1 : -1;
 							thrown.put(mob, new Vec3(ahead.x - ahead.z * side, 0, ahead.z + ahead.x * side).scale(9));
 							mob.hurtTime = 8;
-							say(player, "hit", List.of(), List.of(mob.getId()));
+							say(player, "hit", List.of(mob.getX(), mob.getY(), mob.getZ()), List.of(mob.getId()));
 						}
 					}
 					thrown.replaceAll((mob, speed) -> {
