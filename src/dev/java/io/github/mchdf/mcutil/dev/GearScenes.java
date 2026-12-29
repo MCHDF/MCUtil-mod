@@ -9,7 +9,7 @@ public final class GearScenes {
 	}
 
 	public static void add(Preview preview) {
-		for (String state : List.of("main", "powers", "bag", "quit", "novice")) {
+		for (String state : List.of("main", "powers", "bag", "quit", "novice", "long")) {
 			preview.scene("gear-" + state, 1440, 810, (on, t) -> GearSample.draw(on, 3, state, t));
 		}
 		preview.scene("gear-1280x720", 1280, 720, (on, t) -> GearSample.draw(on, 4, "main", t));

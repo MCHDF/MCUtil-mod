@@ -18,7 +18,11 @@ public final class GearSample {
 	public static void draw(Pixels on, int guiScale, String state, double t) {
 		Fit fit = Fit.of(on.width, on.height, guiScale);
 		GearView view = new GearView();
-		view.show(state.equals("novice") ? novice() : hero());
+		view.show(switch (state) {
+			case "novice" -> novice();
+			case "long" -> longest();
+			default -> hero();
+		});
 		switch (state) {
 			case "powers" -> {
 				view.open(GearView.Side.POWERS);
@@ -137,5 +141,31 @@ public final class GearSample {
 						new GearRow("이동 속도", "+0%", null, parts("아직 오른 것이 없어요", "")),
 						new GearRow("은화", "0", null, parts("몹과 상자에서 얻어요", ""))),
 				List.of(), 0, List.of(), List.of(), "아직 확정된 보상이 없어요. 지금 나가면 빈손이에요.", false);
+	}
+
+	/** The longest names and lines the plugin has, and more rows than there is room for. */
+	private static Wire.Gear longest() {
+		return new Wire.Gear("12회차 · 4/4층 · 깊은 곳 D48", List.of(
+				new GearPiece("WEAPON", "echo_shard", "태초의 공명포", null, 6, 6, "피해 26.5 · 연쇄 번개·출혈 III", List.of(
+						new GearNote("RED", "연쇄 번개 III", "적중 시 30% 확률로 5칸 안 적 최대 4명에게 번개 피해 9", null),
+						new GearNote("RED", "출혈 III", "적중 시 3초 동안 초당 피해 2.25 (최대 6중첩)", null),
+						new GearNote("VIOLET", "잔향", "0.6초 뒤 같은 자리에 50% 음파가 한 번 더", null),
+						new GearNote(null, null, "음파 피해 26.5 · 충전 1초 · 사거리 9", null))),
+				new GearPiece("ARMOR", "diamond_chestplate", "다이아몬드 갑옷", null, 4, 4, "받는 피해 −55%", List.of()),
+				new GearPiece("RELIC", "lightning_rod", "벼락 피뢰침", "VIOLET", 0, 0, "유물 · 쿨다운 35초", List.of()),
+				new GearPiece("BOON", "curse", "들끓는 무리의 저주", "RED", 0, 0, "이 층 보스를 잡으면 풀려요", List.of())),
+				List.of(
+						new GearRow("체력", "112/112", null, List.of()),
+						new GearRow("주는 피해", "×12.61", "RED", List.of()),
+						new GearRow("한 방 피해", "1114.5", null, List.of()),
+						new GearRow("받는 피해", "×0.33", "BLUE", parts("다이아몬드 갑옷", "−55%", "수호 결속", "−10%", "철갑 4개", "−28%",
+								"파워업으로 줄일 수 있는 최대", "−40%", "회차 가호", "−13%", "돌가죽 물약", "−30%")),
+						new GearRow("치명타 확률", "30%", null, List.of()),
+						new GearRow("충전 시간", "0.8초", null, List.of()),
+						new GearRow("이동 속도", "+30%", null, List.of()),
+						new GearRow("은화", "12186", null, List.of()),
+						new GearRow("음파 사거리", "21블록", null, List.of()),
+						new GearRow("과충전 최대", "+100%", null, List.of())),
+				List.of(), 120, List.of(), List.of(), "끝낸 11회차 보상은 지켜요. 이번 회차는 일반 인장 3개만 받아요.", false);
 	}
 }
