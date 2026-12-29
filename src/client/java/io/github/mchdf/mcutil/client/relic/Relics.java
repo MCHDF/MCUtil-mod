@@ -29,7 +29,8 @@ public final class Relics {
 			Map.entry("thorn_shell", ThornShell::hear),
 			Map.entry("blood_tear", BloodTear::hear),
 			Map.entry("greed_idol", GreedIdol::hear),
-			Map.entry("stopped_clock", StoppedClock::hear));
+			Map.entry("stopped_clock", StoppedClock::hear),
+			Map.entry("lightning_rod", LightningRod::hear));
 			// The eight that need the mod.
 
 	private Relics() {
