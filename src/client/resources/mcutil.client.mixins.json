@@ -5,6 +5,9 @@
 	"client": [
 		"AccessibilityOptionsScreenMixin",
 		"BossHealthOverlayMixin",
+		"CameraMixin",
+		"GameRendererMixin",
+		"LivingEntityRendererMixin",
 		"OverlayMessageAccessor",
 		"ToastManagerMixin"
 	],

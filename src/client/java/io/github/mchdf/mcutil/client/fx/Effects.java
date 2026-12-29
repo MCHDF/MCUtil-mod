@@ -1,0 +1,245 @@
+package io.github.mchdf.mcutil.client.fx;
+
+import io.github.mchdf.mcutil.MCUtil;
+import io.github.mchdf.mcutil.client.Session;
+import io.github.mchdf.mcutil.client.Settings;
+import io.github.mchdf.mcutil.client.gui.Canvas;
+import io.github.mchdf.mcutil.client.gui.Hud;
+import io.github.mchdf.mcutil.client.gui.View;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Consumer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
+import net.minecraft.server.packs.resources.ReloadableResourceManager;
+import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.phys.Vec3;
+import org.joml.Matrix4f;
+import org.jspecify.annotations.Nullable;
+
+/** Plays the effects: moves them on, draws them, and puts them away when they end, fail, or the player leaves. */
+public final class Effects {
+	private static final int MOST = 48;
+	/** The longest step an effect gets, and the longest time it catches up on after a hitch. */
+	private static final double STEP = 1 / 30.0;
+	private static final double HITCH = .5;
+
+	private static final class Playing {
+		private final Effect effect;
+		private final Scene scene;
+		private boolean ended;
+
+		private Playing(Effect effect, Scene scene) {
+			this.effect = effect;
+			this.scene = scene;
+		}
+	}
+
+	private static final List<Playing> PLAYING = new ArrayList<>();
+	private static final Frame FRAME = new Frame();
+	private static final Renderer RENDERER = new Renderer(FRAME);
+	private static final Canvas MARKS = new Canvas("effect_marks", 1, 1);
+	private static @Nullable ClientLevel level;
+	private static @Nullable Matrix4f projection;
+	private static double last;
+	private static double passed;
+
+	private Effects() {
+	}
+
+	public static void init() {
+		Pipelines.init();
+		LevelRenderEvents.END_MAIN.register(Effects::drawWorld);
+		Hud.add(Effects::drawMarks);
+		Session.onLeave(Effects::clear);
+		ClientPlayConnectionEvents.DISCONNECT.register((listener, client) -> client.execute(Effects::clear));
+		ClientLifecycleEvents.CLIENT_STARTED.register(client -> {
+			if (client.getResourceManager() instanceof ReloadableResourceManager resources) {
+				resources.registerReloadListener((ResourceManagerReloadListener) manager -> {
+					RENDERER.reload();
+					Pictures.forget();
+					Shape.forget();
+				});
+			}
+		});
+	}
+
+	// ---- for the effects' owners ----
+
+	/** Plays an effect that belongs to this entity, and gives it back. Without the entity there is nothing to play. */
+	public static <E extends Effect> E start(E effect, int who) {
+		Minecraft client = Minecraft.getInstance();
+		Entity entity = client.level == null ? null : client.level.getEntity(who);
+		if (entity != null) {
+			if (PLAYING.size() == MOST) {
+				Eye.inherit(PLAYING.removeFirst().scene);
+			}
+			Playing playing = new Playing(effect, new Scene(who, Body.of(entity, 1)));
+			playing.scene.locate(watching(client));
+			PLAYING.add(playing);
+		}
+		return effect;
+	}
+
+	/** The effect of this kind that is playing for this entity, to tell it what the server says next; null if none is. */
+	public static <E extends Effect> @Nullable E find(Class<E> kind, int who) {
+		for (int i = PLAYING.size() - 1; i >= 0; i--) {
+			Playing playing = PLAYING.get(i);
+			if (!playing.ended && playing.scene.who() == who && kind.isInstance(playing.effect)) {
+				return kind.cast(playing.effect);
+			}
+		}
+		return null;
+	}
+
+	/** Ends an effect now; what is still in the air burns out. */
+	public static void stop(Effect effect) {
+		for (Playing playing : PLAYING) {
+			if (playing.effect == effect && !playing.ended) {
+				end(playing);
+			}
+		}
+	}
+
+	/** Puts everything away at once. */
+	public static void clear() {
+		PLAYING.clear();
+		Eye.reset();
+		RENDERER.rest();
+	}
+
+	/** Where a place in the world is on the HUD, in GUI pixels, and how far away; null behind the camera. */
+	public static @Nullable Vec3 spot(Vec3 at, View view) {
+		if (FRAME.sight == null) {
+			return null;
+		}
+		Vec3 p = FRAME.sight.spot(at);
+		return p.z < .1 ? null : new Vec3(view.width() / 2.0 + p.x * view.height(), view.height() / 2.0 - p.y * view.height(), p.z);
+	}
+
+	// ---- for the game, once a picture, in this order ----
+
+	/** Moves everything on, before the camera is placed. */
+	public static void step() {
+		Minecraft client = Minecraft.getInstance();
+		double now = Hud.now();
+		passed = Maths.clamp(now - last, 0, HITCH);
+		last = now;
+		if (client.level != level) {
+			level = client.level;
+			clear();
+		}
+		Eye.begin(passed);
+		Stillness.begin();
+		if (PLAYING.isEmpty()) {
+			RENDERER.idle(passed);
+			return;
+		}
+		int watching = watching(client);
+		// By index, and in a copy, because an effect may start another.
+		for (Playing playing : List.copyOf(PLAYING)) {
+			guard(playing, one -> step(one, watching));
+		}
+		PLAYING.removeIf(playing -> playing.ended && playing.scene.quiet());
+	}
+
+	private static void step(Playing playing, int watching) {
+		playing.scene.locate(watching);
+		int steps = Math.max(1, (int) Math.ceil(passed / STEP - 1e-6));
+		for (int i = 0; i < steps; i++) {
+			double dt = passed / steps;
+			playing.scene.step(dt);
+			if (!playing.ended && !playing.effect.step(playing.scene, dt)) {
+				end(playing);
+			}
+		}
+		if (!playing.ended) {
+			Eye.add(playing.scene);
+		}
+	}
+
+	private static void end(Playing playing) {
+		playing.ended = true;
+		Eye.inherit(playing.scene);
+	}
+
+	/** The level's projection for this picture, with its bobbing. */
+	public static void projection(Matrix4f matrix) {
+		projection = PLAYING.isEmpty() ? null : new Matrix4f(matrix);
+	}
+
+	private static void drawWorld(LevelRenderContext context) {
+		if (PLAYING.isEmpty() || projection == null) {
+			return;
+		}
+		Minecraft client = Minecraft.getInstance();
+		CameraRenderState camera = context.levelState().cameraRenderState;
+		FRAME.begin(new Sight(camera, projection, client.options.fov().get()));
+		int watching = watching(client);
+		boolean first = client.options.getCameraType().isFirstPerson();
+		for (Playing playing : List.copyOf(PLAYING)) {
+			playing.scene.locate(watching);
+			FRAME.hold(playing.scene.me(), playing.scene.own(), first);
+			guard(playing, Effects::draw);
+		}
+		PLAYING.removeIf(playing -> playing.ended && playing.scene.quiet());
+		FRAME.post.settle(Settings.calm());
+		RENDERER.world(client.gameRenderer.mainRenderTarget(), last, Eye.tunnel(FRAME.post.rushing, passed));
+	}
+
+	private static void draw(Playing playing) {
+		playing.scene.draw(FRAME.draw, FRAME.post);
+		if (!playing.ended) {
+			playing.effect.draw(playing.scene, FRAME.draw, FRAME.post);
+		}
+	}
+
+	/** Lays the light over the world and the hand, before the HUD. */
+	public static void finish() {
+		if (projection != null) {
+			projection = null;
+			RENDERER.finish(Minecraft.getInstance().gameRenderer.mainRenderTarget());
+		}
+	}
+
+	private static void drawMarks(GuiGraphicsExtractor graphics, View view) {
+		if (PLAYING.stream().noneMatch(Effects::marked)) {
+			return;
+		}
+		MARKS.resize(view.width(), view.height());
+		MARKS.paint(px -> {
+			for (Playing playing : List.copyOf(PLAYING)) {
+				if (marked(playing)) {
+					guard(playing, one -> ((Marked) one.effect).marks(one.scene, view, px));
+				}
+			}
+		});
+		MARKS.draw(graphics, 0, 0);
+	}
+
+	private static boolean marked(Playing playing) {
+		return playing.effect instanceof Marked && !playing.ended && playing.scene.own();
+	}
+
+	/** Does something for one effect. If that fails, only this effect ends, and with it everything of it. */
+	private static void guard(Playing playing, Consumer<Playing> task) {
+		try {
+			task.accept(playing);
+		} catch (RuntimeException e) {
+			MCUtil.LOGGER.error("An effect failed and is put away: {}", playing.effect.getClass().getSimpleName(), e);
+			PLAYING.remove(playing);
+		}
+	}
+
+	private static int watching(Minecraft client) {
+		Entity eyes = client.gameRenderer.mainCamera().entity();
+		return eyes != null ? eyes.getId() : client.player == null ? -1 : client.player.getId();
+	}
+}
