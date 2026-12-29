@@ -25,7 +25,7 @@ final class Relics {
 	static void init() {
 		Session.on(Wire.RelicFx.class, fx -> {
 			long now = System.nanoTime();
-			HEARD.add("+%.2f %s %s #%d who=%d n=%s mobs=%s%s".formatted(Locale.ROOT, last == 0 ? 0 : (now - last) / 1e9, fx.relic(),
+			HEARD.add(String.format(Locale.ROOT, "+%.2f %s %s #%d who=%d n=%s mobs=%s%s", last == 0 ? 0 : (now - last) / 1e9, fx.relic(),
 					fx.act(), fx.cast(), fx.who(), fx.n(), fx.mobs(), fx.text() == null ? "" : " \"" + fx.text().replace("\n", " | ") + '"'));
 			last = now;
 		});
