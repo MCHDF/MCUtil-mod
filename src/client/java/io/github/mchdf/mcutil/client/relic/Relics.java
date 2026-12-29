@@ -22,6 +22,7 @@ public final class Relics {
 			Map.entry("beating_heart", BeatingHeart.HANDLING),
 			Map.entry("blood_brush", BloodBrush.HANDLING),
 			Map.entry("puppet_string", PuppetString.HANDLING),
+			Map.entry("torn_map", TornMap.HANDLING),
 			Map.entry("rewind_glass", Handling.once("rewind_glass")),
 			Map.entry("black_star", Handling.aimed("black_star")));
 	private static final Map<String, Consumer<Wire.RelicFx>> EFFECTS = Map.ofEntries(
@@ -30,7 +31,8 @@ public final class Relics {
 			// The eight that need the mod.
 			Map.entry("beating_heart", BeatingHeart::hear),
 			Map.entry("blood_brush", BloodBrush::hear),
-			Map.entry("puppet_string", PuppetString::hear));
+			Map.entry("puppet_string", PuppetString::hear),
+			Map.entry("torn_map", TornMap::hear));
 
 	private Relics() {
 	}
@@ -45,6 +47,7 @@ public final class Relics {
 		new RelicKey(HANDLINGS);
 		BloodBrush.init();
 		PuppetString.init();
+		TornMap.init();
 		Session.on(Wire.RelicFx.class, message -> EFFECTS.getOrDefault(message.relic(), unknown -> {
 		}).accept(message));
 	}
