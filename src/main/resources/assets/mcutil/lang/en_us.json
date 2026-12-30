@@ -1,0 +1,4 @@
+{
+	"options.mcutil.calm": "Remove Shaking",
+	"options.mcutil.calm.tooltip": "Keeps the view from shaking, tilting or widening in the dungeon. Light, sparks and distortion stay."
+}

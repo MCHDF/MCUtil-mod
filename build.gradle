@@ -22,6 +22,34 @@ loom {
 	}
 }
 
+// Tools for looking at the mod while working on it (src/dev); a small mod of its own that is never in the jar.
+sourceSets {
+	dev {
+		compileClasspath += sourceSets.client.compileClasspath + sourceSets.main.output + sourceSets.client.output
+		runtimeClasspath += sourceSets.client.runtimeClasspath + sourceSets.main.output + sourceSets.client.output
+	}
+}
+
+loom {
+	mods {
+		"mcutil-dev" {
+			sourceSet sourceSets.dev
+		}
+	}
+}
+
+// Builds everything tools/play needs to start the game by itself, without Gradle staying around.
+tasks.register("devClasspath") {
+	def classpath = sourceSets.dev.runtimeClasspath
+	def file = layout.buildDirectory.file("dev/classpath.txt")
+	inputs.files(classpath)
+	outputs.file(file)
+	dependsOn(tasks.named("generateDLIConfig"))
+	doLast {
+		file.get().asFile.text = classpath.files.join(File.pathSeparator)
+	}
+}
+
 dependencies {
 	// To change the versions see the gradle.properties file
 	minecraft "com.mojang:minecraft:${project.minecraft_version}"

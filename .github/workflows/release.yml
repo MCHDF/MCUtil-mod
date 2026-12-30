@@ -1,0 +1,61 @@
+name: release
+
+# Pushing a version tag builds the mod and publishes it as a GitHub release: v1.0.0, or v1.0.0-beta.1 as a pre-release.
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+', 'v[0-9]+.[0-9]+.[0-9]+-beta.[0-9]+']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: checkout repository
+        uses: actions/checkout@v6
+        with:
+          # Full history, so the notes can list the commits since the previous tag.
+          fetch-depth: 0
+          persist-credentials: false
+      - name: check that the tag matches gradle.properties
+        run: |
+          version=$(sed -n 's/^version=//p' gradle.properties)
+          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match version=$version in gradle.properties"
+            exit 1
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+      - name: validate gradle wrapper
+        uses: gradle/actions/wrapper-validation@v6
+      - name: setup jdk
+        uses: actions/setup-java@v5
+        with:
+          java-version: '25'
+          distribution: 'microsoft'
+      - name: build
+        run: ./gradlew build
+      - name: write the release notes
+        run: |
+          # A full release lists everything since the last full one, not only since its last beta.
+          skip=(); [[ $VERSION == *-* ]] || skip=(--exclude '*-*')
+          {
+            if [ -f "docs/releases/$VERSION.md" ]; then
+              cat "docs/releases/$VERSION.md"
+            elif previous=$(git describe --tags --abbrev=0 --match 'v[0-9]*' "${skip[@]}" "$GITHUB_REF_NAME^" 2>/dev/null); then
+              echo "## $previous 이후 변경 사항"
+              echo
+              git log --no-merges --pretty='- %s (%h)' "$previous..$GITHUB_REF_NAME"
+            else
+              echo "첫 릴리즈입니다."
+            fi
+          } > notes.md
+      - name: publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          kind=(); [[ $VERSION != *-* ]] || kind=(--prerelease)
+          gh release create "$GITHUB_REF_NAME" "build/libs/mcutil-$VERSION.jar" \
+            --repo "$GITHUB_REPOSITORY" --verify-tag "${kind[@]}" \
+            --title "MCUtil 모드 $VERSION" --notes-file notes.md
