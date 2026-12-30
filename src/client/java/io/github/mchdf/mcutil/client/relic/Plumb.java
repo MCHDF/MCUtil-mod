@@ -26,8 +26,12 @@ final class Plumb {
 	private static final double NEAR = 1.5;
 	private static final double SHORT = .22;
 	private static final double LONG = .66;
-	/** Straight down it must not hang behind the HUD. */
 	private static final double DOWNWARDS = .46;
+	/** From its end of the chain to the tip of the bob, and how high the view is that far before the eyes. */
+	private static final double BOB_LONG = .84;
+	private static final double VIEW = BloodBrush.DESIGN * NEAR;
+	/** So many GUI pixels at the bottom of the screen are the HUD's; straight down the bob must not hang behind it. */
+	private static final double HUD = 60;
 	/** So long and so large is a link of its chain. */
 	private static final double LINK = .062;
 	private static final double LINK_SIZE = .29;
@@ -74,8 +78,9 @@ final class Plumb {
 	 *
 	 * @param drawn how far the flick has got, from 0 to 1
 	 * @param held whether it is still held in the middle of the view
+	 * @param hud whether the player's HUD lies over it
 	 */
-	void draw(Draw d, double t, double drawn, boolean held, boolean pulls, double fade) {
+	void draw(Draw d, double t, double drawn, boolean held, boolean pulls, double fade, boolean hud) {
 		double k = ease(shown);
 		if (k <= .01) {
 			return;
@@ -86,6 +91,12 @@ final class Plumb {
 		double wide = lerp(y < 0 ? DOWNWARDS : 1, (double) window.getWidth() / window.getHeight() * .86, Math.abs(x));
 		double long_ = lerp(SHORT + .06 * (held ? drawn : 0), LONG * wide, far) * (.55 + .45 * k);
 		double size = lerp(.62, .44, far);
+		if (hud && y < 0) {
+			double room = (.5 - HUD / window.getGuiScaledHeight()) * VIEW;
+			double fit = lerp(1, clamp(room / (long_ + size * BOB_LONG)), -y);
+			long_ *= fit;
+			size *= fit;
+		}
 		double gone = Math.max(1 - fade, pulls ? 0 : 1 - k);
 		Draw over = d.over();
 

@@ -19,6 +19,7 @@ import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.function.Predicate;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.input.MouseButtonInfo;
@@ -28,6 +29,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.monster.skeleton.WitherSkeleton;
 import net.minecraft.world.item.component.SwingAnimation;
 import net.minecraft.world.phys.Vec3;
 
@@ -222,10 +224,18 @@ final class RelicPlays {
 		return weigh(.24, .02, 32, -2);
 	}
 
+	/** Up, but the wither skeletons are bosses that do not fall. */
+	static String weighBoss() {
+		heavy = mob -> mob instanceof WitherSkeleton;
+		return weigh();
+	}
+
 	/** Moves the mouse a little to every side and lets go. */
 	static String weighNot() {
 		return weigh(0, 0, 0, 2);
 	}
+
+	private static Predicate<Mob> heavy = mob -> false;
 
 	/** Holds the relic's key from .8 on, flicks the mouse this far at 1.5, in heights of the view, and looks that way afterwards. */
 	private static String weigh(double x, double y, double yaw, double pitch) {
@@ -233,6 +243,8 @@ final class RelicPlays {
 		wear("tumbling_weight", "뒤집는 추", 0);
 		float ahead = player().getYRot();
 		Falling[] falling = {null};
+		Predicate<Mob> bosses = heavy;
+		heavy = mob -> false;
 		double[] pen = {0, 0};
 		boolean[] granted = {false};
 		boolean flicks = x != 0 || y != 0;
@@ -258,6 +270,7 @@ final class RelicPlays {
 			if (!granted[0]) {
 				granted[0] = true;
 				say("tumbling_weight", "aim", List.of(), List.of());
+				say("tumbling_weight", "heavy", List.of(), mobs().stream().filter(bosses).toList());
 			}
 			double done = Maths.ease((t - 1.35) / .5);
 			double[] to = flicks ? new double[] {x * done, y * done}
@@ -269,7 +282,7 @@ final class RelicPlays {
 				Vec3 side = player().getLookAngle().cross(Maths.UP);
 				Vec3 way = y * y > x * x ? new Vec3(0, Math.signum(y), 0) : Math.abs(side.x) > Math.abs(side.z)
 						? new Vec3(Math.signum(side.x * x), 0, 0) : new Vec3(0, 0, Math.signum(side.z * x));
-				falling[0] = new Falling(way, t + .05);
+				falling[0] = new Falling(way, t + .05, bosses);
 			}
 		});
 	}
@@ -280,18 +293,24 @@ final class RelicPlays {
 
 		private final Vec3 pull;
 		private final double began;
-		private final List<Mob> mobs = new ArrayList<>(mobs().stream().filter(mob -> mob.distanceTo(player()) < 9).toList());
-		private final List<Vec3> from = mobs.stream().map(Entity::position).toList();
+		private final List<Mob> bosses;
+		private final List<Mob> mobs;
+		private final List<Vec3> from;
 		private final List<Vec3> places;
 		private final List<Double> flights = new ArrayList<>();
-		private final List<Mob> flying = new ArrayList<>(mobs);
+		private final List<Mob> flying;
 		private final List<Mob> dropping = new ArrayList<>();
 		private boolean told;
 		private boolean over;
 
-		private Falling(Vec3 pull, double began) {
+		private Falling(Vec3 pull, double began, Predicate<Mob> heavy) {
 			this.pull = pull;
 			this.began = began;
+			List<Mob> near = mobs().stream().filter(mob -> mob.distanceTo(player()) < 9).toList();
+			bosses = near.stream().filter(heavy).toList();
+			mobs = near.stream().filter(heavy.negate()).toList();
+			from = mobs.stream().map(Entity::position).toList();
+			flying = new ArrayList<>(mobs);
 			places = mobs.stream().map(this::place).toList();
 			for (int i = 0; i < mobs.size(); i++) {
 				double way = Math.abs(feet(i).subtract(from.get(i)).dot(pull));
@@ -328,6 +347,10 @@ final class RelicPlays {
 					n.addAll(List.of(places.get(i).x, places.get(i).y, places.get(i).z, flights.get(i)));
 				}
 				say("tumbling_weight", "fall", n, mobs);
+				if (!bosses.isEmpty()) {
+					bosses.forEach(mob -> strike(mob, Vec3.ZERO));
+					say("tumbling_weight", "tug", List.of(), bosses);
+				}
 			}
 			if (age < SECONDS) {
 				fall(age);

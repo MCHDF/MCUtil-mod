@@ -70,7 +70,7 @@ final class TumblingWeight implements Marked, Reins {
 	/** How far the four signs are from the crosshair, the view being 1 high: the weight points at them like the hand of a clock. */
 	private static final double MARKS = .385;
 	/** Under the tip of the weight begins the HUD, so the sign for the floor stands beside it. */
-	private static final double BELOW = .245;
+	private static final double BELOW = .235;
 	private static final double ASIDE = .10;
 	/** From a sign to its word, in GUI pixels. */
 	private static final int APART = 9;
@@ -630,7 +630,8 @@ final class TumblingWeight implements Marked, Reins {
 		if (fall != null && age >= 0) {
 			drawPull(scene, d, post);
 		}
-		plumb.draw(d, scene.t, mine ? drawn() : 0, aiming(), swung, there);
+		plumb.draw(d, scene.t, mine ? drawn() : 0, aiming(), swung, there,
+				mine && Minecraft.getInstance().options.getCameraType().isFirstPerson());
 	}
 
 	/** Where everybody will end up: a circle there, and a line that runs to it. */

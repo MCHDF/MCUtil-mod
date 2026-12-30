@@ -61,7 +61,7 @@ final class BloodBrush implements Marked, Reins {
 	private static final Light BLOOD = Light.rgb(.9, .01, .03);
 	private static final int TEXT = 0xFFFF8A86;
 	/** The design's eye sees 70 degrees; this is the height of its view one block away. */
-	private static final double DESIGN = 2 * Math.tan(35 * RAD);
+	static final double DESIGN = 2 * Math.tan(35 * RAD);
 	/** How far before the eyes the brush paints. */
 	private static final double NEAR = 1.2;
 	private static final double BOUND = 2.6;
