@@ -38,7 +38,7 @@ mod only draws. *Thrown* and *dazed* mobs are moved by the server and have no wi
 thrown, dazed or pulled unless it says so.
 
 **Sounds** are played by the server for everyone, with the act they are listed at. The mod may add its own, not the
-same again.
+same again; *mod* says which it adds. Those are heard by everyone with the mod, from where the act is.
 
 ## The eight that work without the mod too
 
@@ -70,6 +70,9 @@ One press. Cooldown 20 s.
   from now until the last ring.
 - ← `ring` `[i, of]` `mobs` all still alive that were heard: 2, 4, 6, 8 and 10 s after `use`, i from 1. Every one
   takes ×0.1. Sound: amethyst, higher each time.
+- *Mod*, in E major: a bell, crystals and a run on the harp with every wave, a note higher for each mob the wave finds.
+  A bell swells up to every ring, if any mob was found; each ring is a chord, the melody climbing while the bass goes
+  down.
 
 ### thorn_shell · 가시 껍데기
 One press. Cooldown 25 s.
@@ -231,3 +234,6 @@ Hold to aim, let go to throw. Cooldown 35 s.
 - ← `pull` `mobs`: caught just now. They circle the star, closer and faster. Bosses are not.
 - ← `burst` `[x, y, z, radius 7]` `mobs` hit: 3 s after `open`. ×3, bosses too; the others are thrown and dazed
   1.2 s. Sound: explosion.
+- *Mod*: air drawn in until it opens; then horns that sink, wings that beat faster and faster and two charges that grow.
+  0.18 s before the burst everything breaks off, the server's portal and beacon too, so the star has to go out on time.
+  The burst is a blow and a C major chord of six horns.

@@ -1,5 +1,8 @@
 package io.github.mchdf.mcutil.client.fx;
 
+import io.github.mchdf.mcutil.client.sound.Clip;
+import io.github.mchdf.mcutil.client.sound.Sounds;
+import io.github.mchdf.mcutil.client.sound.Voice;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.List;
@@ -38,6 +41,7 @@ public final class Scene {
 	private final ArrayDeque<Spark> sparks = new ArrayDeque<>();
 	private final List<Wave> waves = new ArrayList<>();
 	private final List<Later> due = new ArrayList<>();
+	private final List<Voice> voices = new ArrayList<>();
 	private Body me;
 	private boolean own;
 	private @Nullable Call call;
@@ -129,9 +133,45 @@ public final class Scene {
 		swing = new Swing(c, wide, swing != null && !swing.flipped, t);
 	}
 
+	/** Plays a sound from a place, {@code volume} from 0 to 1 and {@code pitch} from .5 to 2. It outlasts the effect, unless {@link #hush} breaks it off. */
+	public Voice sound(Vec3 at, Clip clip, double volume, double pitch) {
+		Voice voice = Sounds.at(at, clip, volume, pitch);
+		voices.add(voice);
+		return voice;
+	}
+
+	/** Breaks off whatever sound of this effect is still to be heard, in this very moment. */
+	public void hush() {
+		voices.forEach(Voice::hush);
+		voices.clear();
+	}
+
+	/** Lets whatever sound of this effect is still to be heard die away quickly. */
+	public void mute() {
+		voices.forEach(Voice::fade);
+		voices.clear();
+	}
+
 	/** Does something after so many seconds, unless the effect has ended by then. */
 	public void later(double seconds, Runnable what) {
 		due.add(new Later(t + seconds, what));
+	}
+
+	/**
+	 * {@link #later} for a sound. It is left out if the game stands still over it, or everything missed would be heard at
+	 * once afterwards.
+	 */
+	public void cue(double seconds, Runnable sound) {
+		if (seconds <= 0) {
+			sound.run();
+			return;
+		}
+		double when = t + seconds;
+		later(seconds, () -> {
+			if (t - when < Sounds.LATE) {
+				sound.run();
+			}
+		});
 	}
 
 	/** Stops a mob in its pose until the next step; call it in every step that wants it. */

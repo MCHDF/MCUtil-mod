@@ -25,7 +25,8 @@ public final class Vessel {
 
 	/** The heartbeat, in seconds: two beats, each sending a wave out one ring per step. */
 	private static final double STEP = .04;
-	private static final Beat[] BEATS = {new Beat(0, 12, 1), new Beat(.28, 8, .6)};
+	static final double SECOND = .28;
+	private static final Beat[] BEATS = {new Beat(0, 12, 1), new Beat(SECOND, 8, .6)};
 
 	private record Beat(double at, int reach, double power) {
 	}

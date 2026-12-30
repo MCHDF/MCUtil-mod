@@ -96,6 +96,11 @@ public final class HudModel {
 		return health > 0 && health < maxHealth && health / maxHealth <= LOW;
 	}
 
+	/** How bad it is while the HP is {@link #low}: 0 at first, towards 1 with the last drop. */
+	double danger() {
+		return 1 - Math.clamp(health / maxHealth / LOW, 0, 1);
+	}
+
 	/** The share of the vessel that is full. */
 	double share() {
 		return Math.clamp(health / maxHealth, 0, 1);

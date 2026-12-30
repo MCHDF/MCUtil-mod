@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.function.Consumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Mob;
@@ -179,21 +180,29 @@ final class SpaceRelicFilms {
 				.from(0, t -> turn(180 - 6, -2))
 				.from(.7, t -> once(t, () -> say("black_star", "aim", 1, List.of(), List.of(), null)))
 				.from(1, t -> turn(180, -6))
-				.from(1.7, t -> once(t, () -> say("black_star", "throw", 1, List.of(start.x, start.y, start.z, speed.x, speed.y, speed.z, 29.16,
-						last.x, last.y, last.z, seconds), List.of(), null)))
+				.from(1.7, t -> once(t, () -> {
+					say("black_star", "throw", 1, List.of(start.x, start.y, start.z, speed.x, speed.y, speed.z, 29.16, last.x, last.y, last.z, seconds),
+							List.of(), null);
+					PluginSounds.play(start, SoundEvents.ENDER_PEARL_THROW, 1, .5);
+				}))
 				.from(open, t -> {
 					once(t, () -> {
 						turn(180, 0);
 						say("black_star", "open", 1, List.of(star.x, star.y, star.z, 3.0, 7.0), List.of(), null);
 						say("black_star", "pull", 1, List.of(), ids, null);
+						PluginSounds.play(star, SoundEvents.PORTAL_TRIGGER, .6, 1.4);
 					});
 					double dt = t - before[0];
+					if (Math.floor(t - .05) > Math.floor(before[0] - .05)) {
+						PluginSounds.play(star, SoundEvents.BEACON_AMBIENT, 1.2, .5 + t / 4);
+					}
 					before[0] = t;
 					for (int i = 0; i < mobs.size(); i++) {
 						whirl(mobs.get(i), star, t, dt, i);
 					}
 				})
-				.from(open + 3, t -> once(t, () -> {
+				.from(open + 3.05, t -> once(t, () -> {
+					PluginSounds.play(star, SoundEvents.GENERIC_EXPLODE.value(), 1, .6);
 					mobs.forEach(mob -> mob.hurtTime = 8);
 					say("black_star", "burst", 1, List.of(star.x, star.y, star.z, 7.0), ids, null);
 				})));

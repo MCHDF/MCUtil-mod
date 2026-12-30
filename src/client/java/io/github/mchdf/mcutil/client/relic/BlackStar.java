@@ -19,12 +19,15 @@ import io.github.mchdf.mcutil.client.fx.Maths;
 import io.github.mchdf.mcutil.client.fx.Post;
 import io.github.mchdf.mcutil.client.fx.Scene;
 import io.github.mchdf.mcutil.client.fx.Style;
+import io.github.mchdf.mcutil.client.sound.Clip;
+import io.github.mchdf.mcutil.client.sound.Sounds;
 import io.github.mchdf.mcutil.net.Wire;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import net.minecraft.client.Minecraft;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
@@ -60,6 +63,12 @@ final class BlackStar implements Effect {
 	/** How far its disk is tilted towards whoever looks. */
 	private static final double TILT = .30;
 
+	// The horns' chord when it bursts, C with everything it takes, and the run that follows.
+	private static final int[] HORNS = {48, 55, 60, 64, 67, 72};
+	private static final int[] RUN = {60, 64, 67, 72, 76};
+	/** So many mobs at most are heard when they are caught. */
+	private static final int VOICES = 3;
+
 	/** How a caught mob is whirled about. */
 	private static final class Caught {
 		private final double pace;
@@ -90,9 +99,11 @@ final class BlackStar implements Effect {
 	private Vec3 star = Vec3.ZERO;
 	private double seconds;
 	private final Map<Integer, Caught> caught = new LinkedHashMap<>();
+	private final List<Integer> seized = new ArrayList<>();
 	private List<Integer> struck = List.of();
 	private boolean stopped;
 	private double fading;
+	private boolean silent;
 
 	private BlackStar(int cast) {
 		this.cast = cast;
@@ -147,7 +158,9 @@ final class BlackStar implements Effect {
 
 	private void take(List<Integer> mobs) {
 		for (int mob : mobs) {
-			caught.putIfAbsent(mob, new Caught(3 + caught.size() * .4));
+			if (caught.putIfAbsent(mob, new Caught(3 + caught.size() * .4)) == null) {
+				seized.add(mob);
+			}
 		}
 	}
 
@@ -155,6 +168,7 @@ final class BlackStar implements Effect {
 	public boolean step(Scene scene, double dt) {
 		if (stopped) {
 			fading += dt;
+			silence(scene);
 			return fading < FADING;
 		}
 		boolean first = !begun;
@@ -171,6 +185,7 @@ final class BlackStar implements Effect {
 			case FLYING -> {
 				if (first) {
 					scene.shake(.3);
+					soundThrow(scene);
 				}
 				yield age < flight + 1;
 			}
@@ -178,7 +193,12 @@ final class BlackStar implements Effect {
 				if (first) {
 					scene.shake(.6);
 					scene.wave(floor(star), 6, VOID).bend(.05);
+					soundOpen(scene);
 				}
+				if (age >= seconds - FADING) {
+					silence(scene);
+				}
+				soundSeized(scene);
 				whirl(scene, dt);
 				yield age < seconds + 1;
 			}
@@ -237,6 +257,8 @@ final class BlackStar implements Effect {
 	}
 
 	private void burst(Scene scene) {
+		silence(scene);
+		soundBurst(scene);
 		Vec3 ahead = scene.me().ahead();
 		scene.shake(1.2);
 		scene.wave(star, 5, DISK).life(.7).thick(.05).bend(.12).plane(new Vec3(-ahead.z, 0, ahead.x), Maths.UP);
@@ -248,6 +270,88 @@ final class BlackStar implements Effect {
 				Blows.strike(scene, mob, DISK, Maths.unit(mob.chest().subtract(star)));
 			}
 		}
+	}
+
+	// ---- what it sounds like ----
+
+	/** Air is drawn in while it flies, until it opens. */
+	private void soundThrow(Scene scene) {
+		double pitch = clamp(Clip.INHALING / Math.max(.1, flight), .5, 2);
+		scene.cue(flight - Clip.INHALING / pitch, () -> scene.sound(star, Clip.INHALE, .9, pitch));
+	}
+
+	/**
+	 * It falls in on itself: the horns sink all the way, whatever circles it goes round faster and faster, and two charges
+	 * grow until both break off in the moment the star goes out.
+	 */
+	private void soundOpen(Scene scene) {
+		double cut = seconds - FADING;
+		scene.sound(star, Clip.POWER_DOWN, .75, .5);
+		scene.sound(star, Clip.SMASH, .55, .6);
+		scene.sound(star, Clip.DRAIN, .55, .6);
+		scene.sound(star, Clip.HORN_DEEP, .50, 1).glide(.667, cut);
+		scene.sound(star, Clip.HORN, .32, Clip.HORN.pitch(55)).glide(.5, cut);
+		whileOpen(scene, cut - Clip.CHARGING / .8, () -> scene.sound(star, Clip.CHARGE, .45, .8));
+		whileOpen(scene, cut - Clip.CHARGING / 1.6, () -> scene.sound(star, Clip.CHARGE, .30, 1.6));
+		whileOpen(scene, cut - Clip.INHALING / .5, () -> scene.sound(star, Clip.INHALE, .9, .5));
+		int turn = 0;
+		for (double t = .18; t < cut - .05; t += lerp(.40, .075, Math.pow(t / cut, .7))) {
+			double u = t / cut;
+			whileOpen(scene, t, () -> scene.sound(star, Clip.FLAP, lerp(.22, .50, u), lerp(.7, 1.9, u * u)));
+			double note = 100 - 3 * (turn++ % 6);
+			whileOpen(scene, t + .03, () -> scene.sound(star, Clip.CRYSTAL_TAP, lerp(.35, .6, u), Clip.CRYSTAL_TAP.pitch(note)).glide(.5, .5));
+		}
+	}
+
+	/** The mobs just caught lose their footing. */
+	private void soundSeized(Scene scene) {
+		for (int i = 0; i < Math.min(VOICES, seized.size()); i++) {
+			Body mob = scene.body(seized.get(i));
+			if (mob != null) {
+				double pitch = .75 + i * .12;
+				whileOpen(scene, age + i * .07, () -> scene.sound(mob.chest(), Clip.TELEPORT, .28, pitch).glide(.5, .4));
+			}
+		}
+		seized.clear();
+	}
+
+	/** Not a sound any more, the plugin's own portal and beacon included. */
+	private void silence(Scene scene) {
+		if (!silent) {
+			silent = true;
+			scene.hush();
+			Sounds.hushPlugin(SoundEvents.PORTAL_TRIGGER);
+			Sounds.hushPlugin(SoundEvents.BEACON_AMBIENT);
+		}
+	}
+
+	/** Everything comes out again at once, on top of the plugin's explosion: a blow, and a chord of six horns over it. */
+	private void soundBurst(Scene scene) {
+		scene.sound(star, Clip.EXPLOSION, .55, .5);
+		scene.sound(star, Clip.SMASH, .75, .5);
+		scene.sound(star, Clip.BLAST, .75, .6);
+		scene.sound(star, Clip.TOTEM, .22, .8);
+		scene.sound(star, Clip.THUNDER, .30, 1);
+		for (int i = 0; i < HORNS.length; i++) {
+			scene.sound(star, Clip.HORN, .46 - i * .05, Clip.HORN.pitch(HORNS[i]));
+		}
+		for (int i = 0; i < RUN.length; i++) {
+			int note = RUN[i];
+			scene.cue(.16 + i * .045, () -> {
+				scene.sound(star, Clip.HARP, .34, Clip.HARP.pitch(note));
+				scene.sound(star, Clip.CRYSTAL_TAP, .7, Clip.CRYSTAL_TAP.pitch(note + 24));
+			});
+		}
+		scene.cue(.2, () -> scene.sound(star, Clip.SHIMMER, .8, 1));
+	}
+
+	/** At this second after it has opened, unless it has gone out by then. */
+	private void whileOpen(Scene scene, double second, Runnable what) {
+		scene.cue(second - age, () -> {
+			if (stage == Stage.OPEN && !silent) {
+				what.run();
+			}
+		});
 	}
 
 	private static Vec3 floor(Vec3 at) {

@@ -35,6 +35,7 @@ import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.client.multiplayer.resolver.ServerAddress;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Util;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.LevelSettings;
@@ -63,6 +64,7 @@ public final class Remote implements ClientModInitializer {
 			graphicsOfMac();
 		}
 		Relics.init();
+		Ears.init();
 		shots = Path.of(System.getProperty("mcutil.dev.shots", "shots"));
 		Thread thread = new Thread(() -> listen(port), "mcutil-remote");
 		thread.setDaemon(true);
@@ -145,6 +147,8 @@ public final class Remote implements ClientModInitializer {
 	 * scale 3                   GUI scale
 	 * size 854 480              size of the window in pixels
 	 * calm true                 흔들림 제거
+	 * volume 1 [MUSIC]          the main volume, which tools/play starts at 0, or that of a SoundSource; MCUTIL_SOUND has it recorded
+	 * heard                     every sound played since the last time: when, which, how loud, how high, where
 	 * hide true                 hide the HUD (F1)
 	 * shot name                 save the screen as name.png
 	 * film name 2 12            2 seconds at 12 pictures a second, as name-000.png ...; the HUD clock keeps step
@@ -227,6 +231,11 @@ public final class Remote implements ClientModInitializer {
 			});
 			case "size" -> on(() -> client.getWindow().setWindowed(Integer.parseInt(words[0]), Integer.parseInt(words[1])));
 			case "calm" -> on(() -> io.github.mchdf.mcutil.client.Settings.calmOption().set(Boolean.parseBoolean(rest)));
+			case "volume" -> on(() -> client.options.getSoundSourceOptionInstance(words.length > 1 ? SoundSource.valueOf(words[1]) : SoundSource.MASTER)
+					.set(Double.parseDouble(words[0])));
+			case "heard" -> {
+				return get(Ears::heard);
+			}
 			case "hide" -> on(() -> {
 				if (client.gui.hud.isHidden() != Boolean.parseBoolean(rest)) {
 					client.gui.hud.toggle();

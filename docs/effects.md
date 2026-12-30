@@ -136,6 +136,24 @@ the same things float before that player's face, and `over()` lets the world hid
 A burst whose sparks fall finds the ground below itself; other rings and circles lie where you put them
 (`Ground.below(p)`). `Ground.free(from, way, most)` says how far something may stand off before a wall is in the way.
 
+## Sound
+
+`client/sound` plays the game's own recordings; the mod brings none. `assets/mcutil/sounds.json` gives each recording it
+uses a name of its own, so that it is always the same one of the game's variants, and `Clip` has the note it sounds at.
+
+- `scene.sound(at, Clip.HARP, .3, Clip.HARP.pitch(64))` plays the note E4. Volume is 0 to 1, pitch .5 to 2, so a recording
+  reaches an octave up and down. How far it is heard is in `sounds.json`.
+- `.glide(.5, 3)` on what it returns slides to pitch .5 within 3 seconds.
+- `scene.cue(seconds, () -> scene.sound(…))` plays it later. Not `later`: if the game stands still for a moment, everything
+  missed would be heard at once.
+- A sound outlasts its effect. `scene.hush()` breaks all of them off at once, `scene.mute()` lets them die away; `Fading`
+  does that on `end`.
+- `Sounds.inside` is for the player's own ears, `Sounds.window(side, …)` for a window on the screen.
+- The server plays its own sounds, listed in `relics.md`. Add to them, keep in tune with them, don't play them again.
+- `tools/play` starts silent. `do "volume 1"` turns it up, `heard` lists every sound that was played, and
+  `MCUTIL_SOUND=file.wav tools/play start` records what comes out of the speakers. `RelicFilms` and `SpaceRelicFilms`
+  play the server's sounds as well, `ShopPlays#open` opens the merchant's window.
+
 ## Post
 
 Give the design's numbers. The engine softens them as `stage.js` does, and where two effects want the same the stronger

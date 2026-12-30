@@ -17,6 +17,7 @@ import java.util.function.Consumer;
 import java.util.stream.StreamSupport;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -61,13 +62,19 @@ final class RelicFilms {
 	static String echo() {
 		Vec3 from = player().position().add(0, .8, 0);
 		List<Cue> cues = new ArrayList<>();
-		cues.add(new Cue(0, () -> say("use", List.of(), from.x, from.y, from.z, 13, 8, 2, 5)));
+		cues.add(new Cue(0, () -> {
+			say("use", List.of(), from.x, from.y, from.z, 13, 8, 2, 5);
+			PluginSounds.play(from, SoundEvents.WARDEN_SONIC_BOOM, .7, 1.3);
+		}));
 		for (Mob mob : mobs()) {
 			cues.add(new Cue(mob.position().distanceTo(from) / 13, () -> say("heard", List.of(mob))));
 		}
 		for (int i = 1; i <= 5; i++) {
 			int count = i;
-			cues.add(new Cue(i * 2, () -> say("ring", mobs(), count, 5)));
+			cues.add(new Cue(i * 2, () -> {
+				say("ring", mobs(), count, 5);
+				PluginSounds.play(player().position(), SoundEvents.AMETHYST_BLOCK_RESONATE, .8, .7 + .1 * count);
+			}));
 		}
 		return play("echo_shard", cues);
 	}

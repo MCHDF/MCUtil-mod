@@ -112,6 +112,7 @@ public final class Effects {
 
 	/** Puts everything away at once. */
 	public static void clear() {
+		PLAYING.forEach(playing -> playing.scene.hush());
 		PLAYING.clear();
 		Eye.reset();
 		RENDERER.rest();
@@ -247,6 +248,7 @@ public final class Effects {
 			task.accept(playing);
 		} catch (RuntimeException e) {
 			MCUtil.LOGGER.error("An effect failed and is put away: {}", playing.effect.getClass().getSimpleName(), e);
+			playing.scene.hush();
 			PLAYING.remove(playing);
 		}
 	}
