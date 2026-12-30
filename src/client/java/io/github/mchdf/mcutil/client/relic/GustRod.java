@@ -18,9 +18,11 @@ import io.github.mchdf.mcutil.client.fx.Maths;
 import io.github.mchdf.mcutil.client.fx.Post;
 import io.github.mchdf.mcutil.client.fx.Scene;
 import io.github.mchdf.mcutil.client.fx.Style;
+import io.github.mchdf.mcutil.client.sound.Clip;
 import io.github.mchdf.mcutil.net.Wire;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import net.minecraft.world.phys.Vec3;
@@ -41,11 +43,23 @@ final class GustRod extends Fading {
 	private static final double EYES = 1.62;
 	private static final double GONE = 1.25;
 
+	/** The wall rolls past again and again as it turns, slower and slower: parts of the time it runs. */
+	private static final double[] ROLLS = {.10, .27, .47, .70, .96};
+	/** At this pitch the air is drawn back in. */
+	private static final double BACK = 1.3;
+	/** Mobs thrown in the same moment are heard one after the other, but only those that need not wait longer than this. */
+	private static final double WAITING = .15;
+	/** Mobs that come down more quickly after each other than this are not heard one by one. */
+	private static final double APART = .06;
+
 	private final Vec3 from;
 	private final double scale;
 	private final double running;
 	private final List<Integer> met = new ArrayList<>();
 	private final Map<Integer, Thrown> thrown = new HashMap<>();
+	/** When the last one was heard flying off, and when the last one coming down. */
+	private double flungAt = -1;
+	private double downAt = -1;
 
 	/** Somebody turning over in the air until they are down again. */
 	private static final class Thrown {
@@ -59,6 +73,8 @@ final class GustRod extends Fading {
 		private double age;
 		private double tilt;
 		private double turn;
+		/** Whether they have come down again after they were in the air. */
+		private boolean down;
 
 		boolean step(Scene scene, int id, double dt) {
 			Body mob = scene.body(id);
@@ -71,6 +87,7 @@ final class GustRod extends Fading {
 				return age < RISING;
 			}
 			if (height < .05) {
+				down = true;
 				return false;
 			}
 			tilt += spin * dt * .4;
@@ -107,6 +124,79 @@ final class GustRod extends Fading {
 		scene.shake(.7);
 		scene.wave(from.add(0, .06, 0), 6.6 * scale, MINT).bend(.07).life(.8);
 		scene.fov = 84;
+		soundGust(scene);
+	}
+
+	/**
+	 * The plugin itself lets the burst be heard. This is the wall that rolls away from it, lower and lower, round and round the
+	 * player, whose clothes flap, with the grit and the leaves it sweeps along. Behind it the air is drawn back in; as the wall stops, so
+	 * does all wind, and what was in the air trickles down.
+	 */
+	private void soundGust(Scene scene) {
+		Vec3 middle = from.add(0, EYES, 0);
+		double began = rnd(0, TAU);
+		later(scene, .05, () -> scene.sound(middle, Clip.SMASH_AIR, .7, .75).glide(.5, .6));
+		for (int i = 0; i < ROLLS.length; i++) {
+			double u = i / (ROLLS.length - 1.0);
+			double second = ROLLS[i] * running;
+			double heavy = lerp(1, .55, u) * rnd(.95, 1.05);
+			double light = lerp(1.4, .75, u);
+			later(scene, second, () -> {
+				scene.sound(wall(second, began), Clip.FLAP, lerp(.65, .3, u), heavy).glide(Math.max(.5, heavy * .75), .5);
+				scene.sound(wall(second, began), Clip.BREEZE, 1, light).glide(light * .7, .6);
+			});
+		}
+		double gap = .06;
+		for (double second = .12; second < running; second += gap * rnd(.75, 1.25), gap *= 1.22) {
+			double loud = lerp(1, .4, second / running);
+			later(scene, second, () -> scene.sound(scene.me().chest(), Clip.CLOTH_EQUIP, loud, rnd(1.1, 1.3)));
+		}
+		boolean grit = true;
+		for (double second = .09; second < running; second += rnd(.12, .22), grit = !grit) {
+			Vec3 at = wall(second, rnd(0, TAU));
+			Clip clip = grit ? Clip.SAND : Clip.LEAF_LITTER;
+			double loud = grit ? lerp(1, .5, second / running) : 1;
+			later(scene, second, () -> scene.sound(at, clip, loud, rnd(1.2, 1.4)));
+		}
+		later(scene, running - Clip.INHALING / BACK, () -> scene.sound(middle, Clip.INHALE, .9, BACK));
+		later(scene, running + .04, () -> scene.sound(wall(running, began), Clip.SAND, .5, .8));
+		later(scene, running + .11, () -> scene.sound(wall(running, began + 2), Clip.LEAVES, 1, .8));
+		later(scene, running + .20, () -> scene.sound(wall(running, began + 4), Clip.LEAF_LITTER, .8, .75));
+	}
+
+	/** Somebody whooshes past, or two or three of them if they are thrown in the same moment. */
+	private void soundThrown(Scene scene, Vec3 at) {
+		double second = Math.max(scene.t, flungAt + rnd(.05, .09));
+		if (second - scene.t > WAITING) {
+			return;
+		}
+		flungAt = second;
+		later(scene, second, () -> scene.sound(at, Clip.SWEEP, .5, rnd(.55, .65)));
+	}
+
+	/** Somebody drops to the ground, dull and heavy. */
+	private void soundDown(Scene scene, Vec3 at) {
+		if (scene.t - downAt < APART) {
+			return;
+		}
+		downAt = scene.t;
+		scene.sound(at, Clip.FALL, .7, rnd(.55, .65));
+		scene.sound(at, Clip.KNOCK, .35, rnd(.5, .55));
+	}
+
+	/** At this second of the gust, if it has not been cut short by then. */
+	private void later(Scene scene, double second, Runnable what) {
+		scene.cue(second - scene.t, () -> {
+			if (there == 1) {
+				what.run();
+			}
+		});
+	}
+
+	/** A place on the wall as it is at this second, turning with it, {@code side} being where it began. */
+	private Vec3 wall(double t, double side) {
+		double h = side + t * 7;
+		return from.add(Math.cos(h) * reach(t), EYES, Math.sin(h) * reach(t));
 	}
 
 	@Override
@@ -125,13 +215,27 @@ final class GustRod extends Fading {
 		for (int id : met) {
 			Body mob = scene.body(id);
 			if (mob != null) {
+				soundThrown(scene, mob.chest());
 				Blows.strike(scene, mob, MINT, Maths.unit(mob.feet().subtract(from).multiply(1, 0, 1)));
 				thrown.put(id, new Thrown());
 			}
 		}
 		met.clear();
-		thrown.entrySet().removeIf(entry -> !entry.getValue().step(scene, entry.getKey(), dt));
+		stepThrown(scene, dt);
 		return scene.t < GONE || !thrown.isEmpty();
+	}
+
+	private void stepThrown(Scene scene, double dt) {
+		for (Iterator<Map.Entry<Integer, Thrown>> all = thrown.entrySet().iterator(); all.hasNext();) {
+			Map.Entry<Integer, Thrown> one = all.next();
+			if (!one.getValue().step(scene, one.getKey(), dt)) {
+				all.remove();
+				Body mob = scene.body(one.getKey());
+				if (one.getValue().down && mob != null) {
+					soundDown(scene, mob.floor());
+				}
+			}
+		}
 	}
 
 	private double height(double y) {

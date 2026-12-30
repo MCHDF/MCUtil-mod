@@ -41,6 +41,7 @@ public final class DungeonHud {
 	private final HudModel model = new HudModel();
 	private final WaveLine waves = new WaveLine();
 	private final SlotKeys keys = new SlotKeys(model);
+	private final Heartbeat heartbeat = new Heartbeat();
 
 	private final Canvas around = new Canvas("hud/around", Vessel.AROUND_WIDTH, Vessel.AROUND_HEIGHT);
 	private final Canvas plates = new Canvas("hud/plates", HudArt.WIDTH, HudArt.HEIGHT);
@@ -90,6 +91,7 @@ public final class DungeonHud {
 		LocalPlayer player = client.player;
 		if (player != null && !player.isSpectator()) {
 			model.health(player.getHealth(), player.getMaxHealth(), player.getAbsorptionAmount(), view.now());
+			heartbeat.step(model, view.now());
 			drawSlots(graphics, x, y, view.now());
 		}
 		drawWaves(graphics, view.width() / 2, y, view.now());

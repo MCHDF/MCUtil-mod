@@ -10,6 +10,7 @@ import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.PrintWriter;
+import java.io.UncheckedIOException;
 import java.lang.reflect.Field;
 import java.net.InetAddress;
 import java.net.ServerSocket;
@@ -17,6 +18,7 @@ import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
@@ -35,6 +37,7 @@ import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.client.multiplayer.resolver.ServerAddress;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Util;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.LevelSettings;
@@ -63,6 +66,8 @@ public final class Remote implements ClientModInitializer {
 			graphicsOfMac();
 		}
 		Relics.init();
+		PluginSounds.init();
+		Ears.init();
 		shots = Path.of(System.getProperty("mcutil.dev.shots", "shots"));
 		Thread thread = new Thread(() -> listen(port), "mcutil-remote");
 		thread.setDaemon(true);
@@ -145,6 +150,8 @@ public final class Remote implements ClientModInitializer {
 	 * scale 3                   GUI scale
 	 * size 854 480              size of the window in pixels
 	 * calm true                 흔들림 제거
+	 * volume 1 [MUSIC]          the main volume, which tools/play starts at 0, or that of a SoundSource; MCUTIL_SOUND has it recorded
+	 * heard                     every sound played since the last time: when, which, how loud, how high, where
 	 * hide true                 hide the HUD (F1)
 	 * shot name                 save the screen as name.png
 	 * film name 2 12            2 seconds at 12 pictures a second, as name-000.png ...; the HUD clock keeps step
@@ -227,6 +234,11 @@ public final class Remote implements ClientModInitializer {
 			});
 			case "size" -> on(() -> client.getWindow().setWindowed(Integer.parseInt(words[0]), Integer.parseInt(words[1])));
 			case "calm" -> on(() -> io.github.mchdf.mcutil.client.Settings.calmOption().set(Boolean.parseBoolean(rest)));
+			case "volume" -> on(() -> client.options.getSoundSourceOptionInstance(words.length > 1 ? SoundSource.valueOf(words[1]) : SoundSource.MASTER)
+					.set(Double.parseDouble(words[0])));
+			case "heard" -> {
+				return get(Ears::heard);
+			}
 			case "hide" -> on(() -> {
 				if (client.gui.hud.isHidden() != Boolean.parseBoolean(rest)) {
 					client.gui.hud.toggle();
@@ -241,14 +253,35 @@ public final class Remote implements ClientModInitializer {
 				int rate = Integer.parseInt(words[2]);
 				double start = get(Hud::now);
 				double[] at = {start};
-				on(() -> Hud.clock(() -> at[0]));
+				// Whether the game has looked at the clock, and so drawn a picture, since it was last moved on.
+				boolean[] seen = {false};
+				on(() -> Hud.clock(() -> {
+					seen[0] = true;
+					return at[0];
+				}));
 				int count = (int) Math.round(seconds * rate);
-				for (int i = 0; i < count; i++) {
-					double now = start + (double) i / rate;
-					on(() -> at[0] = now);
-					frame();
-					frame();
-					shot(words[0] + "-%03d".formatted(i));
+				List<CompletableFuture<Path>> pictures = new ArrayList<>();
+				for (int i = 0; i <= count; i++) {
+					int number = i;
+					while (!get(() -> {
+						if (!seen[0]) {
+							return false;
+						}
+						if (number > 0) {
+							pictures.add(picture(words[0] + "-%03d".formatted(number - 1)));
+						}
+						at[0] = start + (double) number / rate;
+						seen[0] = false;
+						return true;
+					})) {
+						Thread.onSpinWait();
+					}
+					if (i > 6) {
+						pictures.get(i - 7).get(20, TimeUnit.SECONDS);
+					}
+				}
+				for (CompletableFuture<Path> picture : pictures) {
+					picture.get(20, TimeUnit.SECONDS);
 				}
 				thaw(start + seconds);
 				return count + " pictures";
@@ -330,20 +363,23 @@ public final class Remote implements ClientModInitializer {
 	}
 
 	private String shot(String name) throws Exception {
-		CompletableFuture<NativeImage> taken = new CompletableFuture<>();
-		on(() -> Screenshot.takeScreenshot(client.gameRenderer.mainRenderTarget(), taken::complete));
-		Files.createDirectories(shots);
-		Path file = shots.resolve(name + ".png").toAbsolutePath();
-		try (NativeImage image = taken.get(20, TimeUnit.SECONDS)) {
-			image.writeToFile(file);
-		}
-		return file.toString();
+		return get(() -> picture(name)).get(20, TimeUnit.SECONDS).toString();
 	}
 
-	/** Waits until the client has gone round once. */
-	private void frame() {
-		on(() -> {
-		});
+	/** Saves what the game has drawn last; on the client's thread. */
+	private CompletableFuture<Path> picture(String name) {
+		CompletableFuture<NativeImage> taken = new CompletableFuture<>();
+		Screenshot.takeScreenshot(client.gameRenderer.mainRenderTarget(), taken::complete);
+		return taken.thenApplyAsync(image -> {
+			Path file = shots.resolve(name + ".png").toAbsolutePath();
+			try (image) {
+				Files.createDirectories(shots);
+				image.writeToFile(file);
+			} catch (IOException e) {
+				throw new UncheckedIOException(e);
+			}
+			return file;
+		}, Util.ioPool());
 	}
 
 	private void on(Runnable task) {

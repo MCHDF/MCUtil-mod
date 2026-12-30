@@ -23,7 +23,7 @@ public final class Relics {
 			Map.entry("blood_brush", BloodBrush.HANDLING),
 			Map.entry("puppet_string", PuppetString.HANDLING),
 			Map.entry("torn_map", TornMap.HANDLING),
-			Map.entry("piercing_eye", PiercingEye.HANDLING),
+			Map.entry("tumbling_weight", TumblingWeight.HANDLING),
 			Map.entry("rewind_glass", RewindGlass.HANDLING),
 			Map.entry("black_star", Handling.aimed("black_star")));
 	private static final Map<String, Consumer<Wire.RelicFx>> EFFECTS = Map.ofEntries(
@@ -42,7 +42,7 @@ public final class Relics {
 			Map.entry("puppet_string", PuppetString::hear),
 			Map.entry("torn_map", TornMap::hear),
 			Map.entry("chain_hook", ChainHook::hear),
-			Map.entry("piercing_eye", PiercingEye::hear),
+			Map.entry("tumbling_weight", TumblingWeight::hear),
 			Map.entry("rewind_glass", RewindGlass::hear),
 			Map.entry("black_star", BlackStar::hear));
 

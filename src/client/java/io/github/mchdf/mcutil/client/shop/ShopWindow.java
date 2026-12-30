@@ -2,6 +2,7 @@ package io.github.mchdf.mcutil.client.shop;
 
 import io.github.mchdf.mcutil.client.pixel.Colors;
 import io.github.mchdf.mcutil.net.Wire;
+import java.util.Arrays;
 import java.util.List;
 import java.util.function.Consumer;
 import org.jspecify.annotations.Nullable;
@@ -254,6 +255,20 @@ public final class ShopWindow {
 			}
 		}
 		return -1;
+	}
+
+	/** How long ago the window opened, or {@link Opening#DONE} once all of it is there. */
+	double opened() {
+		return opened;
+	}
+
+	/** Whether something for sale lies at this place. */
+	boolean stocked(int place) {
+		return offers[place].left() > 0;
+	}
+
+	boolean sale() {
+		return Arrays.stream(offers).anyMatch(Offer::sale);
 	}
 
 	/** Ends the opening at once. Whether there was one to end. */

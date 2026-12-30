@@ -13,7 +13,6 @@ import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.Model;
-import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.SubmitNodeStorage;
 import net.minecraft.client.renderer.entity.EntityRenderDispatcher;
 import net.minecraft.client.renderer.entity.LivingEntityRenderer;
@@ -76,16 +75,8 @@ final class Models {
 		part.model().renderToBuffer(stack, to, part.lightCoords(), part.overlayCoords(), -1);
 	}
 
-	private List<SubmitNode> submit(Entity entity, @Nullable Vec3 feet, @Nullable Consumer<LivingEntityRenderState> pose, CameraRenderState camera) {
-		submit(entity, feet, pose, camera, storage);
-		List<SubmitNode> parts = new ArrayList<>();
-		storage.drainPhases(phase -> phase.sortInto((part, ordered) -> parts.add(part)));
-		return parts;
-	}
-
 	/** Has the game submit an entity as it is in this picture, or at {@code feet} after {@code pose} has changed how it stands. */
-	static void submit(Entity entity, @Nullable Vec3 feet, @Nullable Consumer<LivingEntityRenderState> pose, CameraRenderState camera, SubmitNodeCollector to) {
-		Minecraft client = Minecraft.getInstance();
+	private List<SubmitNode> submit(Entity entity, @Nullable Vec3 feet, @Nullable Consumer<LivingEntityRenderState> pose, CameraRenderState camera) {
 		EntityRenderDispatcher dispatcher = client.getEntityRenderDispatcher();
 		EntityRenderState state = dispatcher.extractEntity(entity, client.getDeltaTracker().getGameTimeDeltaPartialTick(!client.level.tickRateManager().isEntityFrozen(entity)));
 		if (feet != null) {
@@ -96,7 +87,10 @@ final class Models {
 		if (pose != null && state instanceof LivingEntityRenderState living) {
 			pose.accept(living);
 		}
-		dispatcher.submit(state, camera, state.x - camera.pos.x, state.y - camera.pos.y, state.z - camera.pos.z, new PoseStack(), to);
+		dispatcher.submit(state, camera, state.x - camera.pos.x, state.y - camera.pos.y, state.z - camera.pos.z, new PoseStack(), storage);
+		List<SubmitNode> parts = new ArrayList<>();
+		storage.drainPhases(phase -> phase.sortInto((part, ordered) -> parts.add(part)));
+		return parts;
 	}
 
 	/** Passes on the places and normals of corners and leaves out the rest. */

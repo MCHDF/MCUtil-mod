@@ -23,6 +23,8 @@ import io.github.mchdf.mcutil.client.fx.Style;
 import io.github.mchdf.mcutil.client.gui.View;
 import io.github.mchdf.mcutil.client.pixel.PixelFont;
 import io.github.mchdf.mcutil.client.pixel.Pixels;
+import io.github.mchdf.mcutil.client.sound.Clip;
+import io.github.mchdf.mcutil.client.sound.Sounds;
 import io.github.mchdf.mcutil.net.Wire;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -31,6 +33,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -56,6 +59,25 @@ final class StoppedClock extends Fading implements Marked {
 	private static final double BREAKING = .5;
 	/** The server has forgotten to say that time goes on. */
 	private static final double LATE = 1;
+	/** The minute hand turns this many radians times the square of the time, which runs up to the second here until it stops. */
+	private static final double TURNING = 38;
+	private static final double STOPPING = .55;
+
+	/** The clock ticks once for every sixth of a turn of the minute hand. */
+	private static final double SIXTH = TAU / 6;
+	/** How long the clank rings that the hands stop with. */
+	private static final double RINGS = .25;
+	/** From when on anything is heard again once the hands have stopped, and how far apart the ticks are that follow. */
+	private static final double SILENCE = .5;
+	private static final double SLOW = .95;
+	/** So long before time goes on the gears catch again, and with how many ticks. */
+	private static final double CATCHING = .42;
+	private static final int CAUGHT = 5;
+	/** So many at most are heard at a time, of blows on stopped mobs and of mobs whose cuts burst. */
+	private static final int BLOWS = 2;
+	private static final int BURSTS = 3;
+	/** The burst is at its loudest with so many cuts. */
+	private static final double MANY = 12;
 
 	private final Vec3 at;
 	private final double scale;
@@ -67,6 +89,8 @@ final class StoppedClock extends Fading implements Marked {
 	/** Along the ground, to the upright face. */
 	private Vec3 ahead = Draw.NORTH;
 	private double far;
+	/** How many of the cuts have been heard. */
+	private int heard;
 	private boolean halted;
 	private boolean over;
 	/** Seconds until all the ice has gone, once time goes on. */
@@ -128,6 +152,7 @@ final class StoppedClock extends Fading implements Marked {
 		scene.wave(at, 8.4 * scale, VIOLET).bend(.08).life(.7);
 		ahead = scene.me().ahead();
 		far = Ground.free(at.add(0, HIGH, 0), ahead, AHEAD);
+		soundWinding(scene);
 	}
 
 	@Override
@@ -143,7 +168,9 @@ final class StoppedClock extends Fading implements Marked {
 			halted = false;
 			scene.stopped = true;
 			scene.shake(.5);
+			soundStop(scene);
 		}
+		soundCuts(scene);
 		if (scene.stopped && scene.struck()) {
 			scene.swing(ICE, 1.15);
 		}
@@ -166,8 +193,113 @@ final class StoppedClock extends Fading implements Marked {
 				scene.burst(mob.chest(), 40, Burst.of(ICE, VIOLET).speed(7).life(.7));
 			}
 		}
+		soundGo(scene);
 		cuts.clear();
 		still.clear();
+	}
+
+	// ---- what it sounds like ----
+
+	/** A heavy catch falls in, a lever is drawn, a spring is wound up, and the clock ticks as fast as its hands turn. */
+	private void soundWinding(Scene scene) {
+		Sounds.instead(SoundEvents.BELL_RESONATE);
+		scene.sound(at, Clip.SPAWNER, .9, .6);
+		scene.sound(at, Clip.IRON_DOOR_OPEN, .8, .6);
+		scene.sound(at, Clip.CRANK, 1, clamp(.58 / wind, .5, 2));
+		for (int i = 1; i * SIXTH < TURNING * STOPPING * STOPPING; i++) {
+			double loud = .32 + .05 * i;
+			scene.cue(Math.sqrt(i * SIXTH / TURNING) * wind / STOPPING, () -> {
+				if (there == 1 && !scene.stopped && !over) {
+					soundTick(scene, loud);
+				}
+			});
+		}
+	}
+
+	private void soundTick(Scene scene, double loud) {
+		scene.sound(at, Clip.WOOD_CLICK, loud, rnd(1.33, 1.43));
+	}
+
+	/**
+	 * The works jam with one heavy clank and everything breaks off, the clank too. After a moment of nothing ice creeps over the mobs and
+	 * cracks here and there, and the clock ticks on slowly, as if under snow. At last the ice strains and the gears catch.
+	 */
+	private void soundStop(Scene scene) {
+		scene.hush();
+		scene.sound(at, Clip.IRON_HIT, .6, .55);
+		scene.sound(at, Clip.RAVAGER_STEP, .75, .5);
+		scene.later(RINGS, () -> {
+			if (!over) {
+				scene.mute();
+			}
+		});
+		whileStill(scene, scene.t + SILENCE, () -> scene.sound(at, Clip.FREEZE, .5, .6));
+		whileStill(scene, scene.t + rnd(1.2, 1.5), () -> scene.sound(at, Clip.CREAKING_FREEZE, .8, .75));
+		whileStill(scene, scene.t + rnd(1.9, 2.2), () -> scene.sound(at, Clip.CREAKING_FREEZE, .7, .70));
+		for (double left = CATCHING + SLOW; left < lasting - scene.t - SILENCE; left += SLOW) {
+			whileStill(scene, lasting - left, () -> scene.sound(at, Clip.WOOD_CLICK, .55, .5));
+		}
+		whileStill(scene, lasting - CATCHING - .08, () -> scene.sound(at, Clip.CRACK, .35, .55));
+		for (int i = 0; i < CAUGHT; i++) {
+			double loud = .40 + .08 * i;
+			whileStill(scene, lasting - CATCHING * (1 - Math.sqrt((double) i / CAUGHT)), () -> soundTick(scene, loud));
+		}
+	}
+
+	/** A blow on a stopped mob is dull and dry, as on something frozen through. */
+	private void soundCuts(Scene scene) {
+		for (int voices = 0; heard < cuts.size(); heard++) {
+			Body mob = scene.body(cuts.get(heard).mob);
+			if (mob == null || voices == BLOWS) {
+				continue;
+			}
+			if (voices++ == 0) {
+				scene.sound(mob.chest(), Clip.HEAVY_CORE, 1, rnd(.55, .65));
+				scene.sound(mob.chest(), Clip.KNOCK, .4, rnd(.55, .65));
+			} else {
+				scene.sound(mob.chest(), Clip.BONE, .8, rnd(.60, .70));
+			}
+		}
+	}
+
+	/**
+	 * The frozen world bursts loose and rains down in splinters, every kept cut lands at last, one mob right after the other,
+	 * and the gears run on until the clock snaps shut. Without a cut it is all much softer.
+	 */
+	private void soundGo(Scene scene) {
+		scene.mute();
+		double loud = bursting.isEmpty() ? .5 : .75 + .25 * Math.min(1, cuts.size() / MANY);
+		scene.sound(at, Clip.SMASH_AIR, loud, .8);
+		scene.sound(at, Clip.CRACK, .8 * loud, .8);
+		scene.sound(at, Clip.EGG_BREAK, .9 * loud, .7);
+		int burst = 0;
+		for (int id : bursting) {
+			Body mob = scene.body(id);
+			if (mob != null && burst < BURSTS) {
+				Vec3 chest = mob.chest();
+				afterwards(scene, burst++ * rnd(.06, .10), () -> scene.sound(chest, Clip.CRIT, .45, rnd(.65, .75)));
+			}
+		}
+		afterwards(scene, .05, () -> scene.sound(at, Clip.CRANK, 1, 1.2));
+		afterwards(scene, BREAKING - .05, () -> scene.sound(at, Clip.SPAWNER, .7, .75));
+	}
+
+	/** At this second, if time still stands still by then. */
+	private void whileStill(Scene scene, double second, Runnable what) {
+		scene.cue(second - scene.t, () -> {
+			if (there == 1 && scene.stopped && !over) {
+				what.run();
+			}
+		});
+	}
+
+	/** So many seconds after time has gone on. It has to be within {@link #BREAKING}. */
+	private void afterwards(Scene scene, double seconds, Runnable what) {
+		scene.cue(seconds, () -> {
+			if (there == 1) {
+				what.run();
+			}
+		});
 	}
 
 	@Override
@@ -199,8 +331,8 @@ final class StoppedClock extends Fading implements Marked {
 
 	private void drawFaces(Draw d, double t, boolean stopped, double go) {
 		// The hands turn faster and faster until they stop.
-		double h = Math.min(t, wind) * .55 / wind;
-		double minute = -h * h * 38 + Math.PI / 2;
+		double h = Math.min(t, wind) * STOPPING / wind;
+		double minute = -h * h * TURNING + Math.PI / 2;
 		double hour = -h * h * 7 + 1.1;
 		double r = 7.6 * scale * out3(t * 2.2);
 		Light hands = stopped ? ICE : VIOLET;

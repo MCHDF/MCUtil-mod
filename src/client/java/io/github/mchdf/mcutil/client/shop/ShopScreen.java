@@ -31,6 +31,7 @@ public final class ShopScreen extends Screen {
 
 	private final ShopWindow window;
 	private final ScreenStage stage = new ScreenStage();
+	private final OpeningSounds sounds;
 	/** The window's keys that are down: holding one must neither buy twice nor skip the opening. */
 	private final IntSet held = new IntOpenHashSet();
 	private boolean closedByServer;
@@ -39,6 +40,7 @@ public final class ShopScreen extends Screen {
 		super(Component.literal("던전 상점"));
 		String closeKey = minecraft.options.keyInventory.getTranslatedKeyMessage().getString();
 		window = new ShopWindow(shop, frame(minecraft), Settings.calm(), closeKey, Link::send);
+		sounds = new OpeningSounds(window);
 		if (InputConstants.isKeyDown(InputConstants.KEY_SPACE)) {
 			held.add(InputConstants.KEY_SPACE);
 		}
@@ -123,6 +125,7 @@ public final class ShopScreen extends Screen {
 	@Override
 	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
 		window.step(Hud.now(), Settings.calm());
+		sounds.step(window.opened());
 		stage.draw(graphics, window);
 		if (window.clickable()) {
 			graphics.requestCursor(CursorTypes.POINTING_HAND);

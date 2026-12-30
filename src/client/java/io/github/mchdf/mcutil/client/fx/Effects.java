@@ -112,6 +112,7 @@ public final class Effects {
 
 	/** Puts everything away at once. */
 	public static void clear() {
+		PLAYING.forEach(playing -> playing.scene.hush());
 		PLAYING.clear();
 		Eye.reset();
 		RENDERER.rest();
@@ -159,6 +160,7 @@ public final class Effects {
 		int steps = Math.max(1, (int) Math.ceil(passed / STEP - 1e-6));
 		for (int i = 0; i < steps; i++) {
 			double dt = passed / steps;
+			playing.scene.behind = passed - (i + 1) * dt;
 			playing.scene.step(dt);
 			if (!playing.ended && !playing.effect.step(playing.scene, dt)) {
 				end(playing);
@@ -247,6 +249,7 @@ public final class Effects {
 			task.accept(playing);
 		} catch (RuntimeException e) {
 			MCUtil.LOGGER.error("An effect failed and is put away: {}", playing.effect.getClass().getSimpleName(), e);
+			playing.scene.hush();
 			PLAYING.remove(playing);
 		}
 	}

@@ -10,6 +10,8 @@
 Pictures go to build/dev/shots. Only a few games run at once on one machine (MCUTIL_GAMES, 2 unless set): start
 waits for its turn. A game nobody talks to for five minutes closes by itself.
 
+MCUTIL_SOUND=file.wav has everything the game plays written there from start to stop; 'do "volume 1"' turns it up.
+
 MCUTIL_GRAPHICS says what the game draws with: opengl (as players do unless they choose otherwise), vulkan, or mac:
 OpenGL 4.1 without anything newer, which is all that Apple's driver has.
 """
@@ -83,13 +85,18 @@ def start():
             '--graphicsBackend', 'VULKAN' if graphics == 'vulkan' else 'OPENGL']
     xdg = dev / 'xdg'
     xdg.mkdir(mode=0o700, exist_ok=True)
+    sound = {}
+    if 'MCUTIL_SOUND' in os.environ:
+        conf = dev / 'alsoft.conf'
+        conf.write_text(f"[general]\ndrivers = wave\nfrequency = 44100\n[wave]\nfile = {pathlib.Path(os.environ['MCUTIL_SOUND']).resolve()}\n")
+        sound = {'ALSOFT_CONF': str(conf), 'ALSOFT_DRIVERS': 'wave'}
     around = ['xvfb-run', '-a', '-n', str(screen), '-s', '-screen 0 1440x810x24 +extension GLX +render -noreset']
     until = time.time() + 1500
     while time.time() < until:
         for slot in range(int(os.environ.get('MCUTIL_GAMES', '2'))):
             log = open(dev / 'game.log', 'w')
             child = subprocess.Popen(['flock', '-n', '-E', '77', str(slots / f'{slot}')] + around + game, cwd=run, stdout=log, stderr=log,
-                                     env={**env, 'XDG_RUNTIME_DIR': str(xdg), 'LP_NUM_THREADS': '2'}, start_new_session=True)
+                                     env={**env, **sound, 'XDG_RUNTIME_DIR': str(xdg), 'LP_NUM_THREADS': '2'}, start_new_session=True)
             time.sleep(1.5)
             if child.poll() == 77:
                 continue

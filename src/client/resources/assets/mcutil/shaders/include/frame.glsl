@@ -16,8 +16,6 @@ layout(std140) uniform Frame {
     vec4 HandShine;    // light running over it
     vec4 Shock[3];     // on the screen: x, y, radius, strength
     vec4 Hole;         // x, y, radius, strength
-    vec4 Lens;         // x, y, radius, how far it is open
-    vec4 LensLight;
     vec4 Tear;         // how far it is open, on or off, seed
     vec4 TearLight;
     vec4 Tint;
@@ -26,7 +24,6 @@ layout(std140) uniform Frame {
     vec4 Mood;         // grey, speed, rewind, veins
     vec4 Mind;         // ice, chroma, slow, tunnel
     vec4 Away;         // how far away the hole is, along the view
-    vec4 Wall;         // the wall before the room in the lens: the way it faces, how far that way from the camera
 };
 
 #define Time Camera.w

@@ -4,6 +4,7 @@ import static io.github.mchdf.mcutil.client.fx.Maths.TAU;
 import static io.github.mchdf.mcutil.client.fx.Maths.add;
 import static io.github.mchdf.mcutil.client.fx.Maths.clamp;
 import static io.github.mchdf.mcutil.client.fx.Maths.hash;
+import static io.github.mchdf.mcutil.client.fx.Maths.lerp;
 import static io.github.mchdf.mcutil.client.fx.Maths.rnd;
 
 import io.github.mchdf.mcutil.client.fx.Body;
@@ -16,6 +17,8 @@ import io.github.mchdf.mcutil.client.fx.Maths;
 import io.github.mchdf.mcutil.client.fx.Post;
 import io.github.mchdf.mcutil.client.fx.Scene;
 import io.github.mchdf.mcutil.client.fx.Style;
+import io.github.mchdf.mcutil.client.sound.Clip;
+import io.github.mchdf.mcutil.client.sound.Voice;
 import io.github.mchdf.mcutil.net.Wire;
 import java.util.ArrayList;
 import java.util.List;
@@ -40,6 +43,19 @@ final class LightningRod extends Fading {
 	/** The mark reaches this much farther than the strikes, as mobs are wider than the place they stand on. */
 	private static final double MOB = .5;
 
+	/** So long it takes until the static around the one who aims is as thick as it gets. */
+	private static final double THICK = 2.5;
+	/** The iron has always the same pitch. */
+	private static final double IRON = .6;
+	/** How long before a strike the spark is heard to leap up. */
+	private static final double LEAP = .2;
+	/** How long the iron ticks after the last strike, while nothing is to be seen any more. */
+	private static final double COOLING = 2.4;
+	/** Strikes are heard from no farther away than this, or the sparks of a distant one would be lost. */
+	private static final double NEAR = 8;
+	/** So many mobs at most are heard with a strike. */
+	private static final int VOICES = 3;
+
 	private @Nullable Vec3 mark;
 	private double radius = 2;
 	private boolean fallen;
@@ -47,6 +63,15 @@ final class LightningRod extends Fading {
 	private double flash;
 	/** How much of the dim blue light is there. */
 	private double dusk;
+	/** When it thunders, crackles and hisses next while they aim. */
+	private double thunder = .15;
+	private double crackle = .3;
+	private double hiss;
+	private boolean charging;
+	/** What grows until the next strike. */
+	private final List<Voice> charge = new ArrayList<>();
+	/** Until when the iron still ticks. */
+	private double cooled;
 
 	/** One of the strikes, still to come until the server says it is there. */
 	private static final class Strike {
@@ -136,7 +161,12 @@ final class LightningRod extends Fading {
 				mark = ground(scene);
 			}
 			dusk = Math.min(1, dusk + dt * 4);
+			soundAim(scene);
 			return true;
+		}
+		if (!charging) {
+			charging = true;
+			soundFall(scene);
 		}
 		flash = Math.max(0, flash - dt * 6);
 		boolean over = true;
@@ -149,7 +179,7 @@ final class LightningRod extends Fading {
 			over &= strike.over();
 		}
 		dusk = Math.min(strikes.getLast().left(), dusk + dt * 4);
-		return !over;
+		return !over || scene.t < cooled;
 	}
 
 	/**
@@ -174,6 +204,7 @@ final class LightningRod extends Fading {
 	private void strike(Scene scene, Strike strike) {
 		strike.struck = true;
 		strike.age = 0;
+		soundStrike(scene, strike);
 		flash = 1;
 		scene.shake(1);
 		scene.wave(strike.at.add(0, .05, 0), 4.4, BOLT).bend(.08).crack(3).life(.6);
@@ -187,6 +218,110 @@ final class LightningRod extends Fading {
 		}
 	}
 
+	// ---- what it sounds like ----
+
+	/** Only for the one who aims: static crackles and hisses around their head, ever thicker, and it thunders far away. */
+	private void soundAim(Scene scene) {
+		if (!scene.own()) {
+			return;
+		}
+		double thick = clamp(scene.t / THICK);
+		Vec3 me = scene.me().eye();
+		if (scene.t >= thunder) {
+			thunder = scene.t + rnd(5, 8);
+			scene.sound(add(me, scene.me().ahead(), 12).add(0, 14, 0), Clip.THUNDER, .2, .6);
+		}
+		if (scene.t >= crackle) {
+			crackle = scene.t + rnd(.6, 1.4) * lerp(.34, .14, thick);
+			scene.sound(me.add(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)), Clip.IGNITE, lerp(.35, .8, thick) * rnd(.8, 1.2), rnd(1.5, 1.8));
+		}
+		if (scene.t >= hiss) {
+			boolean first = hiss == 0;
+			hiss = scene.t + rnd(.8, 1.3);
+			Vec3 at = me.add(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1));
+			if (first || rnd(0, 1) < .5) {
+				scene.sound(at, Clip.TWINKLE, first ? .2 : lerp(.07, .16, thick), rnd(1.4, 1.6));
+			} else {
+				scene.sound(at, Clip.FUSE, lerp(.15, .45, thick), rnd(1.4, 1.6));
+			}
+		}
+	}
+
+	/** The rod rams into the stone and draws sparks to itself until the first strike. Before the others one leaps up from it. */
+	private void soundFall(Scene scene) {
+		scene.mute();
+		Vec3 at = near(scene, mark);
+		scene.sound(at, Clip.IRON_HIT, .28, IRON);
+		scene.sound(at, Clip.TRIDENT_GROUND, .6, .7);
+		scene.sound(at, Clip.BASALT, .6, .6);
+		charge.add(scene.sound(at, Clip.ROCKET, .5, 1).glide(2, -strikes.getFirst().age));
+		charge.add(scene.sound(at, Clip.TWINKLE, .35, 1.8));
+		for (Strike strike : strikes) {
+			if (!strike.first) {
+				later(scene, -strike.age - LEAP, () -> {
+					if (!strike.struck) {
+						charge.add(scene.sound(at, Clip.ROCKET, .35, 2));
+					}
+				});
+			}
+		}
+	}
+
+	/**
+	 * The plugin lets the thunder be heard; this is the dry snap at its front, the bolt that crackles, and the rod that takes
+	 * it. Then sparks jump over to the mobs and grit comes down. After the last one the ground sizzles and the iron cools.
+	 */
+	private void soundStrike(Scene scene, Strike strike) {
+		charge.forEach(Voice::fade);
+		charge.clear();
+		Vec3 at = near(scene, strike.at);
+		scene.sound(at, Clip.HORN_BREAK, .55, rnd(1.43, 1.57));
+		scene.sound(at, Clip.FIZZ, .35, rnd(1.43, 1.57));
+		scene.sound(near(scene, strike.at.add(0, SKY / 2, 0)), Clip.TWINKLE, .35, rnd(1.28, 1.42));
+		scene.sound(at, Clip.IRON_HIT, .2, IRON);
+		double wait = .04;
+		for (int i = 0; i < Math.min(VOICES, strike.mobs.size()); i++) {
+			Body mob = scene.body(strike.mobs.get(i));
+			if (mob != null) {
+				Vec3 to = near(scene, mob.chest());
+				wait += rnd(.03, .08);
+				later(scene, wait, () -> scene.sound(to, Clip.THORN_HURT, .35, rnd(1.38, 1.62)));
+			}
+		}
+		for (int i = 0; i < 2; i++) {
+			later(scene, rnd(.14, .36), () -> scene.sound(at, Clip.GRAVEL, rnd(.28, .42), rnd(.92, 1.08)));
+		}
+		if (strike == strikes.getLast()) {
+			soundCooling(scene, at);
+		}
+	}
+
+	/** The scorched ground sizzles, and the iron ticks, ever more seldom, until it crackles a last time. */
+	private void soundCooling(Scene scene, Vec3 at) {
+		cooled = scene.t + COOLING;
+		later(scene, .3, () -> scene.sound(at, Clip.FIZZ, .2, .7));
+		for (double t = .4; t < COOLING - .1; t += rnd(.5, 1.5) * lerp(.12, .40, t / COOLING)) {
+			double loud = lerp(.8, .35, t / COOLING) * rnd(.8, 1.2);
+			later(scene, t, () -> scene.sound(at, Clip.LINK, loud, rnd(1.2, 1.4)));
+		}
+		later(scene, COOLING - .1, () -> scene.sound(at, Clip.TWINKLE, .2, .8));
+	}
+
+	/** After so many seconds, if it has not been cut short by then. */
+	private void later(Scene scene, double seconds, Runnable what) {
+		scene.cue(seconds, () -> {
+			if (there == 1) {
+				what.run();
+			}
+		});
+	}
+
+	/** This place, or if it is too far away for a small sound, the one on the way there that is {@link #NEAR} enough. */
+	private static Vec3 near(Scene scene, Vec3 at) {
+		Vec3 me = scene.me().chest();
+		return Maths.mix(me, at, Math.min(1, NEAR / Math.max(NEAR, me.distanceTo(at))));
+	}
+
 	@Override
 	public void draw(Scene scene, Draw d, Post post) {
 		double t = scene.t;
@@ -195,9 +330,12 @@ final class LightningRod extends Fading {
 			d.lamp(mark.add(0, 1, 0), 5, BOLT.times(.18 * there));
 		}
 		for (Strike strike : strikes) {
+			if (strike.over()) {
+				continue;
+			}
 			if (strike.struck) {
 				drawStrike(scene, d, strike);
-			} else if (!strike.over()) {
+			} else {
 				drawComing(d, strike, t);
 			}
 		}

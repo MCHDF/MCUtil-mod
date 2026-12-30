@@ -1,10 +1,12 @@
 package io.github.mchdf.mcutil.client.relic;
 
 import static io.github.mchdf.mcutil.client.fx.Maths.TAU;
+import static io.github.mchdf.mcutil.client.fx.Maths.clamp;
 
 import io.github.mchdf.mcutil.client.fx.Draw;
 import io.github.mchdf.mcutil.client.fx.Effects;
 import io.github.mchdf.mcutil.client.fx.Light;
+import io.github.mchdf.mcutil.client.fx.Maths;
 import io.github.mchdf.mcutil.client.fx.Placed;
 import io.github.mchdf.mcutil.client.fx.Post;
 import io.github.mchdf.mcutil.client.fx.Scene;
@@ -15,10 +17,16 @@ import io.github.mchdf.mcutil.client.pixel.Colors;
 import io.github.mchdf.mcutil.client.pixel.PixelFont;
 import io.github.mchdf.mcutil.client.pixel.Pixels;
 import io.github.mchdf.mcutil.client.Session;
+import io.github.mchdf.mcutil.client.sound.Clip;
+import io.github.mchdf.mcutil.client.sound.Sounds;
 import io.github.mchdf.mcutil.net.Wire;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.monster.Enemy;
+import net.minecraft.world.phys.AABB;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -63,6 +71,18 @@ public final class BeatingHeart implements Placed {
 	private static final int GLINT = 0xFFFFD0C8;
 	private static final int EMPTY = 0xE6502830;
 
+	// When each part of the heartbeat starts, in seconds from the beat. The recording has both strokes, the first a moment after
+	// its start, so it has to begin early.
+	private static final double STROKES = -.05;
+	private static final double FIRST = 0;
+	private static final double SECOND = .14;
+	private static final double STRAIN = .52;
+	/** The beat is heard while a mob is this near, and more softly without one as long as a cell is full. */
+	private static final double NEAR = 16;
+	private static final double ALONE = .5;
+	/** It comes and goes by so much with every beat. */
+	private static final double FADING = 1 / 3.0;
+
 	private final double began = Hud.now();
 	private long beats;
 	private int cells;
@@ -71,6 +91,12 @@ public final class BeatingHeart implements Placed {
 	/** 1 at a beat, and 1 when a blow fell on it; both calm down at once. */
 	private double thump;
 	private double pop;
+	/** How loud the beat is now, up to 1; not heard at all from 0 downwards. */
+	private double loud;
+	/** Up to which moment the heart has been heard, in beats since it began. */
+	private double heard;
+	/** Whether the player has already heard that all cells are full. */
+	private boolean told;
 
 	/** The player attacks, looses an arrow or releases the cannon at this very moment. */
 	public static void attack() {
@@ -85,21 +111,27 @@ public final class BeatingHeart implements Placed {
 		BeatingHeart heart = Effects.find(BeatingHeart.class, message.who());
 		switch (message.act()) {
 			case "beat" -> {
-				Effects.start(new HeartBlow(message.mobs()), message.who());
+				// The plugin's beat is higher with every cell, which makes a tune of them.
+				Sounds.instead(SoundEvents.WARDEN_HEARTBEAT);
+				int full = message.n().getFirst().intValue();
+				Effects.start(new HeartBlow(message.mobs(), full, heart != null && full == CELLS && !heart.told), message.who());
 				if (heart != null) {
-					heart.fill(message.n().getFirst().intValue());
+					heart.fill(full);
 					heart.pop = 1;
 				}
 			}
 			case "miss" -> {
 				if (heart != null) {
 					heart.fill(message.n().getFirst().intValue());
+					soundMiss();
 				}
 			}
 			case "use" -> {
 				Effects.start(new HeartBurst(message.mobs(), message.n().get(4)), message.who());
 				if (heart != null) {
 					heart.fill(0);
+					// It holds still for a beat or two after that.
+					heart.loud = -FADING;
 				}
 			}
 			default -> {
@@ -109,6 +141,7 @@ public final class BeatingHeart implements Placed {
 
 	private void fill(int cells) {
 		this.cells = cells;
+		told = cells == CELLS;
 		known = Session.get(Wire.Hud.class);
 	}
 
@@ -132,6 +165,7 @@ public final class BeatingHeart implements Placed {
 		if (hud != known) {
 			known = hud;
 			cells = hud.relic().charge();
+			told &= cells == CELLS;
 		}
 		thump = Math.max(0, thump - dt * 3.2);
 		pop = Math.max(0, pop - dt * 2.4);
@@ -142,7 +176,63 @@ public final class BeatingHeart implements Placed {
 			scene.shake(.12 + cells * .04);
 			scene.wave(scene.me().floor(), 3 + cells * .5, HEART).life(.55);
 		}
+		soundHeart(scene);
 		return true;
+	}
+
+	// ---- what it sounds like ----
+
+	/** Looked up once a beat. */
+	private static boolean mobNear(Scene scene) {
+		AABB around = AABB.ofSize(scene.me().chest(), 2 * NEAR, NEAR, 2 * NEAR);
+		return !Minecraft.getInstance().level.getEntitiesOfClass(Mob.class, around, mob -> mob instanceof Enemy && mob.isAlive()).isEmpty();
+	}
+
+	/**
+	 * Raw flesh that beats, soft, for it goes on for whole fights: two deep strokes, the first right on the beat, each with
+	 * the wet smack of a valve. The fuller it is, the louder and heavier all of it gets, and once it is full its sinews creak
+	 * between the beats.
+	 */
+	private void soundHeart(Scene scene) {
+		double before = heard;
+		heard = (Hud.now() - began) / PERIOD;
+		double full = (double) Math.clamp(cells, 0, CELLS) / CELLS;
+		if (due(before, STROKES)) {
+			loud += clamp((mobNear(scene) ? 1 : cells > 0 ? ALONE : 0) - loud, -FADING, FADING);
+			inside(Clip.LUB, .35 + .30 * full, .85);
+		}
+		if (due(before, FIRST)) {
+			inside(Clip.THUD, .6 + .4 * full, .55);
+			inside(Clip.SMALL_SQUISH, .20 + .25 * full, Maths.rnd(.7, .8));
+			if (cells > 0) {
+				inside(Clip.GOLEM_STEP, .75 * full, .65);
+			}
+		}
+		if (due(before, SECOND)) {
+			inside(Clip.SMALL_SQUISH, .12 + .18 * full, Maths.rnd(.85, .95));
+		}
+		if (cells >= CELLS && due(before, STRAIN)) {
+			inside(Clip.LEATHER, .9, Maths.rnd(.52, .6));
+		}
+	}
+
+	/** Whether so many seconds from a beat have just gone by. */
+	private boolean due(double before, double seconds) {
+		double moment = seconds / PERIOD;
+		double beat = Math.floor(heard - moment);
+		return beat > Math.floor(before - moment) && (heard - moment - beat) * PERIOD < Sounds.LATE;
+	}
+
+	private void inside(Clip clip, double volume, double pitch) {
+		if (loud > 0) {
+			Sounds.inside(clip, volume * loud, pitch);
+		}
+	}
+
+	/** A blow beside the beat: the heart stumbles, slack and wet. */
+	private static void soundMiss() {
+		Sounds.inside(Clip.SQUISH, .7, .5);
+		Sounds.inside(Clip.THUD, 1, .5);
 	}
 
 	@Override

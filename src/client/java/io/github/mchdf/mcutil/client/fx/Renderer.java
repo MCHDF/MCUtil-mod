@@ -30,9 +30,6 @@ final class Renderer {
 	private final Vertices vertices = new Vertices();
 	private @Nullable Uniforms uniforms;
 	private @Nullable Targets targets;
-	private @Nullable RoomView roomView;
-	/** The world's fog; the hand and the HUD have none. */
-	private @Nullable GpuBufferSlice fog;
 	private GpuBufferSlice[] slices;
 	private boolean broken;
 	private boolean ready;
@@ -79,9 +76,8 @@ final class Renderer {
 		if (uniforms == null) {
 			uniforms = new Uniforms();
 		}
-		fog = RenderSystem.getShaderFog();
 		uniforms.write(frame, main.width, main.height, time, tunnel);
-		slices = vertices.upload(frame.world, frame.over, frame.far, frame.solids);
+		slices = vertices.upload(frame.world, frame.over, frame.solids);
 		CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
 		if (frame.solids.vertices() > 0) {
 			GpuTextureView pictures = Pictures.upload();
@@ -89,7 +85,7 @@ final class Renderer {
 					main.getDepthTextureView(), OptionalDouble.empty())) {
 				start(pass, Pipelines.SOLID);
 				texture(pass, "Pictures", pictures, FilterMode.NEAREST);
-				quads(pass, frame.solids, slices[3]);
+				quads(pass, frame.solids, slices[2]);
 			}
 		}
 		encoder.copyTextureToTexture(main.getDepthTexture(), targets.worldDepth.texture(), 0, 0, 0, 0, 0, main.width, main.height);
@@ -112,10 +108,6 @@ final class Renderer {
 			quads(pass, frame.world, slices[0]);
 			quads(pass, frame.over, slices[1]);
 		}
-		boolean far = frame.post.lens[3] > 0 && (frame.post.room != null || frame.far.vertices() > 0);
-		if (far) {
-			far(encoder, main, frame.post.room);
-		}
 		bloom(encoder);
 		try (RenderPass pass = encoder.createRenderPass(() -> "Effect merge", targets.picture.view(), Optional.empty())) {
 			start(pass, Pipelines.MERGE);
@@ -128,56 +120,13 @@ final class Renderer {
 			start(pass, Pipelines.POST);
 			texture(pass, "Picture", targets.picture.view(), FilterMode.LINEAR);
 			texture(pass, "Bloom", targets.bloom[0].view(), FilterMode.LINEAR);
-			// Without a lens or a tear these two are bound but never read.
-			texture(pass, "Far", far ? targets.far().view() : targets.light.view(), FilterMode.LINEAR);
 			texture(pass, "WorldDepth", targets.worldDepth.view(), FilterMode.NEAREST);
+			// Without a tear it is bound but never read.
 			texture(pass, "Kept", keeping ? targets.kept().view() : targets.picture.view(), FilterMode.LINEAR);
 			pass.draw(3, 1, 0, 0);
 		}
 		uniforms.rotate();
 		vertices.rotate();
-	}
-
-	/** What is behind the lens: a room, if there is one, and light in it or, without a room, in the world as it is. */
-	private void far(CommandEncoder encoder, RenderTarget main, @Nullable Room room) {
-		boolean inRoom = room != null && paint(encoder, main, room);
-		try (RenderPass pass = encoder.createRenderPass(() -> "Effect far light", targets.far().view(), inRoom ? Optional.empty() : CLEAR)) {
-			start(pass, Pipelines.LIGHT);
-			if (inRoom) {
-				texture(pass, "WorldDepth", targets.roomDepth().view(), FilterMode.NEAREST);
-				texture(pass, "HandDepth", targets.roomDepth().view(), FilterMode.NEAREST);
-			} else {
-				depths(pass, main);
-			}
-			quads(pass, frame.far, slices[2]);
-		}
-	}
-
-	private boolean paint(CommandEncoder encoder, RenderTarget main, Room room) {
-		if (roomView == null) {
-			roomView = new RoomView();
-		}
-		try (RenderPass pass = encoder.createRenderPass(() -> "Effect before the room", targets.room().view(), CLEAR,
-				targets.roomDepth().view(), OptionalDouble.of(0))) {
-			start(pass, Pipelines.BEFORE);
-			depths(pass, main);
-			pass.draw(3, 1, 0, 0);
-		}
-		try {
-			roomView.paint(room, frame.sight, fog, targets.room(), targets.roomDepth());
-		} catch (RuntimeException e) {
-			MCUtil.LOGGER.error("The room behind a wall cannot be drawn", e);
-			room.broken = true;
-			roomView.close();
-			roomView = null;
-			return false;
-		}
-		try (RenderPass pass = encoder.createRenderPass(() -> "Effect room light", targets.far().view(), Optional.empty())) {
-			pass.setPipeline(RenderSystem.getCompiledPipeline(Pipelines.ROOM));
-			texture(pass, "Room", targets.room().view(), FilterMode.NEAREST);
-			pass.draw(3, 1, 0, 0);
-		}
-		return true;
 	}
 
 	private void bloom(CommandEncoder encoder) {

@@ -5,6 +5,8 @@ import static io.github.mchdf.mcutil.client.fx.Maths.add;
 import static io.github.mchdf.mcutil.client.fx.Maths.clamp;
 import static io.github.mchdf.mcutil.client.fx.Maths.ease;
 import static io.github.mchdf.mcutil.client.fx.Maths.hash;
+import static io.github.mchdf.mcutil.client.fx.Maths.lerp;
+import static io.github.mchdf.mcutil.client.fx.Maths.mix;
 
 import com.mojang.blaze3d.platform.Window;
 import io.github.mchdf.mcutil.client.Session;
@@ -20,6 +22,8 @@ import io.github.mchdf.mcutil.client.fx.Style;
 import io.github.mchdf.mcutil.client.gui.Canvas;
 import io.github.mchdf.mcutil.client.gui.Hud;
 import io.github.mchdf.mcutil.client.gui.View;
+import io.github.mchdf.mcutil.client.sound.Clip;
+import io.github.mchdf.mcutil.client.sound.Sounds;
 import io.github.mchdf.mcutil.net.Wire;
 import java.util.ArrayList;
 import java.util.List;
@@ -65,6 +69,23 @@ final class TornMap implements Placed {
 	private static final int WORDS_WIDE = 120;
 	private static final int WORDS_TALL = 20;
 
+	// What is heard: one big old sheet of paper, and the wind behind it.
+	/** As many rooms at most are penned in as the map opens, the first after so many seconds and then so far apart. */
+	private static final int MOST_PENNED = 7;
+	private static final double PENNED = .13;
+	private static final double PEN = .065;
+	/** The pen scratches this many seconds apart at least, however fast the mouse runs over the rooms. */
+	private static final double SOONEST = .1;
+	/** When the paper rips further, the whole tear being 1, and how many of its fibres snap each time. */
+	private static final double[] RIPS = {0, .32, .56, .74, .86};
+	private static final int[] SNAPPING = {3, 3, 4, 5, 6};
+	private static final Clip[] FIBRES = {Clip.STRIP, Clip.UNLEASH, Clip.WEB, Clip.LEAF_LITTER};
+	/** The deep pull takes this long at its own pitch and then breaks off. */
+	private static final double PULLING = 1.2;
+	/** When the feet touch the ground and when the scraps of paper do, in seconds after the player is through. */
+	private static final double LANDED = OPENING * .55;
+	private static final double[] SCRAPS = {.66, .83, 1.09, 1.38, 1.80, 2.25};
+
 	private @Nullable MapSheet sheet;
 	private Wire.@Nullable Floor floor;
 	private Wire.@Nullable Room picked;
@@ -72,6 +93,15 @@ final class TornMap implements Placed {
 	private @Nullable Object painted;
 	/** How far the map is open, 0 to 1. */
 	private double open;
+	/** Whether the map was in the player's hands in the last step, and whether they have picked a room on it. */
+	private boolean shown;
+	private boolean chosen;
+	/** Where the mouse is between the window's edges, -1 to 1, the last room the pen scratched, and when. */
+	private double side;
+	private Wire.@Nullable Room heard;
+	private double heardAt;
+	/** Counts what has begun to sound, map, tear and arrival: each breaks off what the one before still wanted to play. */
+	private int part;
 
 	private @Nullable Vec3 from;
 	private double wait;
@@ -150,10 +180,11 @@ final class TornMap implements Placed {
 			return false;
 		}
 		Say.what(RELIC, "go", picked.x(), picked.z());
+		chosen = true;
 		return true;
 	}
 
-	private void hold(double dt) {
+	private void hold(Scene scene, double dt) {
 		boolean held = MapScreen.shows(this);
 		open = clamp(open + dt * (held ? 3.4 : -6));
 		Wire.Floor now = Session.get(Wire.Floor.class);
@@ -161,13 +192,20 @@ final class TornMap implements Placed {
 			floor = now;
 			sheet = new MapSheet(now);
 		}
+		if (held != shown) {
+			shown = held;
+			soundMap(scene);
+		}
 		if (held && sheet != null) {
 			Minecraft client = Minecraft.getInstance();
 			Window window = client.getWindow();
 			MouseHandler mouse = client.mouseHandler;
 			double tall = window.getGuiScaledHeight();
-			picked = open > .8 ? sheet.at((mouse.getScaledXPos(window) - window.getGuiScaledWidth() / 2.0) / tall,
-					.5 - mouse.getScaledYPos(window) / tall) : null;
+			double middle = window.getGuiScaledWidth() / 2.0;
+			double right = mouse.getScaledXPos(window) - middle;
+			side = right / middle;
+			picked = open > .8 ? sheet.at(right / tall, .5 - mouse.getScaledYPos(window) / tall) : null;
+			soundRoom(scene);
 		}
 	}
 
@@ -179,16 +217,18 @@ final class TornMap implements Placed {
 			if (scene.t <= dt && torn < 0) {
 				scene.call(RELIC, RIFT);
 			}
-			hold(dt);
+			hold(scene, dt);
 		}
 		if (torn < 0) {
 			return closing < 0 && (open > 0 || MapScreen.shows(this));
 		}
 		if (torn == 0) {
 			scene.shake(.6);
+			soundTear(scene);
 		}
 		torn += dt;
 		if (closing >= 0) {
+			scene.mute();
 			closing += dt;
 			return closing < CLOSING;
 		}
@@ -205,6 +245,9 @@ final class TornMap implements Placed {
 			scene.vanish();
 		}
 		if (built || !scene.own()) {
+			if (through == 0) {
+				soundArrival(scene);
+			}
 			through += dt;
 		} else {
 			unbuilt += dt;
@@ -256,6 +299,147 @@ final class TornMap implements Placed {
 		}
 		d.ribbon(points, u -> .55 * Math.sin(u * Math.PI) * there, u -> RIFT.fade(there), Style.ENERGY, 5, 3, 0, side);
 		d.lamp(at.add(0, 1.6, 0), 6, RIFT.times(.6 * there));
+	}
+
+	// ---- what it sounds like ----
+
+	/** The map has come into the player's hands or left them. Only they hear it, out of its window. */
+	private void soundMap(Scene scene) {
+		if (shown) {
+			soundUnfolding(scene);
+		} else if (chosen) {
+			soundChosen(scene);
+		} else if (torn < 0) {
+			part++;
+			Sounds.window(0, Clip.LEATHER, 1, 1.1);
+			later(scene, .05, () -> Sounds.window(0, Clip.LEAF_LITTER, .8, 1.2));
+			later(scene, .12, () -> Sounds.window(0, Clip.CLOTH_EQUIP, .7, .8));
+		}
+	}
+
+	/** A big old sheet unfolds to both sides after the plugin's page, is pulled taut, and a pen scratches the rooms onto it. */
+	private void soundUnfolding(Scene scene) {
+		part++;
+		Sounds.window(0, Clip.SAIL, .5, 1.3);
+		Sounds.window(0, Clip.LEATHER, 1, .8);
+		Sounds.window(0, Clip.LEAF_LITTER, 1, .7);
+		later(scene, .09, () -> Sounds.window(-.6, Clip.LEAF_LITTER, .9, .9));
+		later(scene, .10, () -> Sounds.window(0, Clip.QUILL, .8, 1));
+		later(scene, .16, () -> Sounds.window(.6, Clip.LEATHER, .9, 1.1));
+		later(scene, .27, () -> Sounds.window(0, Clip.CLOTH_EQUIP, 1, .9));
+		if (floor == null) {
+			return;
+		}
+		double when = PENNED;
+		for (int i = 0; i < Math.min(MOST_PENNED, floor.rooms().size()); i++) {
+			double at = (floor.rooms().get(i).x() - floor.x() + .5) / floor.columns() - .5;
+			later(scene, when, () -> scratch(at));
+			when += PEN * Maths.rnd(.75, 1.25);
+		}
+	}
+
+	/** The pen marks the room under the mouse. */
+	private void soundRoom(Scene scene) {
+		if (picked == null) {
+			heard = null;
+		} else if (!picked.equals(heard) && scene.t - heardAt >= SOONEST) {
+			heard = picked;
+			heardAt = scene.t;
+			scratch(side);
+		}
+	}
+
+	/** One short stroke of a pen on parchment, the same for every room. */
+	private static void scratch(double side) {
+		Sounds.window(side, Clip.STRIP, .55 * Maths.rnd(.8, 1.2), 1.6 * Maths.rnd(.92, 1.08));
+	}
+
+	/** A finger taps on the room, dry and short, and the sheet is folded away. */
+	private void soundChosen(Scene scene) {
+		part++;
+		Sounds.window(side, Clip.WOOD_CLICK, .5, .7);
+		Sounds.window(side, Clip.PUT, .7, .75);
+		later(scene, .09, () -> Sounds.window(0, Clip.LEAF_LITTER, .6, 1.2));
+	}
+
+	/**
+	 * The sheet strains and rips, a little at first and with long pauses, then more and more often. Wind is sucked through the gap and
+	 * something deep pulls, until the player should be through.
+	 */
+	private void soundTear(Scene scene) {
+		part++;
+		Vec3 at = from.add(0, 1.5, 0);
+		scene.sound(at, Clip.SAIL, .6, .6);
+		scene.sound(at, Clip.SHEAR, .7, .55);
+		scene.sound(at, Clip.OMEN, .7, clamp(PULLING / wait, .5, 2));
+		for (int i = 0; i < RIPS.length; i++) {
+			double wild = i / (RIPS.length - 1.0);
+			rip(scene, at, at, wait * RIPS[i], SNAPPING[i], lerp(.045, .022, wild), lerp(.6, 1, wild), .8);
+		}
+		later(scene, wait * .12, () -> scene.sound(at, Clip.BREEZE, .9, .7));
+		later(scene, wait * .36, () -> scene.sound(at, Clip.RIPTIDE, .35, .6));
+		later(scene, wait * RIPS[3], () -> scene.sound(at, Clip.SHEAR, .8, .9));
+	}
+
+	/** The paper gives way from one place to another: so many fibres snap one after the other, about {@code gap} seconds apart. */
+	private void rip(Scene scene, Vec3 begin, Vec3 end, double seconds, int fibres, double gap, double volume, double pitch) {
+		double when = seconds;
+		for (int i = 0; i < fibres; i++) {
+			Clip clip = FIBRES[i % FIBRES.length];
+			Vec3 at = mix(begin, end, i / (fibres - 1.0));
+			later(scene, when, () -> scene.sound(at, clip, volume * Maths.rnd(.8, 1), pitch * Maths.rnd(.92, 1.08)));
+			when += gap * Maths.rnd(.75, 1.25);
+		}
+	}
+
+	/**
+	 * All the rest rips at once, from the left to the right, and throws the player out with a gust. Their feet land in dust, wind still
+	 * blows through the rift behind them, and scraps of paper flutter down.
+	 */
+	private void soundArrival(Scene scene) {
+		part++;
+		scene.mute();
+		if (!scene.own()) {
+			// Whoever stays behind hears the gap clap shut.
+			Vec3 gap = from.add(0, 1.5, 0);
+			scene.sound(gap, Clip.SAIL, .6, 1);
+			later(scene, .42, () -> scene.sound(gap, Clip.SHULKER_CLOSE, .8, .8));
+		}
+		scene.sound(beside(0), Clip.SHOT, .8, .7);
+		scene.sound(beside(0), Clip.CUT, 1, .7);
+		scene.sound(beside(-1), Clip.SHEAR, 1, .75);
+		scene.sound(beside(1), Clip.SAIL, .7, .6);
+		rip(scene, beside(-3), beside(3), 0, 9, .04, 1, .7);
+		later(scene, LANDED, () -> {
+			scene.sound(to, Clip.FALL, 1, .7);
+			scene.sound(to, Clip.STRONG_HIT, .6, .65);
+			scene.sound(to, Clip.GRAVEL, .35, .75);
+		});
+		later(scene, LANDED + .09, () -> {
+			scene.sound(to, Clip.FALL, .5, .8);
+			scene.sound(to, Clip.SOUL_SAND, .7, .7);
+		});
+		later(scene, OPENING * .7, () -> scene.sound(add(to.add(0, 1.6, 0), Maths.look(yaw, 0), -2.1), Clip.BREEZE, .9, .6));
+		for (int i = 0; i < SCRAPS.length; i++) {
+			double volume = lerp(1, .45, i / (SCRAPS.length - 1.0));
+			Vec3 at = beside(Maths.rnd(-2.5, 2.5));
+			later(scene, SCRAPS[i] * Maths.rnd(.94, 1.06), () -> scene.sound(at, Clip.LEAF_LITTER, volume, 1.4 * Maths.rnd(.92, 1.08)));
+		}
+	}
+
+	/** A place before whoever has arrived, so far to their right. */
+	private Vec3 beside(double right) {
+		return add(add(to.add(0, 1.6, 0), Maths.look(yaw, 0), 2), new Vec3(Math.cos(yaw), 0, Math.sin(yaw)), right);
+	}
+
+	/** After so many seconds, unless something else has begun by then or it is over. */
+	private void later(Scene scene, double seconds, Runnable sound) {
+		int begun = part;
+		scene.cue(seconds, () -> {
+			if (part == begun && closing < 0) {
+				sound.run();
+			}
+		});
 	}
 
 	// ---- the map on the HUD ----

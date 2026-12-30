@@ -5,8 +5,10 @@ import static io.github.mchdf.mcutil.client.fx.Maths.TAU;
 import static io.github.mchdf.mcutil.client.fx.Maths.add;
 import static io.github.mchdf.mcutil.client.fx.Maths.chance;
 import static io.github.mchdf.mcutil.client.fx.Maths.clamp;
+import static io.github.mchdf.mcutil.client.fx.Maths.lerp;
 import static io.github.mchdf.mcutil.client.fx.Maths.noise;
 import static io.github.mchdf.mcutil.client.fx.Maths.out3;
+import static io.github.mchdf.mcutil.client.fx.Maths.rnd;
 import static io.github.mchdf.mcutil.client.fx.Maths.unit;
 
 import com.mojang.blaze3d.platform.Window;
@@ -14,6 +16,7 @@ import io.github.mchdf.mcutil.client.fx.Body;
 import io.github.mchdf.mcutil.client.fx.Burst;
 import io.github.mchdf.mcutil.client.fx.Draw;
 import io.github.mchdf.mcutil.client.fx.Effects;
+import io.github.mchdf.mcutil.client.fx.Ground;
 import io.github.mchdf.mcutil.client.fx.Light;
 import io.github.mchdf.mcutil.client.fx.Marked;
 import io.github.mchdf.mcutil.client.fx.Post;
@@ -24,13 +27,18 @@ import io.github.mchdf.mcutil.client.gui.View;
 import io.github.mchdf.mcutil.client.pixel.Colors;
 import io.github.mchdf.mcutil.client.pixel.PixelFont;
 import io.github.mchdf.mcutil.client.pixel.Pixels;
+import io.github.mchdf.mcutil.client.sound.Clip;
+import io.github.mchdf.mcutil.client.sound.Sounds;
 import io.github.mchdf.mcutil.net.Wire;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.minecraft.client.Minecraft;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
@@ -53,13 +61,34 @@ final class BloodBrush implements Marked, Reins {
 	private static final Light BLOOD = Light.rgb(.9, .01, .03);
 	private static final int TEXT = 0xFFFF8A86;
 	/** The design's eye sees 70 degrees; this is the height of its view one block away. */
-	private static final double DESIGN = 2 * Math.tan(35 * RAD);
+	static final double DESIGN = 2 * Math.tan(35 * RAD);
 	/** How far before the eyes the brush paints. */
 	private static final double NEAR = 1.2;
 	private static final double BOUND = 2.6;
 	private static final double ZAP = .6;
 	/** From the stroke to the blow of a cut and of the lightning. */
 	private static final double BLOW = .1;
+	/** How far up and down the view the brush goes from its middle. */
+	private static final double EDGE = .48;
+
+	/** How quickly the sound follows the speed of the stroke, and the speed, in views a second, at which it is loudest. */
+	private static final double QUICK = 14;
+	private static final double FAST = 2;
+	/** Slower than this the brush only drips, so many times a second. */
+	private static final double RESTING = .06;
+	private static final double DROPS = 2.5;
+	/** Seconds from one scrape of the bristles to the next, in a slow stroke and in the fastest. */
+	private static final double SELDOM = .25;
+	private static final double OFTEN = .09;
+	/** A fast stroke flings blood off the brush, but not again before so many seconds. */
+	private static final double FLUNG = .8;
+	/** The ring has closed so long after it was painted. */
+	private static final double CLOSED = .5;
+	/** The blood of a stroke that came to nothing is on the ground after so many seconds, and has dripped off after so many. */
+	private static final double FALL = .24;
+	private static final double DRIPPING = 1.2;
+	/** So many mobs at most are heard. */
+	private static final int VOICES = 3;
 
 	static final Handling HANDLING = new Handling() {
 		@Override
@@ -117,11 +146,23 @@ final class BloodBrush implements Marked, Reins {
 	/** Where the brush is on the view, counted like the stroke. */
 	private double x;
 	private double y;
+	/** Where the brush was last heard, how fast it goes, in views a second, and when its next scrape and its next splash may come. */
+	private double heardX;
+	private double heardY;
+	private double speed;
+	private double scrape;
+	private double fling;
+	private int scrapes;
 	private boolean painting;
 	/** The plugin has let the brush be used. */
 	private boolean granted;
 	private boolean refused;
 	private boolean called;
+	/** Whether blood is on the brush that has not become a figure yet, and whether the brush has been lifted off it. */
+	private boolean wet;
+	private boolean lifted;
+	/** Seconds in which blood still drips to the ground, once nothing has come of the stroke. */
+	private double dripping;
 	/** Seconds left to wait for {@code draw}. */
 	private double waiting;
 	private @Nullable Painted painted;
@@ -130,6 +171,8 @@ final class BloodBrush implements Marked, Reins {
 	private List<Integer> touched = List.of();
 	/** Seconds each mob stays bound. */
 	private final Map<Integer, Double> bound = new HashMap<>();
+	/** When the bonds may be heard again. */
+	private double squelch;
 	private final List<Bolt> bolts = new ArrayList<>();
 	/** How far the world has sunk into blood, 0 to 1. */
 	private double sunk;
@@ -197,12 +240,12 @@ final class BloodBrush implements Marked, Reins {
 		double wide = (double) window.getWidth() / window.getHeight() / 2 - .02;
 		double view = view();
 		x = clamp(x + right * RAD / view, -wide, wide);
-		y = clamp(y - down * RAD / view, -.48, .48);
+		y = clamp(y - down * RAD / view, -EDGE, EDGE);
 		stroke.to(x, y);
 	}
 
 	/** The height of the player's view one block away. */
-	private static double view() {
+	static double view() {
 		Minecraft client = Minecraft.getInstance();
 		return client.options.getCameraType().isFirstPerson() ? 2 * Math.tan(client.options.fov().get() * RAD / 2) : DESIGN;
 	}
@@ -255,11 +298,21 @@ final class BloodBrush implements Marked, Reins {
 	@Override
 	public boolean step(Scene scene, double dt) {
 		if (refused || scene.gone()) {
+			scene.mute();
 			return false;
 		}
 		if (granted && !called) {
 			called = true;
 			scene.call(RELIC, INK);
+			wet = painting;
+			heardX = x;
+			heardY = y;
+			if (painting || !scene.own() && painted == null) {
+				soundDip(scene);
+			}
+		}
+		if (wet && painting) {
+			soundPainting(scene, dt);
 		}
 		waiting = Math.max(0, waiting - dt);
 		sunk = clamp(sunk + dt * (painting && granted ? 5 : -4));
@@ -270,13 +323,22 @@ final class BloodBrush implements Marked, Reins {
 		if (painted != null) {
 			if (age < 0) {
 				age = 0;
+				wet = false;
+				scene.mute();
 				cast(scene);
+				soundCast(scene);
 			}
 			age += dt;
+		} else if (wet && !painting) {
+			soundLifted(scene);
 		}
+		dripping -= dt;
 		bound.replaceAll((id, left) -> Math.min(left, freed(id) ? .3 : BOUND) - dt);
+		if (!bound.isEmpty()) {
+			soundBonds(scene);
+		}
 		bound.values().removeIf(left -> left <= 0);
-		return painting || waiting > 0 || sunk > 0 || painted != null && age < 1 || !bound.isEmpty() || !bolts.isEmpty();
+		return painting || waiting > 0 || sunk > 0 || dripping > 0 || painted != null && age < 1 || !bound.isEmpty() || !bolts.isEmpty();
 	}
 
 	/** Whether a bound mob has its will back; a boss does long before the others. */
@@ -311,6 +373,210 @@ final class BloodBrush implements Marked, Reins {
 	private static Body now(Scene scene, Body mob) {
 		Body now = scene.body(mob.id());
 		return now == null ? mob : now;
+	}
+
+	// ---- what it sounds like ----
+
+	/** The brush is plunged into blood and drawn out again; the plugin adds the bristles. */
+	private void soundDip(Scene scene) {
+		Vec3 at = scene.me().before(.15, -.35, -.7);
+		scene.sound(at, Clip.SPLAT, .8, rnd(.55, .62));
+		later(scene, .2, () -> {
+			if (painting || !scene.own()) {
+				scene.sound(at, Clip.FROGSPAWN, .5, rnd(.72, .82));
+			}
+		});
+	}
+
+	/**
+	 * The bristles drag wetly through the air where the brush is, for whoever paints. The faster the stroke, the louder and
+	 * denser, and a very fast one flings blood off. Nothing is heard while the brush rests but a drop now and then.
+	 */
+	private void soundPainting(Scene scene, double dt) {
+		speed += (Math.hypot(x - heardX, y - heardY) - speed * dt) * QUICK;
+		heardX = x;
+		heardY = y;
+		if (scene.t < scrape || tip == Vec3.ZERO) {
+			return;
+		}
+		if (speed < RESTING) {
+			if (chance(DROPS, dt)) {
+				scrape = scene.t + .25;
+				drop(scene, tip.add(0, -1, 0), .5);
+			}
+			return;
+		}
+		double k = clamp(speed / FAST);
+		scrape = scene.t + lerp(SELDOM, OFTEN, Math.sqrt(k)) * rnd(.8, 1.2);
+		if (k > .85 && scene.t > fling) {
+			fling = scene.t + FLUNG;
+			scene.sound(tip, Clip.SQUIRT, .4, rnd(1.45, 1.65));
+			return;
+		}
+		double pitch = (.82 + .16 * k) * rnd(.94, 1.06);
+		switch (scrapes++ % 5) {
+			case 0 -> scene.sound(tip, Clip.BRUSHING, .7 + .3 * k, pitch);
+			case 1 -> scene.sound(tip, Clip.SMALL_SQUISH, .3 + .35 * k, pitch * .85);
+			case 2 -> scene.sound(tip, Clip.LEAF_LITTER, .5 + .5 * k, pitch * .85);
+			case 3 -> scene.sound(tip, Clip.INK, .7 + .3 * k, pitch);
+			default -> scene.sound(tip, Clip.SAND, .3 + .35 * k, pitch * .8);
+		}
+	}
+
+	/** The brush leaves the air with a smack and a drop falls off it. If nothing comes of the stroke, all its blood falls to the ground. */
+	private void soundLifted(Scene scene) {
+		if (waiting == 0) {
+			wet = false;
+			soundFall(scene, scene.me().before(0, 0, -NEAR));
+		} else if (!lifted) {
+			lifted = true;
+			scene.sound(tip, Clip.SMALL_SQUISH, .5, rnd(.85, .95));
+			later(scene, .13, () -> {
+				if (wet) {
+					drop(scene, tip.add(0, -1, 0), .5);
+				}
+			});
+		}
+	}
+
+	/** Blood that nothing has come of slaps onto the ground in a heap and drips on. */
+	private void soundFall(Scene scene, Vec3 from) {
+		dripping = DRIPPING;
+		Vec3 ground = new Vec3(from.x, Ground.below(from) + .1, from.z);
+		later(scene, FALL, () -> {
+			scene.sound(ground, Clip.SPLAT, .9, rnd(.55, .62));
+			scene.sound(ground, Clip.SPLASH, .14, rnd(1.2, 1.3));
+		});
+		drip(scene, ground, FALL + .28, 3);
+	}
+
+	/** The shape answers, and with it the mobs it has touched. */
+	private void soundCast(Scene scene) {
+		Vec3 at = add(painted.eye, painted.ahead, 3);
+		List<Body> mobs = touched.stream().map(scene::body).filter(Objects::nonNull).limit(VOICES).toList();
+		switch (painted.shape) {
+			case RING -> soundRing(scene, at, mobs);
+			case CUT -> soundCut(scene, at, mobs);
+			case BOLT -> soundBolt(scene, at, mobs);
+		}
+	}
+
+	/** In place of the plugin's spell: blood slaps onto the mobs, races round the ring and slams shut, then it boils up and simmers down. */
+	private void soundRing(Scene scene, Vec3 at, List<Body> mobs) {
+		Sounds.instead(SoundEvents.EVOKER_CAST_SPELL);
+		for (int i = 0; i < mobs.size(); i++) {
+			Vec3 mob = mobs.get(i).chest();
+			later(scene, i * .05, () -> scene.sound(mob, Clip.SPLAT, .8, rnd(.66, .76)));
+		}
+		scene.sound(at, Clip.RIPTIDE, .36, .62);
+		List<Vec3> ring = painted.at(4);
+		for (int i = 0; i < 6; i++) {
+			double u = i / 6.0;
+			Vec3 place = ring.get((int) (u * ring.size()));
+			later(scene, .04 + CLOSED * .8 * Math.sqrt(u) + rnd(-.015, .015), () -> scene.sound(place, Clip.SMALL_SQUISH, .7, rnd(.74, .86)));
+		}
+		double weight = mobs.isEmpty() ? .5 : 1;
+		later(scene, CLOSED - .03, () -> {
+			scene.sound(at, Clip.SMASH, .8 * weight, .65);
+			scene.sound(at, Clip.SPLASH, .32 * weight, .62);
+		});
+		Vec3 ground = new Vec3(at.x, Ground.below(at) + .1, at.z);
+		double when = CLOSED + .2;
+		for (int i = 0; i < 8; i++) {
+			Vec3 place = mobs.isEmpty() ? ground : mobs.get(i % mobs.size()).floor();
+			double loud = (.75 - .06 * i) * weight;
+			boolean thick = i % 3 == 0;
+			later(scene, when, () -> scene.sound(place, thick ? Clip.SQUISH : Clip.SMALL_SQUISH, loud, rnd(.56, .66)));
+			when += rnd(.05, .09) * (1 + i * .25);
+		}
+		squelch = scene.t + CLOSED + 1.1;
+	}
+
+	/** The bands of blood squelch round whoever is bound, now at one mob and now at another, and slap down when the last of them let go. */
+	private void soundBonds(Scene scene) {
+		boolean loose = Collections.max(bound.values()) <= 0;
+		if (!loose && scene.t < squelch) {
+			return;
+		}
+		squelch = scene.t + rnd(.35, .65);
+		List<Body> held = bound.keySet().stream().map(scene::body).filter(mob -> mob != null && mob.alive()).toList();
+		if (held.isEmpty()) {
+			return;
+		}
+		Body mob = held.get((int) rnd(0, held.size()));
+		if (loose) {
+			scene.sound(mob.floor(), Clip.SPLAT, .6, rnd(.8, .9));
+		} else {
+			scene.sound(mob.chest(), Clip.SQUISH, rnd(.35, .5), rnd(.56, .66));
+		}
+	}
+
+	/** A wide wet blade: the air tears along the whole stroke, flesh is hit, and far off the blood rains down. The plugin adds the sweep. */
+	private void soundCut(Scene scene, Vec3 at, List<Body> mobs) {
+		scene.sound(at, Clip.SMASH_AIR, .34, .62);
+		scene.sound(at, Clip.SQUIRT, .45, 1.25);
+		List<Vec3> line = painted.at(4);
+		for (int i = 0; i < 3; i++) {
+			Vec3 place = line.get(i * (line.size() - 1) / 2);
+			later(scene, i * .035, () -> scene.sound(place, Clip.MUD, .8, rnd(.52, .6)));
+		}
+		for (int i = 0; i < mobs.size(); i++) {
+			Vec3 mob = mobs.get(i).chest();
+			boolean first = i == 0;
+			later(scene, BLOW + i * .04, () -> {
+				scene.sound(mob, Clip.FLESH_HIT, first ? .9 : .5, rnd(.66, .76));
+				if (first) {
+					scene.sound(mob, Clip.SQUISH, .9, rnd(.66, .76));
+				}
+			});
+		}
+		Vec3 far = add(painted.eye, painted.ahead, 9);
+		later(scene, .42, () -> scene.sound(far, Clip.SPLASH, .22, rnd(1.2, 1.35)));
+		drip(scene, mobs.isEmpty() ? far : mobs.getFirst().floor(), .58, 3);
+	}
+
+	/** Blood shoots down from above, stabs each mob and splatters; it rains on for a moment. The thunder of it is the plugin's. */
+	private void soundBolt(Scene scene, Vec3 at, List<Body> mobs) {
+		if (mobs.isEmpty()) {
+			soundFall(scene, at);
+			return;
+		}
+		scene.sound(mobs.getFirst().feet().add(0, 5, 0), Clip.SQUIRT, .5, 1.9);
+		for (int i = 0; i < mobs.size(); i++) {
+			Vec3 mob = mobs.get(i).chest();
+			later(scene, BLOW + i * .06, () -> scene.sound(mob, Clip.PIERCE, 1, rnd(.62, .72)));
+			later(scene, BLOW + .03 + i * .06, () -> scene.sound(mob, Clip.FROGSPAWN, .9, rnd(.72, .84)));
+			drip(scene, mobs.get(i).floor(), .5 + i * .07, 2);
+		}
+	}
+
+	/** So many drops fall round this place from that second on, farther and farther apart. */
+	private static void drip(Scene scene, Vec3 ground, double from, int drops) {
+		double when = from;
+		for (int i = 0; i < drops; i++) {
+			Vec3 place = ground.add(rnd(-1, 1), 0, rnd(-1, 1));
+			double loud = .7 - .15 * i;
+			later(scene, when, () -> drop(scene, place, loud));
+			when += rnd(.12, .18) * (1 + i * .5);
+		}
+	}
+
+	/** One thick drop. */
+	private static void drop(Scene scene, Vec3 at, double volume) {
+		if (rnd(0, 1) < .5) {
+			scene.sound(at, Clip.MUD, volume * .6, rnd(1.45, 1.65));
+		} else {
+			scene.sound(at, Clip.SMALL_SQUISH, volume, rnd(1.3, 1.5));
+		}
+	}
+
+	/** After so many seconds, unless whoever painted is gone by then. */
+	private static void later(Scene scene, double seconds, Runnable sound) {
+		scene.cue(seconds, () -> {
+			if (!scene.gone()) {
+				sound.run();
+			}
+		});
 	}
 
 	// ---- drawing ----

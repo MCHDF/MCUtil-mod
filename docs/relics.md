@@ -38,7 +38,8 @@ mod only draws. *Thrown* and *dazed* mobs are moved by the server and have no wi
 thrown, dazed or pulled unless it says so.
 
 **Sounds** are played by the server for everyone, with the act they are listed at. The mod may add its own, not the
-same again.
+same again; *Mod* says which it adds. Those are heard by everyone with the mod, from where the act is. They are sound
+effects, never music; a sound of the server's that is a note is left out by the mod, which plays its own *in place* of it.
 
 ## The eight that work without the mod too
 
@@ -51,6 +52,9 @@ Hold to gather, let go to charge ahead. Cooldown 12 s.
   less before a wall) from x, y, z along dx, dz in 0.4 s, the way done being 1 - (1 - t)³. Sound: goat horn.
 - ← `hit` `[x, y, z]` `mobs` the one mob struck, within 1.6 blocks of the way: ×1, thrown sideways, dazed 1.4 s.
 - ← `land` `[x, y, z]`: 0.45 s after `dash`. Sound: mace on the ground.
+- *Mod*: a beast paws the ground, snorts, and stamps when the horns have closed; it roars, in place of the goat horn,
+  and gallops off with the wind in the player's ears, rams every mob skull first and lands so that the ground cracks
+  and stones fall.
 
 ### gust_rod · 돌풍 막대
 One press. Cooldown 15 s. No damage.
@@ -59,6 +63,8 @@ One press. Cooldown 15 s. No damage.
 - ← `use` `[x, y, z, radius 5, seconds 1]`: a wall of wind runs out to the radius, its distance being
   radius · (1 - (1 - t)³). Sound: breeze wind burst.
 - ← `hit` `mobs`: whom the wall has just reached, thrown outwards and up, dazed 1.2 s. A boss is only nudged.
+- *Mod*: a wall of air rolls away, lower and lower, with flapping clothes, grit and leaves; mobs whoosh past and drop
+  with a thud; the air is drawn back in and everything trickles down.
 
 ### echo_shard · 메아리 조각
 One press. Cooldown 20 s.
@@ -70,6 +76,8 @@ One press. Cooldown 20 s.
   from now until the last ring.
 - ← `ring` `[i, of]` `mobs` all still alive that were heard: 2, 4, 6, 8 and 10 s after `use`, i from 1. Every one
   takes ×0.1. Sound: amethyst, higher each time.
+- *Mod*: the shard cracks, the wave thuds against the walls and comes back as a dull echo; every mob it finds crackles
+  dryly. Bodies creak up to each ring, then crack inside with a dull thump, in place of the amethyst.
 
 ### thorn_shell · 가시 껍데기
 One press. Cooldown 25 s.
@@ -78,6 +86,8 @@ One press. Cooldown 25 s.
 - ← `use` `[seconds 3]`: half of every blow is blocked. Sound: turtle shell put on.
 - ← `block` `[amount]` `mobs` the attacker or nobody: a blow was caught. The thorns hit the attacker 0.1 s later for
   the same amount. Sound: shield.
+- *Mod*: branches bend, crack and lock with a clack of wood; every blow is a dry crack, answered by thorns that pierce
+  the attacker; before the end the wood groans, then it breaks into splinters and leaves.
 
 ### blood_tear · 핏빛 눈물
 One press. Cooldown 30 s.
@@ -85,6 +95,8 @@ One press. Cooldown 30 s.
 - → `use`
 - ← `use` `[seconds 5]`: 30 % of what the player's weapon takes heals them. Sound: respawn anchor.
 - ← `flow` `[healed, x, y, z]` `mobs` the mob hit: blood flows from there to the player. The healing has happened.
+- *Mod*: a heavy drop bursts and blood gushes out, in place of the respawn anchor; flesh throbs wetly with the veins
+  (user only); every cut tears, is sucked in and swallowed with a gulp; at the end it drips away and dries.
 
 ### greed_idol · 탐욕의 우상
 One press, once a room. Worn, it gives +20 % silver.
@@ -94,6 +106,9 @@ One press, once a room. Worn, it gives +20 % silver.
   blocks ahead of the player or nearer before a wall. It faces the player. Sound: respawn anchor humming.
 - ← `heal` `[amount]`: 2.7 s after `use`. The player is healed fully. Sound: amethyst chime.
 - `end` before that: the silver has been given back.
+- *Mod*: in place of both of the plugin's sounds the floor cracks and a stone block scrapes up and sets down, sniffs
+  greedily while coins pour into its mouth, and bites; with `heal` it gulps them down and the player breathes out; then
+  it crumbles.
 
 ### stopped_clock · 멈춘 시계
 One press. Cooldown 40 s.
@@ -106,6 +121,8 @@ One press. Cooldown 40 s.
   Never a boss: it is hurt as ever.
 - ← `go` `mobs` those with cuts: 3 s after `stop`. All their cuts burst at once. Sound: glass breaking, if there are
   any.
+- *Mod*: in place of the bell a catch falls in and ticks run up with the hands, until the works jam and all is still;
+  ice creeps, a slow dull tick, dry blows; the gears catch, and with `go` everything shatters loose.
 
 ### lightning_rod · 벼락 피뢰침
 Hold to choose the place, let go. Range 24. Cooldown 35 s.
@@ -116,6 +133,8 @@ Hold to choose the place, let go. Range 24. Cooldown 35 s.
   a wall, the floor 0.5 blocks before it. `LightningRod.ground` in the mod finds the same place for the mark.
 - ← `strike` `[i, x, y, z]` `mobs` hit, ×2 each: i from 0. The vanilla lightning is hidden from players with the
   mod; they hear impact and thunder.
+- *Mod*: static that thickens and far thunder while aiming, for the player only; iron rams into the stone and draws
+  sparks; every strike snaps, hisses and jumps to the mobs; at last the ground sizzles and the iron ticks as it cools.
 
 ## The eight that need the mod
 
@@ -133,20 +152,38 @@ Hold to aim, let go to throw. Range 17. Cooldown 14 s.
   the hook and the player.
 - ← `land` `[x, y, z]` `mobs`: the pull is over, the chain comes off. A mob is dazed 1.2 s. Sound: chain breaking.
 - A boss is hurt and tugged a little; no `land` follows its `hit`.
+- *Mod*: while aiming a chain swings, for the player only; its links rattle out for as long as the hook flies, iron
+  bites into stone or armour, a winch hauls, and body and chain slam down in a heap. A boss gets no pull, the chain
+  just falls.
 
-### piercing_eye · 꿰뚫는 눈
-Held. At most 6.5 s. Cooldown 30 s, from when it closes (none if it was open for less than 0.2 s).
+### tumbling_weight · 뒤집는 추
+Hold, flick the mouse. Range 9. Cooldown 22 s from the flick, none for letting go without one. From depth 1. The player
+can walk meanwhile, but the mouse belongs to the weight.
 
-- → `aim` · `release`
-- ← `aim`, and when it closes `end`. Sound of `aim`: ender eye set in a frame.
-- ← `see` *user* `[side, what, ox, oy, oz, x, y, z, x, y, z, …]` `mobs` `text`: 0.2 s after `aim` and whenever the
-  player looks at another wall of the room. `side` 0 north, 1 east, 2 south, 3 west. `what` 0 nothing but wall, 1 a
-  room, 2 a secret room behind a cracked wall. ox, oy, oz is the lowest corner of that room's box (21 × 9 × 21, walls
-  and floor included). Then the feet of each mob in it. `text` has one line with what the room is, then one line for
-  each mob in the same order: its vanilla entity type, with a `*` after it for an elite. `mobs` has their entity ids
-  if they already live; the mobs of a fight not begun yet do not, but these are the ones the fight will begin with.
-- ← `found` *user* `[side]`: right after `see` with `what` 2, the first time. The wall glows for everyone for a
-  minute and the room is on the map. Sound for the user: amethyst chime.
+- → `aim` · `cancel` · `flick` `[dx, dy, dz]`: one of the six directions along the axes; up, down, or to the wall nearest
+  to the left or right of the view. `cancel` is letting go without a flick, and is answered with `end`.
+- ← `heavy` *user* `mobs`: right after `aim`, the bosses in range. They do not fall, so the mod marks no place for them.
+- ← `fall` `[x, y, z, radius 9, dx, dy, dz, seconds 2, …]` `mobs`: everybody in range falls that way. The numbers go on
+  with four for each mob, in the same order: px, py, pz is where its soles will hit, then how long it takes to get there.
+  Sound: mace swung through the air.
+  - Up: the ceiling straight above it. Sideways: the first wall or pillar on a line from the middle of its body, at the
+    height floor + 0.6 + 2.9 · frac(entity id · 0.618034), so that they do not all hit the same spot. Down: where it stands.
+  - It falls with 25 blocks/s², each mob with that times 0.86 to 1.12 of its own, so that they do not hit all at once.
+    What it has done of the way after t seconds is u = (t / flight)²; what it still has to go across that, to the height of
+    its place on the wall, it has done to 1 - (1 - 1.6u)³. Down it is 0.1 s.
+  - `Fallen.landing` in the mod finds the same places for the marks while aiming.
+  - Mobs turn over only on the screen. On the server they stand upright as ever: under the ceiling with their head at the
+    place, at a wall half their width off it, their feet at most half their height below the place and never under the floor.
+- ← `tug` `mobs`: with `fall`, the bosses. ×1; they do not move.
+- ← `crash` `mobs`: those that have hit just now. Ceiling ×0.8, wall or pillar ×1.2, floor ×0.4. They stay there until
+  `back` and have no will. Sound with the first of a use: mace on the ground.
+- ← `back` `[seconds, …]` `mobs`: 2 s after `fall`. Everybody drops to the floor; each takes as long as the number at its
+  place says, 0 if it never left it. From the ceiling it takes ×0.8 again as it lands. Then they lie for 0.5 s and get up in
+  0.5 s: dazed for 1 s after landing. If no `back` comes within 0.6 s, the mod lets them go by itself.
+- Players do not fall. A mob that dies on the way is left out of what follows. Mobs must not be pulled back into the room or
+  take damage from the fall by themselves meanwhile.
+- *Mod*: a chain runs out and jerks tight, and creaks as the weight swings; masonry groans and loose stones rattle to where
+  down is now; bodies slam into stone, which crumbles; the chain goes slack, and bones crack on the floor.
 
 ### blood_brush · 피의 붓
 Hold to paint, let go. At most 4 s. Cooldown 20 s.
@@ -161,6 +198,9 @@ Hold to paint, let go. At most 4 s. Cooldown 20 s.
   - ring, range 16: the mobs inside take ×0.5 and stand still for 2.6 s, a boss 0.85 s. Sound: evoker's spell.
   - cut, range 14: 0.1 s after `draw` ×2, and they are pushed back a little. Sound: sweep.
   - bolt, range 18, over pillars too: 0.1 s after `draw` lightning strikes each for ×1.8. Sound: lightning impact.
+- *Mod*: a wet brush is dipped and its bristles drag, louder and denser the faster the stroke; a ring swirls shut with
+  a slam and boils, in place of the evoker; a cut tears wetly, bolts stab and splatter, a failed stroke slaps to the
+  ground.
 
 ### rewind_glass · 되감는 모래시계
 One press. Cooldown 45 s.
@@ -171,6 +211,9 @@ One press. Cooldown 45 s.
   not show their real view between `use` and `land`. Nothing hurts them meanwhile. Sound: beacon off.
 - ← `land` `[x, y, z, health]`: 0.95 s after `use`. The health is set. Sound: beacon on.
 - ← `forget` *user*: the trail so far is gone; for the shadow that shows where it leads.
+- *Mod*: in place of the beacon glass and brass clunk over and sand streams past, fastest in the middle, with steps and
+  blows of the past that swell and break off; all of it stops dead, then a dull thump, the glass is set down and the
+  last grains trickle.
 
 ### puppet_string · 꼭두각시 실
 One press on a mob within 18 blocks. Not on bosses, riders or mounts. Cooldown 40 s.
@@ -190,6 +233,9 @@ One press on a mob within 18 blocks. Not on bosses, riders or mounts. Cooldown 4
 - ← `burst` `[x, y, z, radius 3.4]` `mobs` hit: 0.55 s after `out`. An ordinary mob dies, an elite takes ×4, the
   others in the radius ×2 and are thrown. Sound: a small explosion.
 - While tied, the other mobs turn on the puppet, nothing hurts it, and the player's own body takes half damage.
+- *Mod*: a thread whips out, winds round the mob and is pulled tight, in place of the evoker, and its limbs clack into
+  the pose; joints creak with every step while the threads fray and snap in the player's ears; at the end they tear one
+  after another, and wood and bones clatter to the ground.
 
 ### beating_heart · 뛰는 심장
 No cooldown: five cells to fill.
@@ -204,6 +250,9 @@ No cooldown: five cells to fill.
 - → `use`: with five cells.
 - ← `use` `[x, y, z, radius 7, 0.045]` `mobs` in the radius: the heart bursts and is empty. The wave reaches a mob
   0.045 s for every block later: ×1.6, thrown, dazed 1 s. The player is healed by 3. Sound: heartbeat, explosion.
+- *Mod*: a wet heartbeat in the player's own ears while a mob is near or a cell is full, heavier with every cell, its
+  sinews creaking when full; blows thump into flesh, with a beat that is always the same in place of the plugin's
+  rising one; the burst tears open, blood rains down and the heart beats once more, weakly.
 
 ### torn_map · 찢어진 지도
 Press, pick a room. Cooldown 60 s, from `tear`. Not while anybody of the party fights.
@@ -216,6 +265,8 @@ Press, pick a room. Cooldown 60 s, from `tear`. Not while anybody of the party f
 - ← `arrive` `[tx, ty, tz, yaw]`: 1.25 s after `tear`. Sound: enderman.
 - `end` instead of `arrive`: a fight began meanwhile. The cooldown is given back.
 - Closing the map needs no message.
+- *Mod*: a big sheet unfolds and a pen scratches in every room; paper rips, slowly at first and then all at once, while
+  wind is sucked through; feet land in dust and scraps of paper flutter down.
 
 ### black_star · 검은 별
 Hold to aim, let go to throw. Cooldown 35 s.
@@ -231,3 +282,6 @@ Hold to aim, let go to throw. Cooldown 35 s.
 - ← `pull` `mobs`: caught just now. They circle the star, closer and faster. Bosses are not.
 - ← `burst` `[x, y, z, radius 7]` `mobs` hit: 3 s after `open`. ×3, bosses too; the others are thrown and dazed
   1.2 s. Sound: explosion.
+- *Mod*: something heavy rushes off and tears the air away as it opens; in place of the beacon a growing rumble, gulps
+  of air and dragged stones, ever faster. 0.18 s before the burst everything breaks off, the server's portal too, so
+  the star has to go out on time. Then rock and ground burst and rubble rains.

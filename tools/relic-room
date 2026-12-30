@@ -1,4 +1,4 @@
-# The design's rooms for the relic films (src/dev, SpaceRelicFilms), built in the game's own flat world:
+# The design's room for the relic films (src/dev, SpaceRelicFilms), built in the game's own flat world:
 # tools/play do world; tools/play do < tools/relic-room
 cmd gamemode adventure
 cmd time set midnight
@@ -23,34 +23,9 @@ cmd setblock 119 -57 114 ochre_froglight
 cmd setblock 104 -57 99 ochre_froglight
 cmd setblock 114 -57 99 ochre_froglight
 cmd fill 100 -60 100 118 -54 118 light[level=12] replace air
-# the room north of it, to look into
-cmd fill 99 -61 78 119 -53 98 deepslate_bricks hollow
-cmd fill 100 -61 79 118 -61 97 polished_deepslate
-cmd fill 103 -60 82 103 -54 82 polished_deepslate
-cmd fill 115 -60 82 115 -54 82 polished_deepslate
-cmd fill 103 -60 94 103 -54 94 polished_deepslate
-cmd fill 115 -60 94 115 -54 94 polished_deepslate
-cmd fill 108 -60 78 110 -57 78 black_concrete
-cmd setblock 104 -53 83 ochre_froglight
-cmd setblock 114 -53 83 ochre_froglight
-cmd setblock 109 -53 88 ochre_froglight
-cmd setblock 104 -53 93 ochre_froglight
-cmd setblock 114 -53 93 ochre_froglight
-cmd setblock 104 -57 78 ochre_froglight
-cmd setblock 114 -57 78 ochre_froglight
-cmd fill 100 -60 79 118 -54 97 light[level=12] replace air
-# the secret room west of it
-cmd fill 78 -61 99 98 -53 119 polished_blackstone_bricks hollow
-cmd fill 79 -61 100 97 -61 118 polished_deepslate
-cmd fill 82 -60 103 82 -54 103 gold_block
-cmd fill 82 -60 115 82 -54 115 gold_block
-cmd fill 86 -61 107 90 -61 111 water
-cmd setblock 87 -60 113 chest[facing=east]
-cmd setblock 88 -60 105 amethyst_block
-cmd setblock 78 -57 104 pearlescent_froglight
-cmd setblock 78 -57 114 pearlescent_froglight
-cmd setblock 88 -53 109 pearlescent_froglight
-cmd fill 79 -60 100 97 -54 118 light[level=10] replace air
+# once more, because the game takes no notice of the first light in walls that new
+wait 2500
+cmd fill 100 -60 100 118 -54 118 light[level=14] replace light
 cmd item replace entity @s weapon.mainhand with iron_sword
 send Dungeon {"in":true}
 send Hud {"slots":[null,null,null,null],"relic":{"id":"chain_hook","name":"갈고리 사슬","cooldownOf":14},"silver":120}

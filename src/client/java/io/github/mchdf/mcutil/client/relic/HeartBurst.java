@@ -10,9 +10,11 @@ import io.github.mchdf.mcutil.client.fx.Burst;
 import io.github.mchdf.mcutil.client.fx.Draw;
 import io.github.mchdf.mcutil.client.fx.Effect;
 import io.github.mchdf.mcutil.client.fx.Light;
+import io.github.mchdf.mcutil.client.fx.Maths;
 import io.github.mchdf.mcutil.client.fx.Post;
 import io.github.mchdf.mcutil.client.fx.Scene;
 import io.github.mchdf.mcutil.client.fx.Style;
+import io.github.mchdf.mcutil.client.sound.Clip;
 import java.util.List;
 import net.minecraft.world.phys.Vec3;
 
@@ -20,12 +22,30 @@ import net.minecraft.world.phys.Vec3;
 final class HeartBurst implements Effect {
 	private static final double LENGTH = 1.2;
 	private static final int FLAMES = 12;
+	/** Seconds from one of the three waves to the next. */
+	private static final double GAP = .16;
+
+	/** Drops of blood that rain down after it, from when to when, and so far around. */
+	private static final int DROPS = 11;
+	private static final double RAIN = .34;
+	private static final double DRY = 1.1;
+	private static final double AROUND = 4.5;
+	/** When the heart beats once more, weakly. */
+	private static final double LAST = 1.12;
+	/** So many mobs at most are heard at a time, a time being so many seconds, and in all. */
+	private static final int VOICES = 3;
+	private static final double MOMENT = .05;
+	private static final int MOST = 6;
+
 	private final List<Integer> mobs;
 	/** Seconds the wave takes for every block. */
 	private final double pace;
 	/** Where the player stood; they may walk on. */
 	private Vec3 at = Vec3.ZERO;
 	private boolean begun;
+	private int heard;
+	private int together;
+	private double moment = -1;
 
 	HeartBurst(List<Integer> mobs, double pace) {
 		this.mobs = mobs;
@@ -50,8 +70,9 @@ final class HeartBurst implements Effect {
 		for (int i = 0; i < 3; i++) {
 			Light c = i % 2 == 0 ? BeatingHeart.HEART : BeatingHeart.BEAT;
 			double crack = i == 0 ? 6 : 0;
-			scene.later(i * .16, () -> scene.wave(at.add(0, .06, 0), 9, c).bend(.08).crack(crack).life(.9).thick(.06));
+			scene.later(i * GAP, () -> scene.wave(at.add(0, .06, 0), 9, c).bend(.08).crack(crack).life(.9).thick(.06));
 		}
+		soundBurst(scene);
 		scene.burst(at.add(0, .4, 0), 90, Burst.of(BeatingHeart.BEAT, BeatingHeart.HEART).speed(9).up(3).life(.9));
 		for (int id : mobs) {
 			Body mob = scene.body(id);
@@ -62,10 +83,50 @@ final class HeartBurst implements Effect {
 		}
 	}
 
-	private static void strike(Scene scene, int id, Vec3 away) {
+	private void strike(Scene scene, int id, Vec3 away) {
 		Body mob = scene.body(id);
 		if (mob != null) {
 			Blows.strike(scene, mob, BeatingHeart.HEART, away);
+			soundStruck(scene, mob);
+		}
+	}
+
+	/**
+	 * On top of the plugin's heartbeat and explosion: the flesh tears open, wet and heavy. A thump of blood runs out with
+	 * each of the other waves, drops rain down, and the heart beats once more, weakly.
+	 */
+	private void soundBurst(Scene scene) {
+		Vec3 from = at.add(0, 1, 0);
+		scene.sound(from, Clip.SMASH, .36, .7);
+		scene.sound(from, Clip.FROGSPAWN, .7, .55);
+		scene.sound(from, Clip.EGG_BREAK, .4, .6);
+		scene.sound(from, Clip.SPLASH, .25, .6);
+		scene.cue(GAP, () -> {
+			scene.sound(from, Clip.KNOCK, .45, .5);
+			scene.sound(from, Clip.SQUIRT, .45, .7);
+		});
+		scene.cue(2 * GAP, () -> {
+			scene.sound(from, Clip.KNOCK, .35, .5);
+			scene.sound(from, Clip.SPLAT, .8, .55);
+		});
+		for (int i = 0; i < DROPS; i++) {
+			double u = (i + Maths.rnd(0, .5)) / DROPS;
+			Vec3 drop = around(Maths.rnd(0, TAU), Maths.rnd(1.5, AROUND), .1);
+			Clip clip = i % 3 == 2 ? Clip.MUD : Clip.SMALL_SQUISH;
+			scene.cue(lerp(RAIN, DRY, Math.pow(u, 1.3)), () -> scene.sound(drop, clip, Maths.rnd(.6, .9) * (1 - .5 * u), Maths.rnd(.95, 1.1)));
+		}
+		scene.cue(LAST, () -> scene.sound(from, Clip.LUB, .55, .75));
+	}
+
+	/** A dull wet blow on each of the first mobs that the waves reach. */
+	private void soundStruck(Scene scene, Body mob) {
+		if (scene.t - moment > MOMENT) {
+			moment = scene.t;
+			together = 0;
+		}
+		if (together++ < VOICES && heard < MOST) {
+			heard++;
+			scene.sound(mob.chest(), Clip.SPLAT, .6, Maths.rnd(.68, .8));
 		}
 	}
 

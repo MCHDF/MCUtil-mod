@@ -1,5 +1,8 @@
 package io.github.mchdf.mcutil.client.fx;
 
+import io.github.mchdf.mcutil.client.sound.Clip;
+import io.github.mchdf.mcutil.client.sound.Sounds;
+import io.github.mchdf.mcutil.client.sound.Voice;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.List;
@@ -8,6 +11,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4d;
+import org.joml.Quaternionf;
 import org.jspecify.annotations.Nullable;
 
 /** The world of one effect: its time, whom it belongs to, its sparks and waves, and what it does to the view. */
@@ -34,10 +38,13 @@ public final class Scene {
 	/** Whether sparks and swings stand still in the air. */
 	public boolean stopped;
 	Eye.@Nullable Elsewhere elsewhere;
+	/** Seconds that are still to be caught up on in this very picture, after a hitch of the game. */
+	double behind;
 	private final int who;
 	private final ArrayDeque<Spark> sparks = new ArrayDeque<>();
 	private final List<Wave> waves = new ArrayList<>();
 	private final List<Later> due = new ArrayList<>();
+	private final List<Voice> voices = new ArrayList<>();
 	private Body me;
 	private boolean own;
 	private @Nullable Call call;
@@ -129,9 +136,45 @@ public final class Scene {
 		swing = new Swing(c, wide, swing != null && !swing.flipped, t);
 	}
 
+	/** Plays a sound from a place, {@code volume} from 0 to 1 and {@code pitch} from .5 to 2. It outlasts the effect, unless {@link #hush} breaks it off. */
+	public Voice sound(Vec3 at, Clip clip, double volume, double pitch) {
+		Voice voice = Sounds.at(at, clip, volume, pitch);
+		voices.add(voice);
+		return voice;
+	}
+
+	/** Breaks off whatever sound of this effect is still to be heard, in this very moment. */
+	public void hush() {
+		voices.forEach(Voice::hush);
+		voices.clear();
+	}
+
+	/** Lets whatever sound of this effect is still to be heard die away quickly. */
+	public void mute() {
+		voices.forEach(Voice::fade);
+		voices.clear();
+	}
+
 	/** Does something after so many seconds, unless the effect has ended by then. */
 	public void later(double seconds, Runnable what) {
 		due.add(new Later(t + seconds, what));
+	}
+
+	/**
+	 * {@link #later} for a sound. It is left out if the game stands still over it, or everything missed would be heard at
+	 * once afterwards.
+	 */
+	public void cue(double seconds, Runnable sound) {
+		if (seconds <= 0) {
+			sound.run();
+			return;
+		}
+		double when = t + seconds;
+		later(seconds, () -> {
+			if (t + behind - when < Sounds.LATE) {
+				sound.run();
+			}
+		});
 	}
 
 	/** Stops a mob in its pose until the next step; call it in every step that wants it. */
@@ -159,6 +202,14 @@ public final class Scene {
 	 */
 	public void tumble(int entity, double turn, double tilt, double roll) {
 		Tumble.want(entity, turn, tilt, roll);
+	}
+
+	/**
+	 * Draws a mob somewhere else until the next step: so many blocks away from where the server has it, turned by the axes of
+	 * the world about its middle and only so much of its height, 1 being all of it. Call it in every step that wants it.
+	 */
+	public void tumble(Body mob, Vec3 by, Quaternionf turn, double tall) {
+		Tumble.want(mob.id(), by, turn, mob.height() / 2, tall);
 	}
 
 	/** Lets the player see from another place, without their hand, until the next step; call it in every step that wants it. */

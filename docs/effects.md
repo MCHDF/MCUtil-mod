@@ -78,8 +78,6 @@ final class Gust implements Effect {
 | `D.spot(p)`, `D.post(p)` | `d.spot(p)`: from the middle, y upwards, the screen 1 high; on the HUD `Effects.spot(p, view)` |
 | `D.over = true` … `false` | `d.over().ribbon(…)`: before the player's own eyes, above the hand |
 | `D.over` to show through walls | `d.through().aura(…)` |
-| `D.far = true` | `d.far()…`: only seen in the lens, and hidden by the things of `post.room` |
-| `D.mob(m, room)`, `D.aura(m, …)` behind the wall | `room.guests.add(new Room.Guest(entity, feet, state -> …))`, `d.far().aura(guest, …)` |
 
 Light in the world fades out within .7 blocks of the camera, so that a spark flying past does not fill the screen; `over()`
 and `through()` do not.
@@ -128,13 +126,40 @@ the same things float before that player's face, and `over()` lets the world hid
 | `m.still` | `scene.hold(entityId)`, in every step |
 | a mob the view is inside of | `scene.hide(entityId)`, in every step; only its owner misses it, and its aura is still drawn |
 | `m.turn`, `m.tilt`, `m.roll` | `scene.tumble(entityId, turn, tilt, roll)`, in every step; only seen, the mob itself stays as the server has it |
+| a mob that lies on a ceiling or a wall | `scene.tumble(body, by, turn, tall)`: moved by `by`, turned round its middle in the axes of the world, and `tall` times as high; also only seen |
 | `m.dead` | `!body.alive()`: still falling over |
 | `I.hit && !me.swing` | `scene.struck()`: true in the one step in which they raise their weapon |
 | `w.bits.push({ p, v, … })` with a speed of its own | `scene.burst(p, 1, ….speed(0).drift(v)…)` |
 | so many in every sixtieth of a second | `for (int i = Maths.count(perSecond, dt); i > 0; i--)` |
 
 A burst whose sparks fall finds the ground below itself; other rings and circles lie where you put them
-(`Ground.below(p)`). `Ground.free(from, way, most)` says how far something may stand off before a wall is in the way.
+(`Ground.below(p)`). `Ground.free(from, way, most)` says how far something may stand off before a wall is in the way,
+`Ground.wall(from, way, most)` how far that wall is. With `plane` the cracks of a wave lie on a wall or ceiling too.
+
+## Sound
+
+`client/sound` plays the game's own recordings; the mod brings none. `assets/mcutil/sounds.json` gives those it uses a name
+of their own, so that all variants behind a name are alike; the game picks one of them each time.
+
+They are sound effects, not music: no instruments, no chords, no pitches that climb or fall in steps. Ask what the thing is
+made of and let that be heard: something that announces it, the blow, and what trickles down afterwards.
+
+- `scene.sound(at, Clip.BRANCH, .5, .7)` plays branches breaking. Volume is 0 to 1, pitch .5 to 2: low makes it big and
+  heavy, high small and light. How far it is heard is in `sounds.json`.
+- What repeats varies by chance, `Maths.rnd(.92, 1.08)` times the same pitch, and does not come in an even rhythm.
+- `.glide(.5, 3)` on what it returns slides to pitch .5 within 3 seconds.
+- `scene.cue(seconds, () -> scene.sound(…))` plays it later. Not `later`: if the game stands still for a moment, everything
+  missed would be heard at once.
+- For what grows and breaks off to end at a moment, start `Clip.INHALING / pitch` or `Clip.CHARGING / pitch` seconds before it.
+- A sound outlasts its effect. `scene.hush()` breaks all of them off at once, `scene.mute()` lets them die away; `Fading`
+  does that on `end`.
+- `Sounds.inside` is for the player's own ears, `Sounds.window(side, …)` for a window on the screen.
+- The server plays its own sounds, listed in `relics.md`. Add to them, don't play them again. Those that are notes, such as
+  the goat horn and the amethyst, `Sounds.instead(…)` leaves out for the moment a message tells of; the mod fills it then.
+- `tools/play` starts silent. `do "volume 1"` turns it up, `heard` lists every sound that was played, and
+  `MCUTIL_SOUND=file.wav tools/play start` records what comes out of the speakers. Without a server `PluginSounds` plays
+  its sounds for every relic, so `RelicFilms`, `SpaceRelicFilms` and `RelicPlays` are heard as in the dungeon;
+  `ShopPlays#open` opens the merchant's window.
 
 ## Post
 
@@ -143,8 +168,8 @@ one gets it.
 
 `P.shock.push(…)` → `post.shock(place, radius, strength)` (or `wave.bend`), round the middle of the screen
 `post.ripple(radius, strength)` · `P.hole` → `hole(place, radius, k)` ·
-`P.scan`, `P.scanC` → `scan(place, radius, c)` · `P.lens`, `P.lensC` → `lens(x, y, radius, open, c)` · `P.tear`, `P.tearC` →
-`tear(open, seed, c)` · `P.tint` → `tint(r, g, b, k)` · `P.vig` → `vignette(c, k)` · `P.flash` → `flash(c, k)` ·
+`P.scan`, `P.scanC` → `scan(place, radius, c)` · `P.tear`, `P.tearC` → `tear(open, seed, c)` ·
+`P.tint` → `tint(r, g, b, k)` · `P.vig` → `vignette(c, k)` · `P.flash` → `flash(c, k)` ·
 `P.sword` → `hand(c, k)` · `uShine` → `shine(c, k)` · `P.grey speed rew vein ice chroma slow` → `grey speed rewind veins ice
 chroma slow`.
 
@@ -156,10 +181,6 @@ chroma slow`.
   `Settings.calm()` yourself only if the design does (`w.steady`).
 - Another place inside a tear cannot be drawn before the player is there. Call `post.keep()` from before the teleport until
   the tear is open: what is torn is then the picture from before, and behind it lies the world as it is now.
-- `P.far = { room }` → `post.room(new Room(box, side))`: the lens then shows that room of the level without the wall on
-  this side, with everybody in it. Its blocks are read when it is first seen, so keep the `Room` while it is looked at.
-  What stands close to the eyes before the wall stays; farther things are seen through. Without a room the lens shows the
-  same view, with the `far()` light in it.
 
 ## On the HUD
 
@@ -175,8 +196,9 @@ your own: `BeatingHeart` and `TornMap` do.
 
 An effect that needs them implements `Reins`: while `holds()` is true the player's body neither turns, walks, attacks nor uses
 anything, the mouse goes to `turn` and the attack key to `attack`. Nothing is switched off for that, so the body has them back
-as soon as the effect is gone, however it ended. `BloodBrush` moves its brush with it, `PuppetString` the puppet. If a cursor is
-needed, open a screen that draws nothing, as `TornMap` does with `MapScreen`: the HUD stays behind it.
+as soon as the effect is gone, however it ended. With `walks()` they can still walk. `BloodBrush` moves its brush with it,
+`PuppetString` the puppet, `TumblingWeight` its weight. If a cursor is needed, open a screen that draws nothing, as `TornMap`
+does with `MapScreen`: the HUD stays behind it.
 
 ## Looking at it
 
@@ -200,10 +222,6 @@ draws solid things into the game's picture and copies the depth. After the hand 
 (`light.fsh`) into a picture of its own, blooms it (`down`, `up`), lays it over the game's picture with the lamps, scans and
 the look of the hand (`merge`) and bends and colours the result (`post`). The game's picture goes through the inverse of the
 design's tone curve first, so without an effect in it every pixel comes out as it went in.
-
-A `Room` is drawn by the game's own block and entity renderers (`RoomMesh`, `RoomView`) into a picture and a depth of its
-own, after the hand, when none of the game's own pictures is under way. `before` first puts into that depth what is to stay
-before it, `room` makes light of the picture, and the `far()` light is hidden by the same depth.
 
 `Uniforms` and `include/frame.glsl` list the same fields in the same order; change both. No texture is read while it is drawn
 into, and depths are compared in the shader, with the projection's own numbers, so that both Vulkan and OpenGL can do it.

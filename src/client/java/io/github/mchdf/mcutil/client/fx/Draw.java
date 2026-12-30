@@ -22,8 +22,7 @@ import org.joml.Vector3d;
 
 /**
  * What an effect calls to put light into the world. Places are the world's, sizes are blocks. Light is drawn into the
- * layer the object stands for: hidden by the world, or {@link #over} the eye, {@link #through} walls, or on the
- * {@link #far} side of a lens.
+ * layer the object stands for: hidden by the world, or {@link #over} the eye, or {@link #through} walls.
  */
 public final class Draw {
 	public static final Vec3 EAST = new Vec3(1, 0, 0);
@@ -32,7 +31,7 @@ public final class Draw {
 	private static final int DOME_HIGH = 14;
 
 	enum Layer {
-		WORLD, OVER, FAR
+		WORLD, OVER
 	}
 
 	/** How the world hides a piece of light; the number the shader knows it by. */
@@ -63,11 +62,6 @@ public final class Draw {
 	/** Seen through walls, whoever looks. */
 	public Draw through() {
 		return frame.overDraw;
-	}
-
-	/** Seen only through the lens of {@link Post#lens}, and in the room of {@link Post#room} if there is one. */
-	public Draw far() {
-		return frame.farDraw;
 	}
 
 	// ---- the eye ----
@@ -294,15 +288,11 @@ public final class Draw {
 	}
 
 	private Batch batch() {
-		return switch (layer) {
-			case WORLD -> frame.world;
-			case OVER -> frame.over;
-			case FAR -> frame.far;
-		};
+		return layer == Layer.WORLD ? frame.world : frame.over;
 	}
 
 	private double depth() {
-		return layer == Layer.WORLD || layer == Layer.FAR && frame.post.room != null ? HIDDEN : ALWAYS;
+		return layer == Layer.WORLD ? HIDDEN : ALWAYS;
 	}
 
 	private void vertex(Batch batch, double x, double y, double z, double u, double v, Light c, Style style, double a, double b, double q,
@@ -317,11 +307,6 @@ public final class Draw {
 	/** The outline of a mob or player as light, with whatever it wears and holds. {@code power} fills it, 0 only its rim. */
 	public void aura(int entity, Light c, double power, double waver) {
 		models(entity, null, null, c, Style.AURA, power, waver, depth());
-	}
-
-	/** The outline of somebody who is only in a {@link Room}. */
-	public void aura(Room.Guest guest, Light c, double power, double waver) {
-		models(guest.who(), guest.feet(), guest.pose(), c, Style.AURA, power, waver, depth());
 	}
 
 	/** A colour laid over what is to be seen of a mob, {@code c.a} of it. */

@@ -100,10 +100,14 @@ final class RelicFilms {
 		return play("greed_idol", List.of(new Cue(0, () -> say("use", List.of(), at.x, at.y, at.z, 30, 2.7)), new Cue(2.7, () -> say("heal", List.of(), 12))));
 	}
 
-	/** Cut short before the idol has answered. */
-	static String idolCut() {
-		Vec3 at = player().position().add(Maths.look((player().getYRot() + 180) * Maths.RAD, 0).scale(5.4));
-		return play("greed_idol", List.of(new Cue(0, () -> say("use", List.of(), at.x, at.y, at.z, 30, 2.7)), new Cue(1.5, () -> say("end", List.of()))));
+	/** Cuts short whatever is playing, as the plugin does when the player goes down. */
+	static String cut() {
+		for (String id : List.of("charge_horn", "gust_rod", "echo_shard", "thorn_shell", "blood_tear", "greed_idol", "stopped_clock", "lightning_rod",
+				"chain_hook", "tumbling_weight", "blood_brush", "rewind_glass", "puppet_string", "beating_heart", "torn_map", "black_star")) {
+			relic = id;
+			say("end", List.of());
+		}
+		return "cut";
 	}
 
 	static String clock() {
@@ -195,6 +199,8 @@ final class RelicFilms {
 		double floor = -60;
 		mob.setPos(to.x, Math.max(floor, to.y), to.z);
 		mob.setOldPosAndRot();
+		// Every three seconds the server repeats where a mob is, as a step from here: without this it would be put back.
+		mob.getPositionCodec().setBase(mob.position());
 		speed.setValue(v);
 		return to.y <= floor;
 	}

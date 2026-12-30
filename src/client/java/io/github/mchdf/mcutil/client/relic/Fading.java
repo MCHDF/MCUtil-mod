@@ -35,6 +35,7 @@ abstract class Fading implements Effect {
 	public final boolean step(Scene scene, double dt) {
 		if (cut || scene.gone()) {
 			scene.stopped = false;
+			scene.mute();
 			there -= dt / SECONDS;
 			return there > 0;
 		}

@@ -19,12 +19,15 @@ import io.github.mchdf.mcutil.client.fx.Maths;
 import io.github.mchdf.mcutil.client.fx.Post;
 import io.github.mchdf.mcutil.client.fx.Scene;
 import io.github.mchdf.mcutil.client.fx.Style;
+import io.github.mchdf.mcutil.client.sound.Clip;
+import io.github.mchdf.mcutil.client.sound.Sounds;
 import io.github.mchdf.mcutil.net.Wire;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import net.minecraft.client.Minecraft;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
@@ -60,6 +63,15 @@ final class BlackStar implements Effect {
 	/** How far its disk is tilted towards whoever looks. */
 	private static final double TILT = .30;
 
+	/** What lies about and is dragged into it, and what comes down again when it bursts. */
+	private static final Clip[] STONES = {Clip.GRAVEL, Clip.BASALT, Clip.DRIPSTONE};
+	/** The highest pitch at which it gulps in air before the last long breath. */
+	private static final double GULP = 1.6;
+	/** The pitch of that breath. */
+	private static final double LAST_BREATH = .55;
+	/** So many mobs at most are heard when they are caught. */
+	private static final int VOICES = 3;
+
 	/** How a caught mob is whirled about. */
 	private static final class Caught {
 		private final double pace;
@@ -90,9 +102,11 @@ final class BlackStar implements Effect {
 	private Vec3 star = Vec3.ZERO;
 	private double seconds;
 	private final Map<Integer, Caught> caught = new LinkedHashMap<>();
+	private final List<Integer> seized = new ArrayList<>();
 	private List<Integer> struck = List.of();
 	private boolean stopped;
 	private double fading;
+	private boolean silent;
 
 	private BlackStar(int cast) {
 		this.cast = cast;
@@ -113,6 +127,8 @@ final class BlackStar implements Effect {
 				star.star = place(n, 0);
 				star.seconds = n.get(3);
 				star.begin(Stage.OPEN);
+				// The plugin's hums higher every second.
+				Sounds.instead(SoundEvents.BEACON_AMBIENT, star.seconds + .5);
 			}
 			case "pull" -> star.take(message.mobs());
 			case "burst" -> {
@@ -147,7 +163,9 @@ final class BlackStar implements Effect {
 
 	private void take(List<Integer> mobs) {
 		for (int mob : mobs) {
-			caught.putIfAbsent(mob, new Caught(3 + caught.size() * .4));
+			if (caught.putIfAbsent(mob, new Caught(3 + caught.size() * .4)) == null) {
+				seized.add(mob);
+			}
 		}
 	}
 
@@ -155,6 +173,7 @@ final class BlackStar implements Effect {
 	public boolean step(Scene scene, double dt) {
 		if (stopped) {
 			fading += dt;
+			silence(scene);
 			return fading < FADING;
 		}
 		boolean first = !begun;
@@ -171,6 +190,7 @@ final class BlackStar implements Effect {
 			case FLYING -> {
 				if (first) {
 					scene.shake(.3);
+					soundThrow(scene);
 				}
 				yield age < flight + 1;
 			}
@@ -178,7 +198,12 @@ final class BlackStar implements Effect {
 				if (first) {
 					scene.shake(.6);
 					scene.wave(floor(star), 6, VOID).bend(.05);
+					soundOpen(scene);
 				}
+				if (age >= seconds - FADING) {
+					silence(scene);
+				}
+				soundSeized(scene);
 				whirl(scene, dt);
 				yield age < seconds + 1;
 			}
@@ -237,6 +262,8 @@ final class BlackStar implements Effect {
 	}
 
 	private void burst(Scene scene) {
+		silence(scene);
+		soundBurst(scene);
 		Vec3 ahead = scene.me().ahead();
 		scene.shake(1.2);
 		scene.wave(star, 5, DISK).life(.7).thick(.05).bend(.12).plane(new Vec3(-ahead.z, 0, ahead.x), Maths.UP);
@@ -248,6 +275,99 @@ final class BlackStar implements Effect {
 				Blows.strike(scene, mob, DISK, Maths.unit(mob.chest().subtract(star)));
 			}
 		}
+	}
+
+	// ---- what it sounds like ----
+
+	/** Something far too heavy for its size rushes off, and air is drawn in ahead of it until it opens. */
+	private void soundThrow(Scene scene) {
+		scene.sound(start, Clip.SAIL, .8, .6);
+		scene.sound(Maths.mix(start, star, .5), Clip.RETURN, .9, .9);
+		double pitch = clamp(Clip.INHALING / Math.max(.1, flight), .5, 2);
+		during(scene, flight - Clip.INHALING / pitch, () -> scene.sound(star, Clip.INHALE, .9, pitch));
+	}
+
+	/**
+	 * A heavy blow inwards that tears the air away. Then it pulls: a rumble and a roar out of the deep that grow, air that
+	 * is gulped in and stones dragged over the ground, both faster and faster, until all of it breaks off in the moment the
+	 * star goes out.
+	 */
+	private void soundOpen(Scene scene) {
+		double cut = seconds - FADING;
+		scene.sound(star, Clip.SMASH, .6, .6);
+		scene.sound(star, Clip.RIPTIDE, .6, .65);
+		scene.sound(star, Clip.EMERGE, .3, .8);
+		scene.sound(star, Clip.LONG_DIG, .6, 1.2);
+		double deep = clamp(Clip.CHARGING / cut, .5, 2);
+		during(scene, cut - Clip.CHARGING / deep, () -> scene.sound(star, Clip.CHARGE, .5, deep));
+		during(scene, cut - Clip.INHALING / LAST_BREATH, () -> scene.sound(star, Clip.INHALE, 1, LAST_BREATH));
+		for (double t = .3; t < cut - Clip.INHALING / GULP; t += rnd(.8, 1.2) * lerp(.62, .2, t / cut)) {
+			double u = t / cut;
+			during(scene, t, () -> scene.sound(star, Clip.INHALE, lerp(.35, .8, u), lerp(.8, GULP, u) * rnd(.95, 1.05)));
+		}
+		for (double t = .25; t < cut - .08; t += rnd(.75, 1.25) * lerp(.32, .10, t / cut)) {
+			double u = t / cut;
+			during(scene, t, () -> scene.sound(around(lerp(5, 1, u)), stone(), lerp(.25, .7, u) * rnd(.8, 1.2), rnd(.6, .7)));
+		}
+	}
+
+	/** The mobs just caught are jerked off their feet. */
+	private void soundSeized(Scene scene) {
+		double wait = 0;
+		for (int i = 0; i < Math.min(VOICES, seized.size()); i++) {
+			Body mob = scene.body(seized.get(i));
+			if (mob != null) {
+				during(scene, age + wait, () -> scene.sound(mob.chest(), Clip.UPDRAFT, .45, rnd(.65, .75)));
+				wait += rnd(.05, .1);
+			}
+		}
+		seized.clear();
+	}
+
+	/** Not a sound any more, the plugin's own portal included. */
+	private void silence(Scene scene) {
+		if (!silent) {
+			silent = true;
+			scene.hush();
+			Sounds.hushPlugin(SoundEvents.PORTAL_TRIGGER);
+		}
+	}
+
+	/**
+	 * Everything comes out again at once, on top of the plugin's explosion: rock snaps, the ground takes the blow, air
+	 * bursts outwards. Then it rains rubble, less and less of it, and the dust settles.
+	 */
+	private void soundBurst(Scene scene) {
+		scene.sound(star, Clip.HORN_BREAK, .6, .5);
+		scene.sound(star, Clip.SMASH, 1, .5);
+		scene.sound(star, Clip.SHOT, .6, .5);
+		scene.sound(star, Clip.CRACK, .65, .5);
+		during(scene, .18, () -> scene.sound(floor(star), Clip.EGG_BREAK, .6, .55));
+		for (double t = .25; t < .95 * AFTERGLOW; t += rnd(.75, 1.25) * lerp(.05, .14, t)) {
+			double loud = lerp(.8, .35, t);
+			during(scene, t, () -> scene.sound(around(rnd(1, 7)), stone(), loud * rnd(.8, 1.2), rnd(.69, .81)));
+		}
+		during(scene, .9 * AFTERGLOW, () -> scene.sound(floor(star), Clip.SAND, .6, .5));
+	}
+
+	/** At this second of the stage it is in, unless that is over, it has gone out or it has been cut short by then. */
+	private void during(Scene scene, double second, Runnable what) {
+		Stage now = stage;
+		scene.cue(second - age, () -> {
+			if (stage == now && !stopped && (now == Stage.BURST || !silent)) {
+				what.run();
+			}
+		});
+	}
+
+	private static Clip stone() {
+		return STONES[(int) rnd(0, STONES.length)];
+	}
+
+	/** Somewhere on the ground, so far from the star. */
+	private Vec3 around(double away) {
+		double h = rnd(0, TAU);
+		return floor(star.add(Math.cos(h) * away, 0, Math.sin(h) * away));
 	}
 
 	private static Vec3 floor(Vec3 at) {
