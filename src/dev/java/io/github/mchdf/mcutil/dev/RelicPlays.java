@@ -1,5 +1,7 @@
 package io.github.mchdf.mcutil.dev;
 
+import com.mojang.blaze3d.platform.InputConstants;
+import com.mojang.blaze3d.platform.Window;
 import io.github.mchdf.mcutil.client.Session;
 import io.github.mchdf.mcutil.client.fx.Draw;
 import io.github.mchdf.mcutil.client.fx.Effect;
@@ -7,22 +9,37 @@ import io.github.mchdf.mcutil.client.fx.Effects;
 import io.github.mchdf.mcutil.client.fx.Maths;
 import io.github.mchdf.mcutil.client.fx.Post;
 import io.github.mchdf.mcutil.client.fx.Scene;
+import io.github.mchdf.mcutil.client.gui.Hud;
 import io.github.mchdf.mcutil.client.relic.Reins;
 import io.github.mchdf.mcutil.net.Wire;
+import java.lang.reflect.Field;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
+import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.input.MouseButtonInfo;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.item.component.SwingAnimation;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Plays the server's part of whole relics on the game's clock, to film them in a world of one's own:
- * {@code tools/play do world 'call io.github.mchdf.mcutil.dev.RelicPlays#heart' 'film heart 9 10'}.
+ * Plays the server's part of whole relics on the game's clock, and the player's with them, to film them in the rooms of
+ * {@code tools/relic-room}: {@code tools/play do freeze 'call io.github.mchdf.mcutil.dev.RelicPlays#heart' 'film heart 9 30'
+ * thaw}. The mobs are those that stand there, the nearest first; every play moves them, so they are summoned anew for the next.
  */
 final class RelicPlays {
+	/** From one stroke of the brush to the next. */
+	private static final double STROKE = 3.2;
+	private static final double FALL = 20;
+
 	private record Cue(double at, Runnable what) {
 	}
 
@@ -33,89 +50,228 @@ final class RelicPlays {
 
 	/** Wears the heart, strikes the nearest mob on the beats after 2 seconds, and bursts the heart at 7. */
 	static String heart() {
-		wear("beating_heart", 0);
+		Effects.clear();
+		wear("beating_heart", "뛰는 심장", 0);
 		List<Cue> cues = new ArrayList<>();
 		for (int i = 1; i <= 5; i++) {
 			int cells = i;
-			cues.add(new Cue(1.05 * (i + 1), () -> say("beating_heart", "beat", List.of((double) cells, 5.0), mobs().subList(0, 1))));
+			cues.add(new Cue(1.05 * (i + 1), () -> {
+				Mob mob = mobs().getFirst();
+				swing();
+				strike(mob, Vec3.ZERO);
+				wear("beating_heart", "뛰는 심장", cells);
+				say("beating_heart", "beat", List.of((double) cells, 5.0), List.of(mob));
+			}));
 		}
 		cues.add(new Cue(7, () -> {
 			Vec3 at = player().position();
+			wear("beating_heart", "뛰는 심장", 0);
 			say("beating_heart", "use", List.of(at.x, at.y, at.z, 7.0, .045), mobs());
 		}));
+		for (Mob mob : mobs()) {
+			double away = mob.distanceTo(player());
+			cues.add(new Cue(7 + .045 * away, () -> strike(mob, away(player().position(), mob).scale(5).add(0, 6.5, 0))));
+		}
 		return play(cues);
 	}
 
 	// ---- 피의 붓 ----
 
+	/** A figure painted from the crosshair on, where the look has to be for it to go round or through the mobs. */
+	private enum Figure {
+		RING(19) {
+			@Override
+			double[] at(double done) {
+				double h = (done - .25) * Maths.TAU;
+				return new double[] {-Math.cos(h) * .47, (Math.sin(h) + 1) * .24};
+			}
+		},
+		CUT(5) {
+			@Override
+			double[] at(double done) {
+				double along = along(done, 0, 0, .35, -1, 1, 1);
+				return new double[] {along * .7, along * .09};
+			}
+		},
+		BOLT(19) {
+			@Override
+			double[] at(double done) {
+				return new double[] {along(done, 0, 0, .3, .38, .65, -.36, 1, .09), along(done, 0, 0, .3, .18, .65, .26, 1, .52)};
+			}
+		};
+
+		private final double pitch;
+
+		Figure(double pitch) {
+			this.pitch = pitch;
+		}
+
+		/** To the right and upwards, one block away from the eyes. */
+		abstract double[] at(double done);
+	}
+
 	static String ring() {
-		return brush(0, 20, at -> new double[] {Math.cos(at * 2 * Math.PI) * .3, Math.sin(at * 2 * Math.PI) * .3});
+		return paint(Figure.RING);
 	}
 
 	static String cut() {
-		return brush(1, 12, at -> new double[] {at * 1.2 - .6, 0});
+		return paint(Figure.CUT);
 	}
 
 	static String bolt() {
-		return brush(2, 12, at -> new double[] {at < .35 ? -at : at > .65 ? 1 - at : at * 2 - 1, .6 - at * 1.2});
+		return paint(Figure.BOLT);
 	}
 
-	private interface Line {
-		double[] at(double done);
+	/** All three figures, one after another. */
+	static String paint() {
+		return paint(Figure.values());
 	}
 
-	/** Paints for a second with the key held down, {@code down f} beforehand; then the stroke strikes all mobs. */
-	private static String brush(int shape, int points, Line line) {
+	/** Holds the relic's key and paints with the mouse for a second; each stroke strikes all mobs at 1.6 of its own time. */
+	private static String paint(Figure... figures) {
+		Effects.clear();
+		wear("blood_brush", "피의 붓", 0);
 		List<Cue> cues = new ArrayList<>();
-		cues.add(new Cue(0, () -> say("blood_brush", "aim", List.of(), List.of())));
-		cues.add(new Cue(1.6, () -> {
-			LocalPlayer player = player();
-			Vec3 look = player.getLookAngle();
-			Vec3 right = look.cross(new Vec3(0, 1, 0)).normalize();
-			Vec3 up = right.cross(look);
-			Vec3 eye = player.getEyePosition();
-			List<Double> n = new ArrayList<>(List.of((double) shape, eye.x, eye.y, eye.z));
-			for (int i = 0; i < points; i++) {
-				double[] at = line.at((double) i / (points - 1));
-				Vec3 way = look.add(right.scale(at[0])).add(up.scale(at[1])).normalize();
-				n.addAll(List.of(way.x, way.y, way.z));
+		double[] looks = new double[figures.length * 4];
+		for (int i = 0; i < figures.length; i++) {
+			Figure figure = figures[i];
+			double from = i * STROKE;
+			looks[i * 4] = from - .5;
+			looks[i * 4 + 2] = from + .3;
+			looks[i * 4 + 1] = figures[Math.max(0, i - 1)].pitch;
+			looks[i * 4 + 3] = figure.pitch;
+			cues.add(new Cue(from + .4, () -> key(true)));
+			cues.add(new Cue(from + 1.5, () -> key(false)));
+			cues.add(new Cue(from + 1.6, () -> stroke(figure)));
+			if (figure != Figure.RING) {
+				Vec3 push = figure == Figure.CUT ? player().getLookAngle().multiply(1, 0, 1).normalize().scale(3).add(0, 3, 0) : Vec3.ZERO;
+				cues.add(new Cue(from + 1.7, () -> mobs().forEach(mob -> strike(mob, push))));
 			}
-			say("blood_brush", "draw", n, mobs());
-		}));
+		}
+		int[] granted = {0};
 		double[] pen = {0, 0};
 		return play(cues, t -> {
+			player().setXRot((float) along(t, looks));
+			player().setOldPosAndRot();
 			Reins reins = Reins.held();
-			if (reins != null && t > .5 && t < 1.5) {
-				double[] at = line.at(t - .5);
-				double degrees = 1 / Maths.RAD;
-				reins.turn((at[0] - pen[0]) * degrees, -(at[1] - pen[1]) * degrees);
+			if (reins == null) {
+				return;
+			}
+			int i = (int) (t / STROKE);
+			if (granted[0] == i) {
+				granted[0]++;
+				say("blood_brush", "aim", List.of(), List.of());
+				pen[0] = 0;
+				pen[1] = 0;
+			}
+			// A mouse says where it is more often than there are pictures.
+			double done = Maths.clamp(t - i * STROKE - .5);
+			for (int part = 1; part <= 4; part++) {
+				double[] at = figures[i].at(Math.max(0, done - (4 - part) / 120.0));
+				reins.turn((at[0] - pen[0]) / Maths.RAD, -(at[1] - pen[1]) / Maths.RAD);
 				pen[0] = at[0];
 				pen[1] = at[1];
 			}
 		});
 	}
 
+	private static void stroke(Figure figure) {
+		LocalPlayer player = player();
+		Vec3 look = player.getLookAngle();
+		Vec3 right = look.cross(new Vec3(0, 1, 0)).normalize();
+		Vec3 up = right.cross(look);
+		Vec3 eye = player.getEyePosition();
+		List<Double> n = new ArrayList<>(List.of((double) figure.ordinal(), eye.x, eye.y, eye.z));
+		for (int i = 0; i < 40; i++) {
+			double[] at = figure.at(i / 39.0);
+			Vec3 way = look.add(right.scale(at[0])).add(up.scale(at[1])).normalize();
+			n.addAll(List.of(way.x, way.y, way.z));
+		}
+		if (figure == Figure.RING) {
+			mobs().forEach(mob -> strike(mob, Vec3.ZERO));
+		}
+		say("blood_brush", "draw", n, mobs());
+	}
+
+	/** Presses or lets go of the relic's key. */
+	private static void key(boolean down) {
+		InputConstants.Key key = Minecraft.getInstance().options.keySwapOffhand.getDefaultKey();
+		KeyMapping.set(key, down);
+		if (down) {
+			KeyMapping.click(key);
+		}
+	}
+
 	// ---- 꼭두각시 실 ----
 
-	/** Ties the nearest mob, which stands still here, strikes twice and lets it burst. */
+	/** Ties the nearest mob, walks it to the two next ones to strike them, looks back at the player, and lets it burst. */
 	static String string() {
-		List<Integer> puppet = mobs().subList(0, 1);
+		Effects.clear();
+		wear("puppet_string", "꼭두각시 실", 0);
+		List<Mob> mobs = mobs();
+		Mob puppet = mobs.getFirst();
+		Mob first = mobs.stream().skip(1).min(Comparator.comparingDouble(mob -> Math.abs(mob.getX() - puppet.getX()))).orElseThrow();
+		Mob second = mobs.stream().filter(mob -> mob != puppet && mob != first).max(Comparator.comparingDouble(Entity::getX)).orElseThrow();
+		Vec3 start = puppet.position();
+		Vec3 one = first.position().add(away(first.position(), puppet).scale(2.4));
+		Vec3 two = second.position().add(unit(one.subtract(second.position())).scale(2.4));
+		double yaw = player().getYRot();
+		double north = yaw(first.position().subtract(one), yaw);
+		double east = yaw(second.position().subtract(two), north);
+		double back = yaw(player().position().subtract(two), east);
+		double[] looks = {1.1, yaw, 1.5, north, 2.75, north, 3.25, east, 4.45, east, 5.3, back};
+		double[] before = {yaw};
 		return play(List.of(
-				new Cue(0, () -> say("puppet_string", "use", List.of(.75, 5.0, .45, 3.1), puppet)),
-				new Cue(.75, () -> say("puppet_string", "tie", List.of(), puppet)),
-				new Cue(5.75, () -> say("puppet_string", "out", List.of(.45, .55), puppet)),
-				new Cue(6.3, () -> {
-					Entity mob = Minecraft.getInstance().level.getEntity(puppet.getFirst());
-					Vec3 at = mob.position().add(0, mob.getBbHeight() * .6, 0);
-					say("puppet_string", "burst", List.of(at.x, at.y, at.z, 3.4), mobs());
-				})));
+				new Cue(0, () -> say("puppet_string", "use", List.of(.75, 5.0, .45, 3.1), List.of(puppet))),
+				new Cue(.75, () -> say("puppet_string", "tie", List.of(), List.of(puppet))),
+				new Cue(2.4, () -> Reins.held().attack()),
+				new Cue(2.5, () -> swing(puppet, first)),
+				new Cue(4, () -> Reins.held().attack()),
+				new Cue(4.1, () -> swing(puppet, second)),
+				new Cue(5.75, () -> say("puppet_string", "out", List.of(.45, .55), List.of(puppet))),
+				new Cue(6.3, () -> burst(puppet))), t -> {
+					if (puppet.isRemoved()) {
+						return;
+					}
+					double now = along(t, looks);
+					Reins reins = Reins.held();
+					if (reins != null) {
+						reins.turn(now - before[0], 0);
+					}
+					before[0] = now;
+					put(puppet, t < 2.5 ? Maths.mix(start, one, along(t, 1.2, 0, 2.2, 1)) : Maths.mix(one, two, along(t, 3.1, 0, 3.8, 1)));
+					if (t > .75) {
+						face(puppet, now);
+						mobs.stream().skip(1).forEach(mob -> face(mob, yaw(puppet.position().subtract(mob.position()), mob.getYRot())));
+					}
+				});
+	}
+
+	private static void swing(Mob puppet, Mob struck) {
+		say("puppet_string", "swing", List.of(), List.of(struck));
+		strike(struck, away(puppet.position(), struck).scale(2).add(0, 3, 0));
+	}
+
+	private static void burst(Mob puppet) {
+		Vec3 at = puppet.position().add(0, puppet.getBbHeight() * .6, 0);
+		List<Mob> near = mobs().stream().filter(mob -> mob.distanceTo(puppet) < 3.4).toList();
+		say("puppet_string", "burst", List.of(at.x, at.y, at.z, 3.4), near);
+		near.forEach(mob -> strike(mob, away(at, mob).scale(5).add(0, 6, 0)));
+		puppet.discard();
 	}
 
 	// ---- 찢어진 지도 ----
 
 	/** Opens a map of the design's rooms, to pick one with the mouse. */
 	static String map() {
-		wear("torn_map", 0);
+		wear("torn_map", "찢어진 지도", 0);
+		floor(2);
+		say("torn_map", "open", List.of(), List.of());
+		return "open";
+	}
+
+	/** The design's floor, with the party in this one of its rooms. */
+	private static void floor(int here) {
 		String[][] rooms = {{"0,1", "TREASURE"}, {"1,1", "COMBAT"}, {"2,1", "COMBAT"}, {"3,1", "SHOP"}, {"2,2", "START"}, {"3,2", "COMBAT"}, {"1,0", "SECRET"},
 				{"4,1", null}, {"4,0", "BOSS"}};
 		String[] doors = {"E", "WEN", "WES", "WES", "N", "N", "S", "WN", "S"};
@@ -124,52 +280,213 @@ final class RelicPlays {
 			String[] at = rooms[i][0].split(",");
 			list.add(new Wire.Room(Integer.parseInt(at[0]), Integer.parseInt(at[1]), rooms[i][1], i < 7, true, doors[i], ""));
 		}
-		Session.accept(new Wire.Floor(1, 0, 0, 5, 3, list, 2, List.of()));
-		say("torn_map", "open", List.of(), List.of());
-		return "open";
+		Session.accept(new Wire.Floor(1, 0, 0, 5, 3, list, here, List.of()));
 	}
 
 	/** Tears the view and turns the player round behind it. */
 	static String tear() {
 		LocalPlayer player = player();
-		Vec3 at = player.position();
-		Vec3 to = at.add(Maths.look((player.getYRot() + 180) * Maths.RAD, 0).scale(-6));
-		float yaw = player.getYRot() + 180;
-		return play(List.of(
-				new Cue(0, () -> say("torn_map", "tear", List.of(1.25, at.x, at.y, at.z, to.x, to.y, to.z, (double) yaw), List.of())),
-				new Cue(1.25, () -> {
-					player.setPos(to);
-					player.setYRot(yaw);
-					player.setOldPosAndRot();
-					say("torn_map", "arrive", List.of(to.x, to.y, to.z, (double) yaw), List.of());
-				})));
+		double yaw = player.getYRot() + 180;
+		return play(tear(0, player.position().add(Maths.look(yaw * Maths.RAD, 0).scale(-6)), yaw));
+	}
+
+	private static List<Cue> tear(double from, Vec3 to, double yaw) {
+		return List.of(
+				new Cue(from, () -> {
+					Vec3 at = player().position();
+					say("torn_map", "tear", List.of(1.25, at.x, at.y, at.z, to.x, to.y, to.z, yaw), List.of());
+				}),
+				new Cue(from + 1.25, () -> {
+					go(to, yaw);
+					say("torn_map", "arrive", List.of(to.x, to.y, to.z, yaw), List.of());
+				}));
+	}
+
+	/**
+	 * Opens the map, leads the mouse over the start, a fight, the treasure and the secret room, picks that one, and goes
+	 * there: the room in the west.
+	 */
+	static String travel() {
+		Effects.clear();
+		wear("torn_map", "찢어진 지도", 0);
+		floor(2);
+		List<Cue> cues = new ArrayList<>();
+		cues.add(new Cue(.4, () -> say("torn_map", "open", List.of(), List.of())));
+		cues.add(new Cue(2.6, () -> {
+			click(1);
+			click(0);
+		}));
+		cues.addAll(tear(2.7, new Vec3(95.5, -60, 109), 90));
+		cues.add(new Cue(4, () -> floor(6)));
+		return play(cues, t -> {
+			if (t > .4 && t < 2.6) {
+				double column = along(t, .5, 2, .85, 2, 1, 2, 1.3, 1, 1.45, 1, 1.75, 0, 1.9, 0, 2.2, 1);
+				double row = along(t, .5, 1.6, .85, 2, 1, 2, 1.3, 1, 1.75, 1, 1.9, 1, 2.2, 0);
+				// Where MapSheet has them.
+				point((column - 2) * .128, .095 - (row - 1) * .152);
+			}
+		});
+	}
+
+	/** Moves the mouse to a place on the view, counted from its middle to the right and upwards, the view being 1 high. */
+	private static void point(double x, double y) {
+		Minecraft client = Minecraft.getInstance();
+		Window window = client.getWindow();
+		client.mouseHandler.setIgnoreFirstMove();
+		client.mouseHandler.onMove(window.handle(), window.getScreenWidth() / 2.0 + x * window.getScreenHeight(), (.5 - y) * window.getScreenHeight(), 0, 0);
+	}
+
+	private static void click(int action) {
+		Minecraft client = Minecraft.getInstance();
+		client.mouseHandler.onButton(client.getWindow().handle(), new MouseButtonInfo(InputConstants.MOUSE_BUTTON_LEFT, 0), action);
 	}
 
 	// ---- the server's part ----
 
-	private static void wear(String relic, int charge) {
+	/** Shows a relic in its place on the HUD, with empty slots and some silver beside it. */
+	private static void wear(String relic, String name, int charge) {
 		boolean heart = relic.equals("beating_heart");
-		Session.accept(new Wire.Hud(List.of(), 0, 0, new Wire.Relic(relic, "유물", 0, 0, false, charge, heart ? 5 : 0), 0));
+		Session.accept(new Wire.Hud(Arrays.asList(null, null, null, null), 0, 0, new Wire.Relic(relic, name, 0, 0, false, charge, heart ? 5 : 0), 120));
 	}
 
-	private static void say(String relic, String act, List<Double> n, List<Integer> mobs) {
-		Session.accept(new Wire.RelicFx(relic, act, 1, player().getId(), n, mobs, ""));
+	private static void say(String relic, String act, List<Double> n, List<Mob> mobs) {
+		Session.accept(new Wire.RelicFx(relic, act, 1, player().getId(), n, mobs.stream().map(Entity::getId).toList(), ""));
 	}
+
+	/** Puts the player somewhere else, on the server too, which would bring them back otherwise. */
+	private static void go(Vec3 to, double yaw) {
+		LocalPlayer player = player();
+		player.setPos(to);
+		player.setYRot((float) yaw);
+		player.setXRot(0);
+		player.setOldPosAndRot();
+		MinecraftServer server = Minecraft.getInstance().getSingleplayerServer();
+		server.execute(() -> server.getPlayerList().getPlayer(player.getUUID()).connection.teleport(to.x, to.y, to.z, (float) yaw, 0));
+	}
+
+	/** Turns a mob red for a moment and throws it with this speed, in blocks a second. */
+	static void strike(Mob mob, Vec3 speed) {
+		double floor = mob.getY();
+		mob.hurtTime = 1;
+		Effects.start(new Hand() {
+			private Vec3 flies = speed;
+
+			@Override
+			public boolean step(Scene scene, double dt) {
+				boolean red = scene.t < .45;
+				// Ticks count it down in real time, however slowly a film goes on.
+				mob.hurtTime = red ? 9 : 0;
+				if (flies.lengthSqr() > 0) {
+					flies = flies.add(0, -FALL * dt, 0);
+					Vec3 to = mob.position().add(flies.scale(dt));
+					put(mob, new Vec3(to.x, Math.max(floor, to.y), to.z));
+					if (to.y <= floor) {
+						flies = Vec3.ZERO;
+					}
+				}
+				return !mob.isRemoved() && (red || flies.lengthSqr() > 0);
+			}
+		}, player().getId());
+	}
+
+	/** Swings the player's arm on the HUD's clock: the game's own swing goes by ticks, many of which pass between two pictures. */
+	static void swing() {
+		Effects.start(new Hand() {
+			@Override
+			public boolean step(Scene scene, double dt) {
+				double done = scene.t / .3;
+				player().swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, false);
+				try {
+					Field swing = LivingEntity.class.getDeclaredField("swingState");
+					swing.setAccessible(true);
+					Object state = swing.get(player());
+					for (String name : List.of("animation", "oldAnimation")) {
+						Field animation = state.getClass().getDeclaredField(name);
+						animation.setAccessible(true);
+						animation.setFloat(state, done < 1 ? (float) done : 0);
+					}
+					if (done >= 1) {
+						Field current = state.getClass().getDeclaredField("currentSwing");
+						current.setAccessible(true);
+						current.set(state, null);
+					}
+				} catch (ReflectiveOperationException e) {
+					throw new IllegalStateException(e);
+				}
+				return done < 1;
+			}
+		}, player().getId());
+	}
+
+	// ---- the stage ----
 
 	private static LocalPlayer player() {
 		return Minecraft.getInstance().player;
 	}
 
 	/** All mobs, the nearest first. */
-	private static List<Integer> mobs() {
-		List<Entity> mobs = new ArrayList<>();
+	private static List<Mob> mobs() {
+		List<Mob> mobs = new ArrayList<>();
 		for (Entity entity : Minecraft.getInstance().level.entitiesForRendering()) {
-			if (entity instanceof Mob) {
-				mobs.add(entity);
+			if (entity instanceof Mob mob) {
+				mobs.add(mob);
 			}
 		}
 		mobs.sort(Comparator.comparingDouble(player()::distanceToSqr));
-		return mobs.stream().map(Entity::getId).toList();
+		return mobs;
+	}
+
+	/** Moves a mob here and in the world's own server, which would soon call it back otherwise. */
+	static void put(Mob mob, Vec3 feet) {
+		mob.setPos(feet);
+		mob.setOldPosAndRot();
+		MinecraftServer server = Minecraft.getInstance().getSingleplayerServer();
+		server.execute(() -> {
+			Entity there = server.overworld().getEntity(mob.getUUID());
+			if (there != null) {
+				there.setPos(feet);
+			}
+		});
+	}
+
+	private static void face(Mob mob, double yaw) {
+		mob.setYRot((float) yaw);
+		mob.setYHeadRot((float) yaw);
+		mob.setYBodyRot((float) yaw);
+		mob.setOldPosAndRot();
+		mob.yHeadRotO = mob.yHeadRot;
+		mob.yBodyRotO = mob.yBodyRot;
+	}
+
+	/** Which way the mob is from there, along the ground. */
+	private static Vec3 away(Vec3 from, Entity mob) {
+		return unit(mob.position().subtract(from));
+	}
+
+	private static Vec3 unit(Vec3 way) {
+		return way.multiply(1, 0, 1).normalize();
+	}
+
+	/** The yaw that looks this way, counted on from another so that the shorter turn leads there. */
+	private static double yaw(Vec3 way, double from) {
+		return from + Math.IEEEremainder(Math.atan2(-way.x, way.z) / Maths.RAD - from, 360);
+	}
+
+	/** A value that goes softly from one key to the next; the keys are times, each followed by what the value is then. */
+	private static double along(double t, double... keys) {
+		int i = 0;
+		while (i + 2 < keys.length && t >= keys[i + 2]) {
+			i += 2;
+		}
+		return i + 2 >= keys.length || t <= keys[i] ? keys[i + 1]
+				: Maths.lerp(keys[i + 1], keys[i + 3], Maths.ease((t - keys[i]) / (keys[i + 2] - keys[i])));
+	}
+
+	/** Moves things on the clock of the effects, without anything to see of its own. */
+	private abstract static class Hand implements Effect {
+		@Override
+		public void draw(Scene scene, Draw d, Post post) {
+		}
 	}
 
 	private interface Meanwhile {
@@ -181,9 +498,11 @@ final class RelicPlays {
 		});
 	}
 
+	/** Says by the HUD's clock when it began, to find the sounds of the play in what {@code heard} answers. */
 	private static String play(List<Cue> cues, Meanwhile meanwhile) {
 		List<Cue> left = new ArrayList<>(cues);
-		Effects.start(new Effect() {
+		left.sort(Comparator.comparingDouble(Cue::at));
+		Effects.start(new Hand() {
 			@Override
 			public boolean step(Scene scene, double dt) {
 				while (!left.isEmpty() && left.getFirst().at <= scene.t + 1e-6) {
@@ -192,11 +511,7 @@ final class RelicPlays {
 				meanwhile.at(scene.t);
 				return !left.isEmpty();
 			}
-
-			@Override
-			public void draw(Scene scene, Draw d, Post post) {
-			}
 		}, player().getId());
-		return "playing";
+		return String.format(Locale.ROOT, "playing from %.3f", Hud.now());
 	}
 }

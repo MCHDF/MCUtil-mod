@@ -7,10 +7,12 @@ import io.github.mchdf.mcutil.client.fx.Effects;
 import io.github.mchdf.mcutil.client.fx.Maths;
 import io.github.mchdf.mcutil.client.fx.Post;
 import io.github.mchdf.mcutil.client.fx.Scene;
+import io.github.mchdf.mcutil.client.gui.Hud;
 import io.github.mchdf.mcutil.net.Wire;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 import java.util.function.Consumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
@@ -75,10 +77,10 @@ final class SpaceRelicFilms {
 		return ORIGIN.add(x, y, z);
 	}
 
-	private static void put(Entity entity, Vec3 feet) {
-		entity.setPos(feet);
-		entity.setOldPosAndRot();
-		entity.setDeltaMovement(Vec3.ZERO);
+	private static void put(Vec3 feet) {
+		player().setPos(feet);
+		player().setOldPosAndRot();
+		player().setDeltaMovement(Vec3.ZERO);
 	}
 
 	/** Lets the player look at a place, as the design's hand does it. */
@@ -116,15 +118,16 @@ final class SpaceRelicFilms {
 		Session.accept(new Wire.RelicFx(relic, act, cast, player().getId(), n, mobs, text));
 	}
 
+	/** Says by the HUD's clock when it began, to find the sounds of the film in what {@code heard} answers. */
 	private static String play(Film film) {
 		Effects.clear();
 		Effects.start(film, player().getId());
-		return "playing";
+		return String.format(Locale.ROOT, "playing from %.3f", Hud.now());
 	}
 
-	/** Pulls the skeleton at the back, then flies to the wall. */
+	/** Pulls the skeleton at the back, then flies to the wall, falls down there and looks back into the room. */
 	static String hook() {
-		put(player(), at(9.5, 0, 15));
+		put(at(9.5, 0, 15));
 		Mob caught = nearest(at(13.6, 0, 4.4));
 		Vec3 from = caught.position();
 		Vec3 chest = chest(caught);
@@ -143,22 +146,27 @@ final class SpaceRelicFilms {
 				.from(1.8, t -> once(t, () -> say("chain_hook", "throw", 1, List.of(0.0, chest.x, chest.y, chest.z, 0.0, 0.0, 0.0, flight, .35),
 						List.of(caught.getId()), null)))
 				.from(1.8 + flight, t -> once(t, () -> {
-					caught.hurtTime = 8;
+					RelicPlays.strike(caught, Vec3.ZERO);
 					say("chain_hook", "hit", 1, List.of(chest.x, chest.y, chest.z), List.of(caught.getId()), null);
 				}))
-				.from(1.9 + flight, t -> put(caught, along(from, to, t / .35, 1.1)))
+				.from(1.9 + flight, t -> RelicPlays.put(caught, along(from, to, t / .35, 1.1)))
 				.from(2.25 + flight, t -> once(t, () -> say("chain_hook", "land", 1, List.of(to.x, to.y, to.z), List.of(caught.getId()), null)))
-				.from(3, t -> look(wall))
+				.from(2.9, t -> look(Maths.mix(chest, wall, Maths.ease(t / .5))))
 				.from(3.6, t -> once(t, () -> say("chain_hook", "aim", 2, List.of(), List.of(), null)))
 				.from(4.5, t -> once(t, () -> say("chain_hook", "throw", 2, List.of(1.0, wall.x, wall.y, wall.z, 0.0, 0.0, 1.0, wallFlight, move), List.of(), null)))
 				.from(4.5 + wallFlight, t -> once(t, () -> say("chain_hook", "hit", 2, List.of(wall.x, wall.y, wall.z), List.of(), null)))
-				.from(4.6 + wallFlight, t -> put(player(), along(start, goal, t / move, .5)))
-				.from(4.6 + wallFlight + move, t -> once(t, () -> say("chain_hook", "land", 2, List.of(goal.x, goal.y, goal.z), List.of(), null))));
+				.from(4.6 + wallFlight, t -> put(along(start, goal, t / move, .5)))
+				.from(4.6 + wallFlight + move, t -> {
+					once(t, () -> say("chain_hook", "land", 2, List.of(goal.x, goal.y, goal.z), List.of(), null));
+					put(new Vec3(goal.x, Math.max(ORIGIN.y, goal.y - 14 * t * t), goal.z));
+					double round = Maths.ease((t - .15) / .6);
+					turn((float) (180 + Math.toDegrees(Math.atan2(4 - 9.5, 15)) + 165 * round), (float) Maths.lerp(-14, 5, round));
+				}));
 	}
 
 	/** Throws the star between six mobs, which it whirls about and flings away. */
 	static String star() {
-		put(player(), at(9.5, 0, 15.6));
+		put(at(9.5, 0, 15.6));
 		List<Mob> mobs = mobs();
 		List<Integer> ids = mobs.stream().map(Entity::getId).toList();
 		Vec3 look = Maths.look(0, .10);
@@ -180,17 +188,13 @@ final class SpaceRelicFilms {
 				.from(0, t -> turn(180 - 6, -2))
 				.from(.7, t -> once(t, () -> say("black_star", "aim", 1, List.of(), List.of(), null)))
 				.from(1, t -> turn(180, -6))
-				.from(1.7, t -> once(t, () -> {
-					say("black_star", "throw", 1, List.of(start.x, start.y, start.z, speed.x, speed.y, speed.z, 29.16, last.x, last.y, last.z, seconds),
-							List.of(), null);
-					PluginSounds.play(start, SoundEvents.ENDER_PEARL_THROW, 1, .5);
-				}))
+				.from(1.7, t -> once(t, () -> say("black_star", "throw", 1,
+						List.of(start.x, start.y, start.z, speed.x, speed.y, speed.z, 29.16, last.x, last.y, last.z, seconds), List.of(), null)))
 				.from(open, t -> {
 					once(t, () -> {
 						turn(180, 0);
 						say("black_star", "open", 1, List.of(star.x, star.y, star.z, 3.0, 7.0), List.of(), null);
 						say("black_star", "pull", 1, List.of(), ids, null);
-						PluginSounds.play(star, SoundEvents.PORTAL_TRIGGER, .6, 1.4);
 					});
 					double dt = t - before[0];
 					if (Math.floor(t - .05) > Math.floor(before[0] - .05)) {
@@ -202,8 +206,7 @@ final class SpaceRelicFilms {
 					}
 				})
 				.from(open + 3.05, t -> once(t, () -> {
-					PluginSounds.play(star, SoundEvents.GENERIC_EXPLODE.value(), 1, .6);
-					mobs.forEach(mob -> mob.hurtTime = 8);
+					mobs.forEach(mob -> RelicPlays.strike(mob, Vec3.ZERO));
 					say("black_star", "burst", 1, List.of(star.x, star.y, star.z, 7.0), ids, null);
 				})));
 	}
@@ -216,12 +219,12 @@ final class SpaceRelicFilms {
 		double pull = far > .95 ? 2.4 : 0;
 		double round = 3.6 / Math.max(.8, far);
 		double y = Maths.lerp(mob.getY(), ORIGIN.y + 1 + Math.sin(i * 2 + t * 2) * .5, Math.min(1, dt * 1.6));
-		put(mob, new Vec3(mob.getX() + (dx / far * pull - dz / far * round) * u, y, mob.getZ() + (dz / far * pull + dx / far * round) * u));
+		RelicPlays.put(mob, new Vec3(mob.getX() + (dx / far * pull - dz / far * round) * u, y, mob.getZ() + (dz / far * pull + dx / far * round) * u));
 	}
 
 	/** Walks backwards for five seconds, is hurt on the way, and winds back. Wants a Hud message that puts the relic on. */
 	static String glass() {
-		put(player(), at(9.5, 0, 7.4));
+		put(at(9.5, 0, 7.4));
 		turn(180, 3);
 		player().setHealth(20);
 		List<Vec3> way = new ArrayList<>();
@@ -231,7 +234,7 @@ final class SpaceRelicFilms {
 					double dt = t - before[0];
 					before[0] = t;
 					if (t < 4.6) {
-						put(player(), player().position().add(Math.sin(t * 1.6) * .12 * 4.3 * dt, 0, .44 * 4.3 * dt));
+						put(player().position().add(Math.sin(t * 1.6) * .12 * 4.3 * dt, 0, .44 * 4.3 * dt));
 					}
 					if (t > 1.3) {
 						way.add(player().position());
@@ -248,13 +251,13 @@ final class SpaceRelicFilms {
 					}
 					say("rewind_glass", "use", 1, n, List.of(), null);
 				}))
-				.from(5.8, t -> once(t, () -> put(player(), way.getFirst())))
+				.from(5.8, t -> once(t, () -> put(way.getFirst())))
 				.from(6.25, t -> once(t, () -> say("rewind_glass", "land", 1, List.of(way.getFirst().x, way.getFirst().y, way.getFirst().z, 20.0), List.of(), null))));
 	}
 
 	/** Looks into the room north of this one, then finds the secret one in the west. */
 	static String eye() {
-		put(player(), at(9.5, 0, 11));
+		put(at(9.5, 0, 11));
 		turn(180, 1);
 		List<Double> room = List.of(0.0, 1.0, 99.0, -61.0, 78.0, 104.6, -60.0, 92.0, 107.2, -60.0, 91.0, 111.0, -60.0, 91.4, 109.0, -60.0, 88.6, 113.4, -60.0, 89.6);
 		return play(new Film(8.2)

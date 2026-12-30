@@ -367,7 +367,12 @@ final class EffectGallery {
 					part = 2;
 					say(player, "dash", List.of(1.0, 10.0, .4, start.x, start.y, start.z, ahead.x, ahead.z), List.of());
 				}
-				if (part == 2) {
+				if (part == 2 && scene.t > 2.45) {
+					part = 3;
+					Vec3 end = Maths.add(start, ahead, 10);
+					say(player, "land", List.of(end.x, end.y, end.z), List.of());
+				}
+				if (part >= 2) {
 					Vec3 at = Maths.add(start, ahead, 10 * Maths.out3((scene.t - 2) / .42));
 					player.setPos(at);
 					player.setOldPosAndRot();
@@ -384,6 +389,8 @@ final class EffectGallery {
 					thrown.replaceAll((mob, speed) -> {
 						mob.setPos(mob.position().add(speed.scale(dt)));
 						mob.setOldPosAndRot();
+						// Every three seconds the server repeats where a mob is, as a step from here: without this it would be put back.
+						mob.getPositionCodec().setBase(mob.position());
 						return speed.scale(Math.exp(-dt * 5));
 					});
 				}

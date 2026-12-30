@@ -37,6 +37,8 @@ public final class Scene {
 	/** Whether sparks and swings stand still in the air. */
 	public boolean stopped;
 	Eye.@Nullable Elsewhere elsewhere;
+	/** Seconds that are still to be caught up on in this very picture, after a hitch of the game. */
+	double behind;
 	private final int who;
 	private final ArrayDeque<Spark> sparks = new ArrayDeque<>();
 	private final List<Wave> waves = new ArrayList<>();
@@ -168,7 +170,7 @@ public final class Scene {
 		}
 		double when = t + seconds;
 		later(seconds, () -> {
-			if (t - when < Sounds.LATE) {
+			if (t + behind - when < Sounds.LATE) {
 				sound.run();
 			}
 		});

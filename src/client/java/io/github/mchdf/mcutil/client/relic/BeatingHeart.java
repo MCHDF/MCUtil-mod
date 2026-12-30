@@ -1,6 +1,7 @@
 package io.github.mchdf.mcutil.client.relic;
 
 import static io.github.mchdf.mcutil.client.fx.Maths.TAU;
+import static io.github.mchdf.mcutil.client.fx.Maths.clamp;
 
 import io.github.mchdf.mcutil.client.fx.Draw;
 import io.github.mchdf.mcutil.client.fx.Effects;
@@ -15,10 +16,15 @@ import io.github.mchdf.mcutil.client.pixel.Colors;
 import io.github.mchdf.mcutil.client.pixel.PixelFont;
 import io.github.mchdf.mcutil.client.pixel.Pixels;
 import io.github.mchdf.mcutil.client.Session;
+import io.github.mchdf.mcutil.client.sound.Clip;
+import io.github.mchdf.mcutil.client.sound.Sounds;
 import io.github.mchdf.mcutil.net.Wire;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.monster.Enemy;
+import net.minecraft.world.phys.AABB;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -63,6 +69,17 @@ public final class BeatingHeart implements Placed {
 	private static final int GLINT = 0xFFFFD0C8;
 	private static final int EMPTY = 0xE6502830;
 
+	// The beat is in D, as the game's bass drum is. Every full cell adds to it, in D minor at first; with four the chord hangs
+	// in the air, and with all five it comes to rest in D major.
+	private static final int[][] CHORDS = {{}, {38}, {38, 45}, {38, 45, 53}, {38, 45, 55, 60}, {38, 45, 54, 62}};
+	/** From this note on the guitar plays, below it the bass. */
+	private static final int HIGH = 50;
+	/** The beat is heard while a mob is this near, and more softly without one as long as a cell is full. */
+	private static final double NEAR = 16;
+	private static final double ALONE = .5;
+	/** It comes and goes by so much with every beat. */
+	private static final double FADING = 1 / 3.0;
+
 	private final double began = Hud.now();
 	private long beats;
 	private int cells;
@@ -71,6 +88,11 @@ public final class BeatingHeart implements Placed {
 	/** 1 at a beat, and 1 when a blow fell on it; both calm down at once. */
 	private double thump;
 	private double pop;
+	/** How loud the beat is now, 0 to 1. */
+	private double loud;
+	private boolean upbeat;
+	/** Whether the player has already heard that all cells are full. */
+	private boolean told;
 
 	/** The player attacks, looses an arrow or releases the cannon at this very moment. */
 	public static void attack() {
@@ -85,15 +107,17 @@ public final class BeatingHeart implements Placed {
 		BeatingHeart heart = Effects.find(BeatingHeart.class, message.who());
 		switch (message.act()) {
 			case "beat" -> {
-				Effects.start(new HeartBlow(message.mobs()), message.who());
+				int full = message.n().getFirst().intValue();
+				Effects.start(new HeartBlow(message.mobs(), full, heart != null && full == CELLS && !heart.told), message.who());
 				if (heart != null) {
-					heart.fill(message.n().getFirst().intValue());
+					heart.fill(full);
 					heart.pop = 1;
 				}
 			}
 			case "miss" -> {
 				if (heart != null) {
 					heart.fill(message.n().getFirst().intValue());
+					soundMiss();
 				}
 			}
 			case "use" -> {
@@ -109,6 +133,7 @@ public final class BeatingHeart implements Placed {
 
 	private void fill(int cells) {
 		this.cells = cells;
+		told = cells == CELLS;
 		known = Session.get(Wire.Hud.class);
 	}
 
@@ -132,6 +157,7 @@ public final class BeatingHeart implements Placed {
 		if (hud != known) {
 			known = hud;
 			cells = hud.relic().charge();
+			told &= cells == CELLS;
 		}
 		thump = Math.max(0, thump - dt * 3.2);
 		pop = Math.max(0, pop - dt * 2.4);
@@ -141,8 +167,52 @@ public final class BeatingHeart implements Placed {
 			thump = 1;
 			scene.shake(.12 + cells * .04);
 			scene.wave(scene.me().floor(), 3 + cells * .5, HEART).life(.55);
+			loud += clamp((mobNear(scene) ? 1 : cells > 0 ? ALONE : 0) - loud, -FADING, FADING);
+			soundBeat();
+		}
+		if (phase() >= .5 != upbeat) {
+			upbeat = !upbeat;
+			soundUpbeat();
 		}
 		return true;
+	}
+
+	// ---- what it sounds like ----
+
+	/** Looked up once a beat. */
+	private static boolean mobNear(Scene scene) {
+		AABB around = AABB.ofSize(scene.me().chest(), 2 * NEAR, NEAR, 2 * NEAR);
+		return !Minecraft.getInstance().level.getEntitiesOfClass(Mob.class, around, mob -> mob instanceof Enemy && mob.isAlive()).isEmpty();
+	}
+
+	/** Soft, for it goes on for whole fights, but right on the beat: a drum, and the chord of the cells that are full. */
+	private void soundBeat() {
+		if (loud <= 0 || phase() * PERIOD > Sounds.LATE) {
+			return;
+		}
+		Sounds.inside(Clip.KICK, .24 * loud, 1);
+		Sounds.inside(Clip.HAT, .35 * loud, .9);
+		for (int note : CHORDS[Math.clamp(cells, 0, CELLS)]) {
+			Clip clip = note < HIGH ? Clip.BASS : Clip.GUITAR;
+			Sounds.inside(clip, .16 * loud, clip.pitch(note));
+		}
+		if (cells >= CELLS) {
+			Sounds.inside(Clip.HORN, .08 * loud, Clip.HORN.pitch(62));
+			Sounds.inside(Clip.CRYSTAL_TAP, .32 * loud, Clip.CRYSTAL_TAP.pitch(90));
+		}
+	}
+
+	/** Halfway to the next beat, barely there: it helps to feel when that one comes. */
+	private void soundUpbeat() {
+		if (upbeat && loud > 0 && (phase() - .5) * PERIOD < Sounds.LATE) {
+			Sounds.inside(Clip.HAT, .18 * loud, .7);
+		}
+	}
+
+	/** A blow beside the beat: a dull note that sinks. */
+	private static void soundMiss() {
+		Sounds.inside(Clip.BASS, .30, Clip.BASS.pitch(44)).glide(Clip.BASS.pitch(37), .3);
+		Sounds.inside(Clip.CLOTH, .40, .6);
 	}
 
 	@Override

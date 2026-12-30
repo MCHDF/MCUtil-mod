@@ -18,9 +18,11 @@ import io.github.mchdf.mcutil.client.fx.Maths;
 import io.github.mchdf.mcutil.client.fx.Post;
 import io.github.mchdf.mcutil.client.fx.Scene;
 import io.github.mchdf.mcutil.client.fx.Style;
+import io.github.mchdf.mcutil.client.sound.Clip;
 import io.github.mchdf.mcutil.net.Wire;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import net.minecraft.world.phys.Vec3;
@@ -41,11 +43,29 @@ final class GustRod extends Fading {
 	private static final double EYES = 1.62;
 	private static final double GONE = 1.25;
 
+	// The sound is in D, on the five notes D, E, F sharp, A and B, so that whatever meets in the wind agrees.
+	/** The flute is the wind: a note for every eighth of the way the wall has run, fast at first and then slower. */
+	private static final int[] RUN = {74, 76, 78, 81, 83, 86, 88};
+	/** Then it holds a chord, and once more from further off. */
+	private static final int[] CHORD = {66, 69, 74, 78};
+	private static final double HELD = .62;
+	private static final double AGAIN = .94;
+	private static final int[] HORNS = {62, 69};
+	/** Gusts that go round with the wall. */
+	private static final double[] GUSTS = {.10, .32, .56, .84};
+	/** A wind chime, stirred and left to itself. Each of its notes brings the one an octave and a fourth above along. */
+	private static final double[] STIRRED = {.16, .24, .31, .42, .50, .62, .73, .88, 1.05, 1.24};
+	private static final int[] CHIMES = {93, 88, 95, 90, 100, 90, 93, 88, 83, 81};
+	/** A note for each mob thrown, and so many at most at a time. */
+	private static final int[] LIFTS = {62, 64, 66, 69, 71, 74, 76, 78};
+	private static final int VOICES = 3;
+
 	private final Vec3 from;
 	private final double scale;
 	private final double running;
 	private final List<Integer> met = new ArrayList<>();
 	private final Map<Integer, Thrown> thrown = new HashMap<>();
+	private int thrownHeard;
 
 	/** Somebody turning over in the air until they are down again. */
 	private static final class Thrown {
@@ -59,6 +79,8 @@ final class GustRod extends Fading {
 		private double age;
 		private double tilt;
 		private double turn;
+		/** Whether they have come down again after they were in the air. */
+		private boolean down;
 
 		boolean step(Scene scene, int id, double dt) {
 			Body mob = scene.body(id);
@@ -71,6 +93,7 @@ final class GustRod extends Fading {
 				return age < RISING;
 			}
 			if (height < .05) {
+				down = true;
 				return false;
 			}
 			tilt += spin * dt * .4;
@@ -107,6 +130,80 @@ final class GustRod extends Fading {
 		scene.shake(.7);
 		scene.wave(from.add(0, .06, 0), 6.6 * scale, MINT).bend(.07).life(.8);
 		scene.fov = 84;
+		soundGust(scene);
+	}
+
+	/** The plugin itself lets the burst be heard; this is the wind that runs away from it, and what it stirs. */
+	private void soundGust(Scene scene) {
+		Vec3 middle = from.add(0, EYES, 0);
+		scene.sound(middle, Clip.BASS, .25, Clip.BASS.pitch(38));
+		later(scene, .06, () -> {
+			scene.sound(middle, Clip.FLAP, .28, 1.2);
+			// Its end whistles on D and F sharp, once it has come up to its own pitch.
+			scene.sound(middle, Clip.RIPTIDE, .5, .7).glide(1, .3);
+		});
+		for (int i = 0; i < RUN.length; i++) {
+			int note = RUN[i];
+			double loud = .32 + .03 * i;
+			double second = running * (1 - Math.cbrt(1 - (i + 1) / (RUN.length + 1.0)));
+			later(scene, second, () -> scene.sound(wall(second, 0), Clip.FLUTE, loud, Clip.FLUTE.pitch(note)));
+		}
+		for (int i = 0; i < GUSTS.length; i++) {
+			double second = GUSTS[i];
+			double loud = .95 - .17 * i;
+			double pitch = 1.4 - .2 * i;
+			double side = i * TAU / 3;
+			later(scene, second, () -> scene.sound(wall(second, side), Clip.BREEZE, loud, pitch).glide(pitch * .7, .6));
+		}
+		for (int note : HORNS) {
+			double pitch = Clip.HORN.pitch(note);
+			later(scene, HELD - Clip.CALLING / pitch, () -> scene.sound(middle, Clip.HORN, .13, pitch));
+		}
+		for (int i = 0; i < CHORD.length; i++) {
+			int note = CHORD[i];
+			double side = i * TAU / CHORD.length;
+			later(scene, HELD + i * .03, () -> scene.sound(wall(HELD, side), Clip.FLUTE, .20, Clip.FLUTE.pitch(note)));
+			later(scene, AGAIN + i * .03, () -> scene.sound(wall(AGAIN, side), Clip.FLUTE, .11, Clip.FLUTE.pitch(note)));
+		}
+		for (int i = 0; i < CHIMES.length; i++) {
+			int note = CHIMES[i];
+			double second = STIRRED[i];
+			double loud = .6 - .04 * i;
+			double side = hash(i) * TAU;
+			later(scene, second, () -> scene.sound(wall(second, side), Clip.CHIME, loud, Clip.CHIME.pitch(note)));
+		}
+	}
+
+	/** Air shoots up under a mob, and the harp and the bells go up a note with each. */
+	private void soundThrown(Scene scene, Vec3 at, double after) {
+		int count = thrownHeard++;
+		int note = LIFTS[count];
+		later(scene, scene.t + after, () -> {
+			scene.sound(at, Clip.UPDRAFT, .27, 1.1 + count * .06);
+			scene.sound(at, Clip.HARP, .5, Clip.HARP.pitch(note));
+			scene.sound(at, Clip.GLOCKENSPIEL, .45, Clip.GLOCKENSPIEL.pitch(note + 24));
+		});
+	}
+
+	/** Somebody is down again. */
+	private static void soundDown(Scene scene, Vec3 at) {
+		scene.sound(at, Clip.KICK, .20, rnd(.8, 1));
+		scene.sound(at, Clip.THUD, .7, rnd(.7, .9));
+	}
+
+	/** At this second of the gust, if it has not been cut short by then. */
+	private void later(Scene scene, double second, Runnable what) {
+		scene.cue(second - scene.t, () -> {
+			if (there == 1) {
+				what.run();
+			}
+		});
+	}
+
+	/** A place on the wall as it is at this second, turning with it, {@code side} being where it began. */
+	private Vec3 wall(double t, double side) {
+		double h = side + t * 7;
+		return from.add(Math.cos(h) * reach(t), EYES, Math.sin(h) * reach(t));
 	}
 
 	@Override
@@ -122,16 +219,34 @@ final class GustRod extends Fading {
 						Burst.of(MINT).speed(0).drift(new Vec3(-z * 9 + x * 3, rnd(.5, 3), x * 9 + z * 3).scale(scale)).life(.6).size(.05).drag(1.6).gravity(-1));
 			}
 		}
+		int voices = 0;
 		for (int id : met) {
 			Body mob = scene.body(id);
 			if (mob != null) {
+				if (voices < VOICES && thrownHeard < LIFTS.length) {
+					soundThrown(scene, mob.chest(), voices++ * .05);
+				}
 				Blows.strike(scene, mob, MINT, Maths.unit(mob.feet().subtract(from).multiply(1, 0, 1)));
 				thrown.put(id, new Thrown());
 			}
 		}
 		met.clear();
-		thrown.entrySet().removeIf(entry -> !entry.getValue().step(scene, entry.getKey(), dt));
+		stepThrown(scene, dt);
 		return scene.t < GONE || !thrown.isEmpty();
+	}
+
+	private void stepThrown(Scene scene, double dt) {
+		int voices = 0;
+		for (Iterator<Map.Entry<Integer, Thrown>> all = thrown.entrySet().iterator(); all.hasNext();) {
+			Map.Entry<Integer, Thrown> one = all.next();
+			if (!one.getValue().step(scene, one.getKey(), dt)) {
+				all.remove();
+				Body mob = scene.body(one.getKey());
+				if (one.getValue().down && mob != null && voices++ < VOICES) {
+					soundDown(scene, mob.floor());
+				}
+			}
+		}
 	}
 
 	private double height(double y) {

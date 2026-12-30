@@ -24,11 +24,14 @@ import io.github.mchdf.mcutil.client.gui.View;
 import io.github.mchdf.mcutil.client.pixel.Colors;
 import io.github.mchdf.mcutil.client.pixel.PixelFont;
 import io.github.mchdf.mcutil.client.pixel.Pixels;
+import io.github.mchdf.mcutil.client.sound.Clip;
+import io.github.mchdf.mcutil.client.sound.Sounds;
 import io.github.mchdf.mcutil.net.Wire;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.Mob;
@@ -60,6 +63,26 @@ final class BloodBrush implements Marked, Reins {
 	private static final double ZAP = .6;
 	/** From the stroke to the blow of a cut and of the lightning. */
 	private static final double BLOW = .1;
+	/** How far up and down the view the brush goes from its middle. */
+	private static final double EDGE = .48;
+
+	// The sound is in G minor, as the spell is that the plugin lets be heard with a ring. The brush itself plays only the notes of
+	// HEIGHTS, from the bottom of the view to its top, and one of DEPTHS below every fourth of them.
+	private static final int[] HEIGHTS = {55, 58, 60, 62, 65, 67, 70, 72, 74, 77};
+	private static final int[] DEPTHS = {43, 50, 46, 48};
+	/** So many notes further the brush plays in turn while it keeps to one height, or a straight line would be a single note. */
+	private static final int[] TURNS = {0, 2, 1, 3};
+	/** So far the brush goes, and so long it takes at least, from one note to the next. */
+	private static final double PLUCK = .09;
+	private static final double SOONEST = .1;
+	/** The ring goes round once and closes on G, the slash is a G without a third, the lightning leaps down, up and down into C minor. */
+	private static final int[] CIRCLE = {67, 70, 74, 77, 74, 70, 67, 62, 58, 62};
+	private static final double CLOSED = .55;
+	private static final int[] SLASH = {43, 50, 55, 62};
+	private static final int[] ZIGZAG = {77, 65, 74, 60};
+	private static final int[] STRUCK = {84, 87, 91};
+	/** So many mobs at most are heard. */
+	private static final int VOICES = 3;
 
 	static final Handling HANDLING = new Handling() {
 		@Override
@@ -117,6 +140,13 @@ final class BloodBrush implements Marked, Reins {
 	/** Where the brush is on the view, counted like the stroke. */
 	private double x;
 	private double y;
+	/** Where and when the brush last played a note, the height of that note, and how many it has played there and in all. */
+	private double playedX;
+	private double playedY;
+	private double played;
+	private int height = -1;
+	private int again;
+	private int plucks;
 	private boolean painting;
 	/** The plugin has let the brush be used. */
 	private boolean granted;
@@ -197,7 +227,7 @@ final class BloodBrush implements Marked, Reins {
 		double wide = (double) window.getWidth() / window.getHeight() / 2 - .02;
 		double view = view();
 		x = clamp(x + right * RAD / view, -wide, wide);
-		y = clamp(y - down * RAD / view, -.48, .48);
+		y = clamp(y - down * RAD / view, -EDGE, EDGE);
 		stroke.to(x, y);
 	}
 
@@ -255,11 +285,18 @@ final class BloodBrush implements Marked, Reins {
 	@Override
 	public boolean step(Scene scene, double dt) {
 		if (refused || scene.gone()) {
+			scene.mute();
 			return false;
 		}
 		if (granted && !called) {
 			called = true;
 			scene.call(RELIC, INK);
+			if (painting) {
+				soundSinking(scene);
+			}
+		}
+		if (granted && painting) {
+			soundPainting(scene);
 		}
 		waiting = Math.max(0, waiting - dt);
 		sunk = clamp(sunk + dt * (painting && granted ? 5 : -4));
@@ -270,12 +307,21 @@ final class BloodBrush implements Marked, Reins {
 		if (painted != null) {
 			if (age < 0) {
 				age = 0;
+				scene.mute();
 				cast(scene);
+				soundCast(scene);
 			}
 			age += dt;
+		} else if (!painting && waiting == 0) {
+			scene.mute();
 		}
+		boolean binding = !bound.isEmpty();
 		bound.replaceAll((id, left) -> Math.min(left, freed(id) ? .3 : BOUND) - dt);
 		bound.values().removeIf(left -> left <= 0);
+		if (binding && bound.isEmpty()) {
+			// The chord holds them as long as the bonds do.
+			scene.mute();
+		}
 		return painting || waiting > 0 || sunk > 0 || painted != null && age < 1 || !bound.isEmpty() || !bolts.isEmpty();
 	}
 
@@ -311,6 +357,137 @@ final class BloodBrush implements Marked, Reins {
 	private static Body now(Scene scene, Body mob) {
 		Body now = scene.body(mob.id());
 		return now == null ? mob : now;
+	}
+
+	// ---- what it sounds like ----
+
+	/** The world sinks into blood, for whoever paints: until the brush is put away. */
+	private static void soundSinking(Scene scene) {
+		Vec3 at = scene.me().eye();
+		scene.sound(at, Clip.SPELL, .4, Clip.SPELL.pitch(67)).glide(.5, 1.2);
+		scene.sound(at, Clip.HORN_DEEP, .16, Clip.HORN_DEEP.pitch(31));
+	}
+
+	/** The painting plays, for whoever paints: the higher the brush, the higher the note. It is silent while the brush rests. */
+	private void soundPainting(Scene scene) {
+		if (Math.hypot(x - playedX, y - playedY) < PLUCK || scene.t - played < SOONEST) {
+			return;
+		}
+		int now = Math.min((int) ((y / EDGE + 1) / 2 * HEIGHTS.length), HEIGHTS.length - 1);
+		again = now == height ? again + 1 : 0;
+		height = now;
+		playedX = x;
+		playedY = y;
+		played = scene.t;
+		int turn = TURNS[again % TURNS.length];
+		int note = HEIGHTS[now < HEIGHTS.length / 2 ? now + turn : now - turn];
+		Sounds.inside(Clip.HARP, .5, Clip.HARP.pitch(note));
+		Sounds.inside(Clip.INK, .4, 1.4 + .06 * now);
+		if (plucks % 4 == 0) {
+			Sounds.inside(Clip.GUITAR, .4, Clip.GUITAR.pitch(DEPTHS[plucks / 4 % DEPTHS.length]));
+		}
+		plucks++;
+	}
+
+	/** The shape answers, and with it the mobs it has touched. */
+	private void soundCast(Scene scene) {
+		Vec3 at = add(painted.eye, painted.ahead, 3);
+		List<Body> mobs = touched.stream().map(scene::body).filter(Objects::nonNull).limit(VOICES).toList();
+		switch (painted.shape) {
+			case RING -> soundRing(scene, at, mobs);
+			case CUT -> soundCut(scene, at, mobs);
+			case BOLT -> soundBolt(scene, at, mobs);
+		}
+	}
+
+	/** The harp goes round once; as it closes, the bonds are pulled tight, and horns hold whoever is inside. */
+	private static void soundRing(Scene scene, Vec3 at, List<Body> mobs) {
+		for (int i = 0; i < CIRCLE.length; i++) {
+			int note = CIRCLE[i];
+			later(scene, CLOSED * i / CIRCLE.length, () -> scene.sound(at, Clip.HARP, .45, Clip.HARP.pitch(note)));
+		}
+		later(scene, CLOSED, () -> scene.sound(at, Clip.HARP, .55, Clip.HARP.pitch(CIRCLE[0])));
+		if (mobs.isEmpty()) {
+			return;
+		}
+		for (int i = 0; i < mobs.size(); i++) {
+			Vec3 mob = mobs.get(i).chest();
+			double pitch = .7 + i * .1;
+			later(scene, i * .06, () -> scene.sound(mob, Clip.LEASH, .9, pitch));
+			later(scene, CLOSED - .17 + i * .05, () -> scene.sound(mob, Clip.LEASH, .9, pitch * 1.3));
+		}
+		later(scene, CLOSED, () -> {
+			scene.sound(at, Clip.GUITAR, .55, Clip.GUITAR.pitch(43));
+			scene.sound(at, Clip.BELL, .7, Clip.BELL.pitch(55.4));
+		});
+		scene.sound(at, Clip.HORN_DEEP, .26, Clip.HORN_DEEP.pitch(43));
+		horn(scene, at, CLOSED, .26, 62);
+		horn(scene, at, CLOSED, .24, 67);
+		horn(scene, at, CLOSED, .22, 70);
+	}
+
+	/**
+	 * One blade of air that flies off into the room, a bare chord raked over it, and what it cuts is wet. The horns call with
+	 * the blow; their long notes follow from the highest to the lowest while the slash flies away.
+	 */
+	private void soundCut(Scene scene, Vec3 at, List<Body> mobs) {
+		scene.sound(at, Clip.SMASH_AIR, .34, .675);
+		scene.sound(add(painted.eye, painted.ahead, 8), Clip.RIPTIDE, .34, .77);
+		for (int i = 0; i < SLASH.length; i++) {
+			int note = SLASH[i];
+			later(scene, BLOW * i / (SLASH.length - 1), () -> scene.sound(at, Clip.GUITAR, .5, Clip.GUITAR.pitch(note)));
+		}
+		scene.sound(at, Clip.HORN, .34, Clip.HORN.pitch(55));
+		scene.sound(at, Clip.HORN, .30, Clip.HORN.pitch(62));
+		scene.sound(at, Clip.HORN, .25, Clip.HORN.pitch(67));
+		for (int i = 0; i < mobs.size(); i++) {
+			Vec3 mob = mobs.get(i).chest();
+			double pitch = 1.7 - i * .2;
+			later(scene, BLOW + i * .03, () -> scene.sound(mob, Clip.SQUISH, .45, pitch));
+		}
+		if (!mobs.isEmpty()) {
+			later(scene, BLOW, () -> scene.sound(mobs.getFirst().chest(), Clip.SQUIRT, .26, 2));
+		}
+	}
+
+	/** It leaps down, up and down into the blow. The thunder of it is the plugin's; the horns only darken that. */
+	private static void soundBolt(Scene scene, Vec3 at, List<Body> mobs) {
+		for (int i = 0; i < ZIGZAG.length; i++) {
+			int note = ZIGZAG[i];
+			later(scene, BLOW * i / (ZIGZAG.length - 1), () -> {
+				scene.sound(at, Clip.BANJO, .45, Clip.BANJO.pitch(note));
+				scene.sound(at, Clip.HARP, .40, Clip.HARP.pitch(note));
+			});
+		}
+		later(scene, BLOW, () -> scene.sound(at, Clip.GUITAR, .6, Clip.GUITAR.pitch(48)));
+		if (mobs.isEmpty()) {
+			return;
+		}
+		later(scene, BLOW, () -> scene.sound(at, Clip.BELL, .8, Clip.BELL.pitch(48.4)));
+		for (int i = 0; i < mobs.size(); i++) {
+			Vec3 mob = mobs.get(i).chest();
+			int note = STRUCK[i];
+			later(scene, BLOW + i * .05, () -> scene.sound(mob, Clip.GLOCKENSPIEL, .5, Clip.GLOCKENSPIEL.pitch(note)));
+		}
+		scene.sound(at, Clip.HORN_DEEP, .30, Clip.HORN_DEEP.pitch(48));
+		horn(scene, at, CLOSED, .36, 60);
+		horn(scene, at, CLOSED, .32, 63);
+		horn(scene, at, CLOSED, .28, 67);
+	}
+
+	/** A horn whose long note begins at this second. */
+	private static void horn(Scene scene, Vec3 at, double second, double volume, int note) {
+		double pitch = Clip.HORN.pitch(note);
+		later(scene, second - Clip.CALLING / pitch, () -> scene.sound(at, Clip.HORN, volume, pitch));
+	}
+
+	/** After so many seconds, unless whoever painted is gone by then. */
+	private static void later(Scene scene, double seconds, Runnable sound) {
+		scene.cue(seconds, () -> {
+			if (!scene.gone()) {
+				sound.run();
+			}
+		});
 	}
 
 	// ---- drawing ----

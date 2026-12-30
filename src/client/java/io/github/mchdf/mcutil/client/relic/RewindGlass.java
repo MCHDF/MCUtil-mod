@@ -23,6 +23,7 @@ import io.github.mchdf.mcutil.client.gui.Hud;
 import io.github.mchdf.mcutil.client.gui.View;
 import io.github.mchdf.mcutil.client.pixel.PixelFont;
 import io.github.mchdf.mcutil.client.pixel.Pixels;
+import io.github.mchdf.mcutil.client.sound.Clip;
 import io.github.mchdf.mcutil.net.Wire;
 import java.util.ArrayList;
 import java.util.List;
@@ -76,6 +77,15 @@ final class RewindGlass implements Marked {
 	private static final double MOVED = .7;
 	private static final double LONGEST = 1.6;
 
+	// The sound is in D: on the way back everything leans on its fifth, A, and with the landing D is there.
+	/** The scale runs backwards, a note every turn; the harp plays a third below, which is two notes further on. */
+	private static final int[] SCALE = {78, 76, 74, 73, 71, 69, 67, 66, 64, 62, 61, 59, 57, 55, 54};
+	private static final int TURNS = SCALE.length - 2;
+	/** What is wound up turns fastest after so many seconds, at its own pitch. */
+	private static final double WINDING = .47;
+	/** Notes closer together than this come out of a single picture, after the game stood still for a moment. */
+	private static final double AT_ONCE = .01;
+
 	private record Moment(double t, Vec3 feet, double yaw, double pitch, double health, float walk) {
 	}
 
@@ -90,6 +100,9 @@ final class RewindGlass implements Marked {
 		private boolean landed;
 		/** The health last shown to the player; if theirs is another, the server has spoken since. */
 		private float shown;
+		/** The turn heard last, and when that was. */
+		private int turn = -1;
+		private double turned;
 
 		private Run(List<Moment> path, List<Double> n, double back) {
 			this.path = path;
@@ -109,6 +122,8 @@ final class RewindGlass implements Marked {
 	private @Nullable Run run;
 	private Vec3 eyes = Vec3.ZERO;
 	private boolean begun;
+	/** Whether what is heard on the way back has not been broken off yet. */
+	private boolean sounding;
 
 	static void hear(Wire.RelicFx message) {
 		RewindGlass glass = Effects.find(RewindGlass.class, message.who());
@@ -155,7 +170,12 @@ final class RewindGlass implements Marked {
 	@Override
 	public boolean step(Scene scene, double dt) {
 		if (scene.gone()) {
+			scene.mute();
 			return false;
+		}
+		if (run == null && sounding) {
+			sounding = false;
+			scene.mute();
 		}
 		if (run != null) {
 			rewind(scene, run, dt);
@@ -183,11 +203,13 @@ final class RewindGlass implements Marked {
 			begun = true;
 			scene.call("rewind_glass", GLASS);
 			scene.shake(.5);
+			soundWay(scene, run);
 		}
 		run.t += dt / run.seconds;
 		double u = ease(run.t);
 		scene.fov = 70 + Math.sin(u * Math.PI) * 24;
 		carry(scene, run, u);
+		soundTurn(scene, run, (int) (u * TURNS));
 		if (scene.own()) {
 			LocalPlayer player = Minecraft.getInstance().player;
 			if (player.getHealth() == run.shown) {
@@ -203,7 +225,83 @@ final class RewindGlass implements Marked {
 			scene.shake(.6);
 			scene.wave(scene.me().floor(), 6, GLASS).bend(.08);
 			scene.burst(scene.me().feet().add(0, 1, 0), 50, Burst.of(GLASS, SUN).speed(5).life(.8));
+			soundLanding(scene);
 		}
+	}
+
+	// ---- what it sounds like ----
+
+	/**
+	 * Everything grows as if played backwards, and breaks off with the landing. It comes from where the way ends, so whoever
+	 * is wound back flies into it.
+	 */
+	private void soundWay(Scene scene, Run run) {
+		// What is left of the last time.
+		scene.mute();
+		sounding = true;
+		Vec3 end = run.path.getFirst().feet.add(0, 1, 0);
+		scene.sound(end, Clip.INHALE, .9, clamp(Clip.INHALING / run.seconds, .5, 2));
+		scene.sound(end, Clip.CRANK, .7, clamp(WINDING / (run.seconds / 2), .5, 2));
+		scene.sound(end, Clip.HORN_DEEP, .2, Clip.HORN_DEEP.pitch(45));
+		double bell = Clip.BELL_SWELL.pitch(93);
+		scene.cue(run.seconds - Clip.SWELLING / bell, () -> {
+			if (this.run == run) {
+				scene.sound(end, Clip.BELL_SWELL, 1, bell);
+			}
+		});
+	}
+
+	/** One turn of the glass, faster and slower as the way goes by: two notes, a tick and sand, left behind where they were heard. */
+	private void soundTurn(Scene scene, Run run, int turn) {
+		if (turn == run.turn || turn >= TURNS) {
+			return;
+		}
+		run.turn = turn;
+		double now = Hud.now();
+		if (now - run.turned < AT_ONCE) {
+			return;
+		}
+		run.turned = now;
+		boolean tick = turn % 2 == 0;
+		double fast = Math.sin(clamp(run.t) * Math.PI);
+		Vec3 at = add(eyes, scene.me().side(), tick ? 1.5 : -1.5);
+		scene.sound(at, Clip.VIBRAPHONE, .20 + .08 * fast, Clip.VIBRAPHONE.pitch(SCALE[turn]));
+		scene.sound(at, Clip.HARP, .24 + .12 * fast, Clip.HARP.pitch(SCALE[turn + 2]));
+		scene.sound(at, Clip.TICK, .30, tick ? 1.4 : 1.18);
+		if (tick) {
+			scene.sound(at, Clip.SAND, .2 + .3 * fast, .8 + .9 * fast);
+		}
+	}
+
+	/** The way breaks off and D major is there at once, bright, under the plugin's beacon; then a breath, and the clock ticks on. */
+	private void soundLanding(Scene scene) {
+		sounding = false;
+		scene.hush();
+		Vec3 at = scene.me().chest();
+		scene.sound(at, Clip.BELL, 1, Clip.BELL.pitch(62));
+		scene.sound(at, Clip.BASS, .45, Clip.BASS.pitch(38));
+		scene.sound(at, Clip.GLOCKENSPIEL, .8, Clip.GLOCKENSPIEL.pitch(90));
+		scene.sound(at, Clip.CRYSTAL_GS, .9, Clip.CRYSTAL_GS.pitch(93));
+		scene.sound(at, Clip.VIBRAPHONE, .4, Clip.VIBRAPHONE.pitch(74));
+		scene.sound(at, Clip.HARP, .5, Clip.HARP.pitch(62));
+		scene.sound(at, Clip.SPELL, .6, Clip.SPELL.pitch(62));
+		scene.sound(at, Clip.SPELL, .45, Clip.SPELL.pitch(69));
+		ifThere(scene, .06, () -> {
+			scene.sound(at, Clip.GLOCKENSPIEL, .6, Clip.GLOCKENSPIEL.pitch(98));
+			scene.sound(at, Clip.CRYSTAL_CS, .8, Clip.CRYSTAL_CS.pitch(81));
+			scene.sound(at, Clip.HARP, .5, Clip.HARP.pitch(69));
+			scene.sound(at, Clip.HARP, .5, Clip.HARP.pitch(78));
+		});
+		ifThere(scene, .12, () -> scene.sound(at, Clip.BREEZE, .8, .85));
+		ifThere(scene, .35, () -> scene.sound(at, Clip.TICK, .5, .93));
+	}
+
+	private static void ifThere(Scene scene, double seconds, Runnable what) {
+		scene.cue(seconds, () -> {
+			if (!scene.gone()) {
+				what.run();
+			}
+		});
 	}
 
 	/** Leads the eyes back along the way. Without shaking they stay, and the picture closes over the jump instead. */

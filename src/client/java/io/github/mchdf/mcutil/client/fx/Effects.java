@@ -160,6 +160,7 @@ public final class Effects {
 		int steps = Math.max(1, (int) Math.ceil(passed / STEP - 1e-6));
 		for (int i = 0; i < steps; i++) {
 			double dt = passed / steps;
+			playing.scene.behind = passed - (i + 1) * dt;
 			playing.scene.step(dt);
 			if (!playing.ended && !playing.effect.step(playing.scene, dt)) {
 				end(playing);

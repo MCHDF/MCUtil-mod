@@ -16,6 +16,8 @@ import io.github.mchdf.mcutil.client.fx.Maths;
 import io.github.mchdf.mcutil.client.fx.Post;
 import io.github.mchdf.mcutil.client.fx.Scene;
 import io.github.mchdf.mcutil.client.fx.Style;
+import io.github.mchdf.mcutil.client.sound.Clip;
+import io.github.mchdf.mcutil.client.sound.Voice;
 import io.github.mchdf.mcutil.net.Wire;
 import java.util.ArrayList;
 import java.util.List;
@@ -40,6 +42,25 @@ final class LightningRod extends Fading {
 	/** The mark reaches this much farther than the strikes, as mobs are wider than the place they stand on. */
 	private static final double MOB = .5;
 
+	// The sound: the aim waits on G, then every strike is a chord of horns, C major, D major and E major.
+	private static final int[][] HORNS = {{60, 64, 67}, {62, 66, 69}, {59, 64, 68, 71}};
+	private static final int[] ROOTS = {48, 50, 52};
+	/** A horn blows a short note and then a long one. After so many seconds at its own pitch it is silent between them. */
+	private static final double BETWEEN = .4;
+	/** What runs up with the spark to each strike. */
+	private static final int[][] SPARKS = {{62, 67, 71, 74}, {64, 69, 73, 76}, {66, 71, 75, 78}};
+	/** What crackles down with each bolt. */
+	private static final int[][] BOLTS = {{100, 91, 96, 88, 91, 84}, {102, 93, 98, 90, 93, 86}, {100, 92, 95, 88, 92, 83, 88, 80}};
+	private static final double SPARK_STEP = .05;
+	private static final double BOLT_STEP = .035;
+	/** While they aim it growls so many times, this many seconds apart. */
+	private static final int GROWLS = 3;
+	private static final double GROWL = 5;
+	/** The chords come from no farther away than this, or those of a distant strike would be lost. */
+	private static final double NEAR = 8;
+	/** So many mobs at most are heard with a strike. */
+	private static final int VOICES = 2;
+
 	private @Nullable Vec3 mark;
 	private double radius = 2;
 	private boolean fallen;
@@ -47,6 +68,12 @@ final class LightningRod extends Fading {
 	private double flash;
 	/** How much of the dim blue light is there. */
 	private double dusk;
+	private int growls;
+	/** When the air crackles next while they aim. */
+	private double crackle = .3;
+	private boolean charging;
+	/** What grows until the first strike. */
+	private final List<Voice> charge = new ArrayList<>();
 
 	/** One of the strikes, still to come until the server says it is there. */
 	private static final class Strike {
@@ -56,6 +83,7 @@ final class LightningRod extends Fading {
 
 		private final Vec3 at;
 		private final double seed = rnd(0, 50);
+		private final int number;
 		private final boolean first;
 		/** Less than 0 before it strikes. */
 		private double age;
@@ -66,6 +94,7 @@ final class LightningRod extends Fading {
 
 		private Strike(Vec3 mark, int number, double in) {
 			at = mark.add(Math.cos(number * 2.1) * .7, 0, Math.sin(number * 2.1) * .7);
+			this.number = number;
 			first = number == 0;
 			age = -in;
 		}
@@ -136,7 +165,12 @@ final class LightningRod extends Fading {
 				mark = ground(scene);
 			}
 			dusk = Math.min(1, dusk + dt * 4);
+			soundAim(scene);
 			return true;
+		}
+		if (!charging) {
+			charging = true;
+			soundFall(scene);
 		}
 		flash = Math.max(0, flash - dt * 6);
 		boolean over = true;
@@ -174,6 +208,7 @@ final class LightningRod extends Fading {
 	private void strike(Scene scene, Strike strike) {
 		strike.struck = true;
 		strike.age = 0;
+		soundStrike(scene, strike);
 		flash = 1;
 		scene.shake(1);
 		scene.wave(strike.at.add(0, .05, 0), 4.4, BOLT).bend(.08).crack(3).life(.6);
@@ -185,6 +220,112 @@ final class LightningRod extends Fading {
 				Blows.strike(scene, mob, BOLT, away.length() > .1 ? Maths.unit(away) : null);
 			}
 		}
+	}
+
+	// ---- what it sounds like ----
+
+	/** Only for the one who aims: the sky growls far away, more softly every time, and now and then the air crackles. */
+	private void soundAim(Scene scene) {
+		if (!scene.own()) {
+			return;
+		}
+		Vec3 at = scene.me().chest();
+		if (growls < GROWLS && scene.t >= growls * GROWL) {
+			double loud = 1 - .25 * growls++;
+			scene.sound(at, Clip.HORN_DEEP, .15 * loud, Clip.HORN_DEEP.pitch(31));
+			scene.sound(at, Clip.HORN_DEEP, .10 * loud, Clip.HORN_DEEP.pitch(38));
+			scene.sound(at, Clip.THUNDER, .07 * loud, .6);
+		}
+		if (scene.t >= crackle) {
+			crackle = scene.t + rnd(1.2, 2.6);
+			for (int i = 0; i < 3; i++) {
+				scene.cue(i * rnd(.03, .08), () -> {
+					if (there == 1 && !fallen) {
+						scene.sound(at, Clip.IGNITE, rnd(.4, .8), rnd(1.4, 2));
+					}
+				});
+			}
+		}
+	}
+
+	/** The growling stops and air is drawn in until the first strike. A spark runs up to every one of them. */
+	private void soundFall(Scene scene) {
+		scene.mute();
+		double first = -strikes.getFirst().age;
+		double pitch = clamp(Clip.INHALING / Math.max(.1, first), .5, 2);
+		Vec3 at = near(scene, mark);
+		charge.add(scene.sound(at, Clip.INHALE, 1, pitch));
+		charge.add(scene.sound(at, Clip.SPELL, .8, Clip.SPELL.pitch(67)).glide(Clip.SPELL.pitch(74), first));
+		for (Strike strike : strikes) {
+			int[] notes = SPARKS[chord(strike)];
+			for (int i = 0; i < notes.length; i++) {
+				int note = notes[i];
+				double loud = .35 + .07 * i;
+				scene.cue(-strike.age - (notes.length - i) * SPARK_STEP, () -> {
+					if (there == 1 && !strike.struck) {
+						scene.sound(at, Clip.HARP, loud, Clip.HARP.pitch(note));
+					}
+				});
+			}
+		}
+	}
+
+	/** The plugin lets the thunder be heard; this is the brass on it, short at first. Only after the last strike the horns hold their chord. */
+	private void soundStrike(Scene scene, Strike strike) {
+		charge.forEach(Voice::fade);
+		charge.clear();
+		int chord = chord(strike);
+		int[] horns = HORNS[chord];
+		boolean last = strike == strikes.getLast();
+		double loud = .65 + .1 * chord;
+		Vec3 at = near(scene, strike.at);
+		for (int note : horns) {
+			Voice horn = scene.sound(at, Clip.HORN, .70 * loud, Clip.HORN.pitch(note));
+			if (!last) {
+				later(scene, BETWEEN / Clip.HORN.pitch(note), horn::hush);
+			}
+		}
+		scene.sound(at, Clip.GUITAR, .9 * loud, Clip.GUITAR.pitch(ROOTS[chord]));
+		scene.sound(at, Clip.VIBRAPHONE, .6 * loud, Clip.VIBRAPHONE.pitch(horns[horns.length - 1]));
+		if (last) {
+			scene.sound(at, Clip.HORN_DEEP, .6, Clip.HORN_DEEP.pitch(40));
+			scene.sound(at, Clip.BELL, .9, Clip.BELL.pitch(52.4));
+		}
+		int[] bolt = BOLTS[chord];
+		for (int i = 0; i < bolt.length; i++) {
+			int note = bolt[i];
+			Vec3 falling = near(scene, strike.at.add(0, SKY * (1 - (i + 1.0) / bolt.length), 0));
+			later(scene, .06 + i * BOLT_STEP, () -> {
+				scene.sound(falling, Clip.GLOCKENSPIEL, .5 * loud, Clip.GLOCKENSPIEL.pitch(note));
+				scene.sound(falling, Clip.XYLOPHONE, loud, Clip.XYLOPHONE.pitch(note));
+			});
+		}
+		for (int i = 0; i < Math.min(VOICES, strike.mobs.size()); i++) {
+			Body mob = scene.body(strike.mobs.get(i));
+			if (mob != null) {
+				int note = horns[horns.length - 1 - i] + 24;
+				later(scene, .10 + i * .07, () -> scene.sound(mob.chest(), Clip.CRYSTAL_TAP, .9, Clip.CRYSTAL_TAP.pitch(note)));
+			}
+		}
+	}
+
+	/** After so many seconds, if it has not been cut short by then. */
+	private void later(Scene scene, double seconds, Runnable what) {
+		scene.cue(seconds, () -> {
+			if (there == 1) {
+				what.run();
+			}
+		});
+	}
+
+	private static int chord(Strike strike) {
+		return Math.min(strike.number, HORNS.length - 1);
+	}
+
+	/** This place, or if it is too far away for a chord, the one on the way there that is {@link #NEAR} enough. */
+	private static Vec3 near(Scene scene, Vec3 at) {
+		Vec3 me = scene.me().chest();
+		return Maths.mix(me, at, Math.min(1, NEAR / Math.max(NEAR, me.distanceTo(at))));
 	}
 
 	@Override

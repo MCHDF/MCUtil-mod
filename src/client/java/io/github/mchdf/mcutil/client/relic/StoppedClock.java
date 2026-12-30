@@ -23,6 +23,7 @@ import io.github.mchdf.mcutil.client.fx.Style;
 import io.github.mchdf.mcutil.client.gui.View;
 import io.github.mchdf.mcutil.client.pixel.PixelFont;
 import io.github.mchdf.mcutil.client.pixel.Pixels;
+import io.github.mchdf.mcutil.client.sound.Clip;
 import io.github.mchdf.mcutil.net.Wire;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -56,6 +57,26 @@ final class StoppedClock extends Fading implements Marked {
 	private static final double BREAKING = .5;
 	/** The server has forgotten to say that time goes on. */
 	private static final double LATE = 1;
+	/** The minute hand turns this many radians times the square of the time, which runs up to the second here until it stops. */
+	private static final double TURNING = 38;
+	private static final double STOPPING = .55;
+
+	// The sound is in B minor, as the plugin's bell is on F sharp, and goes on in D major.
+	/** One for every sixth of a turn of the minute hand. It stops before the tune gets home. */
+	private static final int[] WINDING = {54, 57, 59, 61, 64, 66, 69, 71, 73, 76};
+	/** The bell the hands stop with. Two almost the same add up to one far bigger. */
+	private static final double[] TOLL = {47, 47.06, 54};
+	private static final int[] FROST = {86, 93};
+	/** Every cut leaves the next of these in the air; the clock keeps them until time goes on. */
+	private static final int[] KEPT = {78, 85, 81, 88, 83, 90, 85, 93, 88, 95, 90, 97};
+	/** So many cuts at most are heard at a time. */
+	private static final int VOICES = 2;
+	private static final int[] HORNS = {50, 57, 62, 66};
+	private static final int[] TOP = {90, 93, 98};
+	/** How long all the kept notes together take to fly off. */
+	private static final double FLYING = .34;
+	/** How long ice creaks before it breaks. */
+	private static final double CREAKING = .35;
 
 	private final Vec3 at;
 	private final double scale;
@@ -67,6 +88,8 @@ final class StoppedClock extends Fading implements Marked {
 	/** Along the ground, to the upright face. */
 	private Vec3 ahead = Draw.NORTH;
 	private double far;
+	/** How many of the cuts have been heard. */
+	private int heard;
 	private boolean halted;
 	private boolean over;
 	/** Seconds until all the ice has gone, once time goes on. */
@@ -128,6 +151,7 @@ final class StoppedClock extends Fading implements Marked {
 		scene.wave(at, 8.4 * scale, VIOLET).bend(.08).life(.7);
 		ahead = scene.me().ahead();
 		far = Ground.free(at.add(0, HIGH, 0), ahead, AHEAD);
+		soundWinding(scene);
 	}
 
 	@Override
@@ -143,7 +167,9 @@ final class StoppedClock extends Fading implements Marked {
 			halted = false;
 			scene.stopped = true;
 			scene.shake(.5);
+			soundStop(scene);
 		}
+		soundCuts(scene);
 		if (scene.stopped && scene.struck()) {
 			scene.swing(ICE, 1.15);
 		}
@@ -166,8 +192,134 @@ final class StoppedClock extends Fading implements Marked {
 				scene.burst(mob.chest(), 40, Burst.of(ICE, VIOLET).speed(7).life(.7));
 			}
 		}
+		soundGo(scene);
 		cuts.clear();
 		still.clear();
+	}
+
+	// ---- what it sounds like ----
+
+	/** A spring is wound up, and the hands tick on wood and metal by turns, as fast as they turn. */
+	private void soundWinding(Scene scene) {
+		scene.sound(at, Clip.GATE, .35, .84);
+		scene.sound(at, Clip.GUITAR, .5, Clip.GUITAR.pitch(42));
+		scene.sound(at, Clip.CRANK, .5, clamp(.58 / wind, .5, 2));
+		scene.sound(at, Clip.INHALE, .5, clamp(Clip.INHALING / wind, .5, 2));
+		for (int i = 0; i < WINDING.length; i++) {
+			int tick = i;
+			double second = Math.sqrt((i + 1) * TAU / 6 / TURNING) * wind / STOPPING;
+			scene.cue(second, () -> {
+				if (there == 1 && !scene.stopped && !over) {
+					soundTurning(scene, tick);
+				}
+			});
+		}
+	}
+
+	private void soundTurning(Scene scene, int tick) {
+		int note = WINDING[tick];
+		scene.sound(at, Clip.HARP, .32 + .035 * tick, Clip.HARP.pitch(note));
+		if (tick % 2 == 0) {
+			scene.sound(at, Clip.XYLOPHONE, .5 + .03 * tick, Clip.XYLOPHONE.pitch(note + 24));
+		} else {
+			scene.sound(at, Clip.COW_BELL, .10 + .012 * tick, Clip.COW_BELL.pitch(note + 12));
+		}
+	}
+
+	/** Everything breaks off, and one great bell is struck. Then there is frost, and at last only the ticking of what is left. */
+	private void soundStop(Scene scene) {
+		scene.hush();
+		scene.sound(at, Clip.SMASH, .42, .88);
+		scene.sound(at, Clip.BASS, .6, Clip.BASS.pitch(35));
+		for (double note : TOLL) {
+			scene.sound(at, Clip.BELL, 1, Clip.BELL.pitch(note));
+		}
+		scene.sound(at, Clip.ANVIL, .10, Clip.ANVIL.pitch(78));
+		scene.sound(at, Clip.FREEZE, .5, .917);
+		scene.sound(at, Clip.CRYSTAL_CS, .9, 1);
+		for (int i = 0; i < FROST.length; i++) {
+			int note = FROST[i];
+			whileStill(scene, scene.t + .06 + i * .06, () -> scene.sound(at, Clip.CHIME, .3, Clip.CHIME.pitch(note)));
+		}
+		whileStill(scene, scene.t + .18, () -> scene.sound(at, Clip.SHIMMER, 1, .836));
+		// Backwards from the end: every quarter of the last second, and every half one before. Nothing in the first.
+		double left = .25;
+		for (int i = 1; left < lasting - scene.t - .7; i++) {
+			boolean tick = i % 2 == 0;
+			boolean last = i <= 4;
+			whileStill(scene, lasting - left, () -> soundTick(scene, tick, last));
+			left += i < 4 ? .25 : .5;
+		}
+		double pitch = Clip.BELL_SWELL.pitch(86);
+		whileStill(scene, lasting - Clip.SWELLING / pitch, () -> scene.sound(at, Clip.BELL_SWELL, .5, pitch));
+		whileStill(scene, lasting - CREAKING, () -> scene.sound(at, Clip.CRACK, .3, 1));
+	}
+
+	private void soundTick(Scene scene, boolean tick, boolean last) {
+		Vec3 me = scene.me().chest();
+		scene.sound(me, Clip.WOOD, last ? .5 : .32, tick ? 1.1 : .826);
+		scene.sound(me, Clip.XYLOPHONE, last ? .8 : .5, Clip.XYLOPHONE.pitch(tick ? 90 : 85));
+	}
+
+	/** A blade as if under snow, and a note that stays in the air. */
+	private void soundCuts(Scene scene) {
+		for (int voices = 0; heard < cuts.size(); heard++) {
+			Body mob = scene.body(cuts.get(heard).mob);
+			if (mob == null || voices == VOICES) {
+				continue;
+			}
+			if (voices++ == 0) {
+				scene.sound(mob.chest(), Clip.CRIT, .18, .5);
+			}
+			scene.sound(mob.chest(), Clip.CHIME, .6, Clip.CHIME.pitch(KEPT[heard % KEPT.length]));
+		}
+	}
+
+	/**
+	 * The ice bursts, and every note the clock has kept flies off into one great chord. The horns blow twice, once with the
+	 * blow and then long, the highest first, as the notes arrive. Without a cut it is all much softer.
+	 */
+	private void soundGo(Scene scene) {
+		scene.mute();
+		int kept = bursting.isEmpty() ? 0 : Math.min(KEPT.length, cuts.size());
+		double loud = kept == 0 ? .4 : .8 + .2 * kept / KEPT.length;
+		scene.sound(at, Clip.SMASH, .4 * loud, 1.05);
+		scene.sound(at, Clip.SHARDS, .6 * loud, 1.2);
+		scene.sound(at, Clip.BASS, .5 * loud, Clip.BASS.pitch(38));
+		for (int i = 0; i < HORNS.length; i++) {
+			scene.sound(at, Clip.HORN, (.44 - .03 * i) * loud, Clip.HORN.pitch(HORNS[i]));
+		}
+		for (int i = 0; i < kept; i++) {
+			int note = KEPT[i];
+			afterwards(scene, FLYING * (i + 1) / (kept + 1), () -> {
+				scene.sound(at, Clip.HARP, .45, Clip.HARP.pitch(note - 24));
+				scene.sound(at, Clip.CHIME, .5, Clip.CHIME.pitch(note));
+			});
+		}
+		afterwards(scene, FLYING, () -> {
+			scene.sound(at, Clip.BELL, loud, Clip.BELL.pitch(50));
+			for (int note : TOP) {
+				scene.sound(at, Clip.GLOCKENSPIEL, .5 * loud, Clip.GLOCKENSPIEL.pitch(note));
+			}
+		});
+	}
+
+	/** At this second, if time still stands still by then. */
+	private void whileStill(Scene scene, double second, Runnable what) {
+		scene.cue(second - scene.t, () -> {
+			if (there == 1 && scene.stopped && !over) {
+				what.run();
+			}
+		});
+	}
+
+	/** So many seconds after time has gone on. It has to be within {@link #BREAKING}. */
+	private void afterwards(Scene scene, double seconds, Runnable what) {
+		scene.cue(seconds, () -> {
+			if (there == 1) {
+				what.run();
+			}
+		});
 	}
 
 	@Override
@@ -199,8 +351,8 @@ final class StoppedClock extends Fading implements Marked {
 
 	private void drawFaces(Draw d, double t, boolean stopped, double go) {
 		// The hands turn faster and faster until they stop.
-		double h = Math.min(t, wind) * .55 / wind;
-		double minute = -h * h * 38 + Math.PI / 2;
+		double h = Math.min(t, wind) * STOPPING / wind;
+		double minute = -h * h * TURNING + Math.PI / 2;
 		double hour = -h * h * 7 + 1.1;
 		double r = 7.6 * scale * out3(t * 2.2);
 		Light hands = stopped ? ICE : VIOLET;

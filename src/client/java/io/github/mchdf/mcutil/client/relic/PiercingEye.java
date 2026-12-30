@@ -18,9 +18,14 @@ import io.github.mchdf.mcutil.client.fx.Style;
 import io.github.mchdf.mcutil.client.gui.View;
 import io.github.mchdf.mcutil.client.pixel.PixelFont;
 import io.github.mchdf.mcutil.client.pixel.Pixels;
+import io.github.mchdf.mcutil.client.sound.Clip;
+import io.github.mchdf.mcutil.client.sound.Sounds;
+import io.github.mchdf.mcutil.client.sound.Voice;
 import io.github.mchdf.mcutil.net.Wire;
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Set;
 import net.minecraft.core.Direction;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
@@ -64,7 +69,22 @@ final class PiercingEye implements Marked {
 	private static final int HEIGHT = 9;
 	/** How far it opens before it is known what there is to see. */
 	private static final double SQUINT = .3;
+	/** How much of it opens and closes in a second. */
+	private static final double OPENING = 2.6;
+	private static final double CLOSING = 5;
 	private static final int GLITTER = 26;
+
+	// The sound is in E, as the game's amethyst is; the A sharp of its Lydian scale stands for whatever is not known yet.
+	/** Whole tones on the harp while it opens, and back down when it closes. */
+	private static final int[] RUN = {54, 56, 58, 64, 66, 68, 70, 76};
+	private static final int[] RUN_BACK = {70, 68, 66, 64, 58};
+	private static final int[] CHORD = {64, 71};
+	private static final int[] SECRET = {88, 92, 94};
+	/** A secret room is found: the melody and when each note comes. Two of them, the last included, stand on a chord. */
+	private static final int[] FOUND = {83, 88, 90, 94, 95, 92, 97, 100};
+	private static final double[] BEATS = {0, .0875, .175, .2625, .35, .60, .72, .88};
+	private static final int FIRST = 4;
+	private static final int LAST = 7;
 
 	private final int cast;
 	private boolean called;
@@ -72,6 +92,11 @@ final class PiercingEye implements Marked {
 	private double k;
 	private double found;
 	private @Nullable Sight sight;
+	private boolean closed;
+	/** The last sight that was told by sound, the sides that were heard, and the voices for the player alone. */
+	private @Nullable Sight told;
+	private final Set<Direction> sides = EnumSet.noneOf(Direction.class);
+	private final List<Voice> inside = new ArrayList<>();
 
 	/** What is behind one wall. */
 	private static final class Sight {
@@ -141,18 +166,187 @@ final class PiercingEye implements Marked {
 		if (!called) {
 			called = true;
 			scene.call("piercing_eye", EYE);
+			if (!closing) {
+				soundOpen(scene);
+			}
 		}
 		closing |= scene.gone();
-		k = closing ? k - dt * 5 : Math.min(sight == null ? SQUINT : 1, k + dt * 2.6);
+		if (closing && !closed) {
+			closed = true;
+			soundClose(scene);
+		}
+		k = closing ? k - dt * CLOSING : Math.min(sight == null ? SQUINT : 1, k + dt * OPENING);
 		scene.fov = lerp(scene.fov, closing ? 70 : 60, Math.min(1, dt * 5));
 		if (sight != null) {
 			sight.waiting.forEach(mob -> mob.step(dt));
 		}
+		if (sight != told) {
+			told = sight;
+			if (scene.own() && !closing && sides.add(sight.side)) {
+				soundSight(scene, sight);
+			}
+		}
 		if (found == 1) {
 			scene.shake(.3);
+			// If no time passes, it is still 1 in the next step.
+			if (scene.own() && !closing && dt > 0) {
+				soundFound(scene);
+			}
 		}
 		found = Math.max(0, found - dt * .5);
 		return !closing || k > 0;
+	}
+
+	// ---- what it sounds like ----
+
+	/** The lid of a wet eye, on top of the plugin's knock, and under it something large that wakes and hums on E. */
+	private static void soundOpen(Scene scene) {
+		Vec3 at = scene.me().eye();
+		scene.sound(at, Clip.EYE, .45, .95);
+		scene.sound(at, Clip.INK, .7, 1.3);
+		scene.sound(at, Clip.SPYGLASS, .9, 2);
+		scene.sound(at, Clip.SPELL, .35, Clip.SPELL.pitch(71));
+		scene.sound(at, Clip.CONDUIT, .3, 1.19);
+	}
+
+	/** The eye shuts, loudest when it is shut, and for the player the harp runs back. */
+	private void soundClose(Scene scene) {
+		scene.mute();
+		inside.forEach(Voice::fade);
+		inside.clear();
+		if (k <= 0 || scene.gone()) {
+			return;
+		}
+		Vec3 at = scene.me().eye();
+		scene.sound(at, Clip.EYE, .5, 1.25).glide(.6, 1 / CLOSING);
+		scene.sound(at, Clip.INK, .8, .8);
+		scene.sound(at, Clip.SPYGLASS, .9, 1.45);
+		if (!sides.isEmpty()) {
+			for (int i = 0; i < RUN_BACK.length; i++) {
+				int note = RUN_BACK[i];
+				scene.cue(i * .035, () -> Sounds.inside(Clip.HARP, .26, Clip.HARP.pitch(note)));
+			}
+		}
+	}
+
+	/** What is behind a wall the player had not looked at yet. The first one opens the eye wide, to a chord that hangs in the air. */
+	private void soundSight(Scene scene, Sight sight) {
+		double wide = (1 - k) / OPENING;
+		if (sides.size() == 1) {
+			inside(Clip.SPYGLASS, .9, 1.07);
+			inside(Clip.SPELL, .35, Clip.SPELL.pitch(66));
+			for (int i = 0; i < RUN.length; i++) {
+				int note = RUN[i];
+				double volume = .20 + i * .02;
+				whileOpen(scene, wide * i / RUN.length, () -> inside(Clip.HARP, volume, Clip.HARP.pitch(note)));
+			}
+			whileOpen(scene, wide, () -> {
+				if (found == 0) {
+					for (int note : CHORD) {
+						inside(Clip.VIBRAPHONE, .20, Clip.VIBRAPHONE.pitch(note));
+					}
+				}
+			});
+		}
+		whileOpen(scene, wide, () -> {
+			if (sight.room == null) {
+				inside(Clip.PUT, .9, .8);
+				inside(Clip.THUD, .9, .8);
+			} else if (sight.secret) {
+				soundSecret(scene);
+			} else {
+				soundRoom(scene, sight);
+			}
+		});
+	}
+
+	/** An empty room is a hollow fifth. Mobs make it C sharp minor, louder the more there are, and an elite puts the A sharp on top. */
+	private void soundRoom(Scene scene, Sight sight) {
+		int mobs = sight.elites.size();
+		boolean elite = sight.elites.contains(true);
+		double loud = elite ? 1 : Math.min(.9, .45 + .07 * mobs);
+		inside(Clip.GUITAR, .42 * loud, Clip.GUITAR.pitch(49));
+		whileOpen(scene, .11, () -> inside(Clip.GUITAR, .40 * loud, Clip.GUITAR.pitch(mobs == 0 ? 56 : 52)));
+		if (mobs > 0) {
+			inside(Clip.BASS, .38 * loud, Clip.BASS.pitch(37));
+			soundStab(scene, 49, .28 * loud);
+			soundStab(scene, 52, .25 * loud);
+		}
+		if (elite) {
+			soundStab(scene, 58, .22);
+		}
+	}
+
+	/** Only the short note of a horn. */
+	private void soundStab(Scene scene, int note, double volume) {
+		Voice horn = inside(Clip.HORN, volume, Clip.HORN.pitch(note));
+		whileOpen(scene, .45, horn::fade);
+	}
+
+	/** A question, unless it has just been answered. */
+	private void soundSecret(Scene scene) {
+		for (int i = 0; i < SECRET.length; i++) {
+			int note = SECRET[i];
+			whileOpen(scene, i * .11, () -> {
+				if (found == 0) {
+					inside(Clip.GLOCKENSPIEL, .42, Clip.GLOCKENSPIEL.pitch(note));
+					inside(Clip.CRYSTAL_TAP, .8, Clip.CRYSTAL_TAP.pitch(note));
+				}
+			});
+		}
+	}
+
+	/** Nobody had seen it before: up over the A sharp into E major, and once more to the E above. */
+	private void soundFound(Scene scene) {
+		for (int i = 0; i < FOUND.length; i++) {
+			int note = FOUND[i];
+			boolean chord = i == FIRST || i == LAST;
+			double volume = chord ? .8 : .45 + i * .03;
+			whileOpen(scene, BEATS[i], () -> {
+				inside(Clip.GLOCKENSPIEL, volume, Clip.GLOCKENSPIEL.pitch(note));
+				if (!chord) {
+					inside(Clip.CRYSTAL_TAP, .9, Clip.CRYSTAL_TAP.pitch(note));
+				}
+			});
+		}
+		soundChord(scene, BEATS[FIRST], Clip.CRYSTAL_B, 64, 68, 71);
+		soundChord(scene, BEATS[LAST], Clip.CRYSTAL_E, 64, 71, 76);
+		soundHorn(scene, BEATS[FIRST], 68);
+		soundHorn(scene, BEATS[FIRST], 71);
+		soundHorn(scene, BEATS[LAST], 64);
+		soundHorn(scene, BEATS[LAST], 71);
+	}
+
+	private void soundChord(Scene scene, double second, Clip crystal, int... harp) {
+		whileOpen(scene, second, () -> {
+			inside(crystal, 1, 1);
+			inside(Clip.BASS, .40, Clip.BASS.pitch(40));
+			inside(Clip.VIBRAPHONE, .32, Clip.VIBRAPHONE.pitch(76));
+			for (int note : harp) {
+				inside(Clip.HARP, .34, Clip.HARP.pitch(note));
+			}
+		});
+	}
+
+	/** Calls shortly before this second and holds its note from there on. */
+	private void soundHorn(Scene scene, double second, int note) {
+		double pitch = Clip.HORN.pitch(note);
+		whileOpen(scene, second - Clip.CALLING / pitch, () -> inside(Clip.HORN, .22, pitch));
+	}
+
+	/** In the ears of the player alone, until the eye closes. */
+	private Voice inside(Clip clip, double volume, double pitch) {
+		Voice voice = Sounds.inside(clip, volume, pitch);
+		inside.add(voice);
+		return voice;
+	}
+
+	private void whileOpen(Scene scene, double seconds, Runnable what) {
+		scene.cue(seconds, () -> {
+			if (!closing) {
+				what.run();
+			}
+		});
 	}
 
 	@Override

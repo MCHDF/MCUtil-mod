@@ -51,6 +51,8 @@ Hold to gather, let go to charge ahead. Cooldown 12 s.
   less before a wall) from x, y, z along dx, dz in 0.4 s, the way done being 1 - (1 - t)³. Sound: goat horn.
 - ← `hit` `[x, y, z]` `mobs` the one mob struck, within 1.6 blocks of the way: ×1, thrown sideways, dazed 1.4 s.
 - ← `land` `[x, y, z]`: 0.45 s after `dash`. Sound: mace on the ground.
+- *Mod*, in D: hooves, a snort and a deep horn growing on A until the horns have closed; horns on G over a gallop, a
+  note of the chord higher for each mob struck; bell, bass and horns land on D with the plugin's horn.
 
 ### gust_rod · 돌풍 막대
 One press. Cooldown 15 s. No damage.
@@ -59,6 +61,8 @@ One press. Cooldown 15 s. No damage.
 - ← `use` `[x, y, z, radius 5, seconds 1]`: a wall of wind runs out to the radius, its distance being
   radius · (1 - (1 - t)³). Sound: breeze wind burst.
 - ← `hit` `mobs`: whom the wall has just reached, thrown outwards and up, dazed 1.2 s. A boss is only nudged.
+- *Mod*, in D major: a flute that runs out with the wall, gusts and a wind chime going round, a note higher on harp
+  and bells for each mob thrown, and a soft thud when it is down again.
 
 ### echo_shard · 메아리 조각
 One press. Cooldown 20 s.
@@ -81,6 +85,8 @@ One press. Cooldown 25 s.
 - ← `use` `[seconds 3]`: half of every blow is blocked. Sound: turtle shell put on.
 - ← `block` `[amount]` `mobs` the attacker or nobody: a blow was caught. The thorns hit the attacker 0.1 s later for
   the same amount. Sound: shield.
+- *Mod*, in F major: wood and leaves creak open under a chord that spreads upwards; every blow rings on the shell and
+  is answered by three thorns up the next chord; at the end the chord falls back home.
 
 ### blood_tear · 핏빛 눈물
 One press. Cooldown 30 s.
@@ -88,6 +94,9 @@ One press. Cooldown 30 s.
 - → `use`
 - ← `use` `[seconds 5]`: 30 % of what the player's weapon takes heals them. Sound: respawn anchor.
 - ← `flow` `[healed, x, y, z]` `mobs` the mob hit: blood flows from there to the player. The healing has happened.
+- *Mod*, in A minor: a gush and a dark chord of horns and harp, a low string with every throb of the veins (user
+  only); every cut comes back as the next chord on the harp, so that a fight plays a lament, which comes to rest at
+  the end.
 
 ### greed_idol · 탐욕의 우상
 One press, once a room. Worn, it gives +20 % silver.
@@ -97,6 +106,8 @@ One press, once a room. Worn, it gives +20 % silver.
   blocks ahead of the player or nearer before a wall. It faces the player. Sound: respawn anchor humming.
 - ← `heal` `[amount]`: 2.7 s after `use`. The player is healed fully. Sound: amethyst chime.
 - `end` before that: the silver has been given back.
+- *Mod*, in C sharp minor: stone, a gong and the idol's own low voice; a scale that climbs faster with the coins it
+  eats; with `heal` C sharp major on horns, bell, harp and crystals.
 
 ### stopped_clock · 멈춘 시계
 One press. Cooldown 40 s.
@@ -109,6 +120,8 @@ One press. Cooldown 40 s.
   Never a boss: it is hurt as ever.
 - ← `go` `mobs` those with cuts: 3 s after `stop`. All their cuts burst at once. Sound: glass breaking, if there are
   any.
+- *Mod*, in B minor: ticks that wind up with the hands and break off under one deep bell; a slow tick-tock, twice as
+  fast in the last second; every cut leaves a note of ice, and with `go` all of them run off into D major.
 
 ### lightning_rod · 벼락 피뢰침
 Hold to choose the place, let go. Range 24. Cooldown 35 s.
@@ -119,6 +132,9 @@ Hold to choose the place, let go. Range 24. Cooldown 35 s.
   a wall, the floor 0.5 blocks before it. `LightningRod.ground` in the mod finds the same place for the mark.
 - ← `strike` `[i, x, y, z]` `mobs` hit, ×2 each: i from 0. The vanilla lightning is hidden from players with the
   mod; they hear impact and thunder.
+- *Mod*: far growling and crackles while aiming, for the player only; air drawn in until the first strike; then a
+  chord of horns with every strike, C, D and E major, a spark running up to it on the harp and a zigzag of bells
+  coming down with the bolt. The last chord, with a deep horn and a bell, rings out.
 
 ## The eight that need the mod
 
@@ -136,6 +152,9 @@ Hold to aim, let go to throw. Range 17. Cooldown 14 s.
   the hook and the player.
 - ← `land` `[x, y, z]` `mobs`: the pull is over, the chain comes off. A mob is dazed 1.2 s. Sound: chain breaking.
 - A boss is hurt and tugged a little; no `land` follows its `hit`.
+- *Mod*, in G minor: a waiting bass while aiming, for the player only; the chain runs out on the banjo for as long as
+  the hook flies; the bite is an anvil and a chord of E flat; the chain is reeled in on the guitar for as long as the
+  pull, and the horns' long note comes with the landing. A boss gets no pull, the chain just comes off.
 
 ### piercing_eye · 꿰뚫는 눈
 Held. At most 6.5 s. Cooldown 30 s, from when it closes (none if it was open for less than 0.2 s).
@@ -150,6 +169,10 @@ Held. At most 6.5 s. Cooldown 30 s, from when it closes (none if it was open for
   if they already live; the mobs of a fight not begun yet do not, but these are the ones the fight will begin with.
 - ← `found` *user* `[side]`: right after `see` with `what` 2, the first time. The wall glows for everyone for a
   minute and the room is on the map. Sound for the user: amethyst chime.
+- *Mod*, in E with an A sharp for the unknown: a wet blink and a low hum for everyone; for the user a harp up in whole
+  tones, then what is behind each new wall: a dull tap, a fifth for an empty room, C sharp minor on horns that grows
+  with its mobs, a question on crystals for a secret, and a fanfare in E major when it is found. The closing runs back
+  down.
 
 ### blood_brush · 피의 붓
 Hold to paint, let go. At most 4 s. Cooldown 20 s.
@@ -164,6 +187,8 @@ Hold to paint, let go. At most 4 s. Cooldown 20 s.
   - ring, range 16: the mobs inside take ×0.5 and stand still for 2.6 s, a boss 0.85 s. Sound: evoker's spell.
   - cut, range 14: 0.1 s after `draw` ×2, and they are pushed back a little. Sound: sweep.
   - bolt, range 18, over pillars too: 0.1 s after `draw` lightning strikes each for ×1.8. Sound: lightning impact.
+- *Mod*, in G minor: the brush plucks a harp as it paints, the higher the stroke the higher the note. A ring closes
+  with a chord of horns that holds as long as the bonds, a cut is a bare G and D, lightning leaps down into C minor.
 
 ### rewind_glass · 되감는 모래시계
 One press. Cooldown 45 s.
@@ -174,6 +199,9 @@ One press. Cooldown 45 s.
   not show their real view between `use` and `land`. Nothing hurts them meanwhile. Sound: beacon off.
 - ← `land` `[x, y, z, health]`: 0.95 s after `use`. The health is set. Sound: beacon on.
 - ← `forget` *user*: the trail so far is gone; for the shadow that shows where it leads.
+- *Mod*, in D major: a scale that runs backwards on vibraphone and harp with ticks and sand, fastest in the middle,
+  while a breath, a bell and a deep horn on A swell up from where the way ends. All of it breaks off at the landing
+  into one bright chord, then a breath and a last tick.
 
 ### puppet_string · 꼭두각시 실
 One press on a mob within 18 blocks. Not on bosses, riders or mounts. Cooldown 40 s.
@@ -193,6 +221,8 @@ One press on a mob within 18 blocks. Not on bosses, riders or mounts. Cooldown 4
 - ← `burst` `[x, y, z, radius 3.4]` `mobs` hit: 0.55 s after `out`. An ordinary mob dies, an elite takes ×4, the
   others in the radius ×2 and are thrown. Sound: a small explosion.
 - While tied, the other mobs turn on the puppet, nothing hurts it, and the player's own body takes half damage.
+- *Mod*, in B minor: a plucked string flies up with the thread; a music box runs down in the player's ears, a step
+  lower and thinner with every thread that snaps; at the burst all strings break over a low B and horns.
 
 ### beating_heart · 뛰는 심장
 No cooldown: five cells to fill.
@@ -207,6 +237,9 @@ No cooldown: five cells to fill.
 - → `use`: with five cells.
 - ← `use` `[x, y, z, radius 7, 0.045]` `mobs` in the radius: the heart bursts and is empty. The wave reaches a mob
   0.045 s for every block later: ×1.6, thrown, dazed 1 s. The player is healed by 3. Sound: heartbeat, explosion.
+- *Mod*, from D minor to D major: a soft drum on the beat, only in the player's own ears while a mob is near or a cell
+  is full, with a note more for every cell; blows on the beat climb D, F, A, C to a D major chord; the burst is three
+  horn chords, B flat, C and D, one for each wave.
 
 ### torn_map · 찢어진 지도
 Press, pick a room. Cooldown 60 s, from `tear`. Not while anybody of the party fights.
@@ -219,6 +252,8 @@ Press, pick a room. Cooldown 60 s, from `tear`. Not while anybody of the party f
 - ← `arrive` `[tx, ty, tz, yaw]`: 1.25 s after `tear`. Sound: enderman.
 - `end` instead of `arrive`: a fight began meanwhile. The cooldown is given back.
 - Closing the map needs no message.
+- *Mod*, in C with an F sharp: every room has its own note on the harp; paper rips faster and faster under a swell
+  that ends as the player goes through, and five horns open a wide C major chord with the view.
 
 ### black_star · 검은 별
 Hold to aim, let go to throw. Cooldown 35 s.

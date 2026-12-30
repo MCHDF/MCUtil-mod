@@ -24,8 +24,11 @@ public enum Clip {
 	/** Amethyst is touched. */
 	CRYSTAL_TAP(90), SHIMMER, HARP(66), VIBRAPHONE(66), XYLOPHONE(90), GLOCKENSPIEL(90), BASS(42),
 	SCULK_CLICK,
-	// The goat's horns: one holds a single note, the other a deep one with its fifth far above.
-	HORN(60), HORN_DEEP(36),
+	// The goat's horns.
+	/** Calls briefly and holds the same note from {@link #CALLING} seconds on. */
+	HORN(60),
+	/** Growls first and is on its note after two thirds of a second, its fifth far above it. */
+	HORN_DEEP(36),
 	// Of the star.
 	/** Air drawn in for {@link #INHALING} seconds, then cut off. */
 	INHALE,
@@ -33,12 +36,28 @@ public enum Clip {
 	CHARGE,
 	POWER_DOWN, DRAIN, SMASH, FLAP, TELEPORT, EXPLOSION, TOTEM, BLAST, THUNDER,
 	// Of the shop.
-	CLOTH, SAIL, SHUTTER, WOOD, IGNITE, LANTERN, FLAME, VOICE_YES, CHAIN, COINS, POP, PUT, DICE, TICK, STAMP;
+	CLOTH, SAIL, SHUTTER, WOOD, IGNITE, LANTERN, FLAME, VOICE_YES, CHAIN, COINS, POP, PUT, DICE, TICK, STAMP,
+	// Of the note blocks, as far as they are not above.
+	FLUTE(78), GUITAR(54), BANJO(66), DIDGERIDOO(42), CHIME(90), COW_BELL(78), KICK, HAT,
+	/** Others that hold a note: the first swells softly, the anvil rings. */
+	SPELL(67.1), ANVIL(87.4),
+	// Of the other relics: beasts and blows,
+	HOOF, SNORT, KNOCK, CRIT, SMASH_AIR,
+	// wind and spirits,
+	RIPTIDE, UPDRAFT, BREEZE,
+	// plants and water,
+	THORN(67.5), LEAVES, BRANCH, CONDUIT, SPLAT, SQUISH, BUBBLE, INK, SQUIRT,
+	// chains, threads and gear,
+	CROSSBOW, CRANK, LINK, LINK_STEP, LEASH, SNAP, CAST, BOW, GRIND, GATE, CLANK,
+	// ice, lightning, paper and eyes.
+	FREEZE, CRACK, SHARDS, SHEAR, SAND, QUILL, QUILL_LONG, EYE, SPYGLASS;
 
 	/** At its own pitch, how long this one takes to its loudest moment, at which it ends. */
 	public static final double SWELLING = 1.94;
 	public static final double INHALING = .79;
 	public static final double CHARGING = 1.59;
+	/** At its own pitch, how long after its start the horn begins its long note. */
+	public static final double CALLING = .56;
 
 	final Identifier id = MCUtil.id(name().toLowerCase(Locale.ROOT));
 	private final double note;

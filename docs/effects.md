@@ -146,13 +146,16 @@ uses a name of its own, so that it is always the same one of the game's variants
 - `.glide(.5, 3)` on what it returns slides to pitch .5 within 3 seconds.
 - `scene.cue(seconds, () -> scene.sound(…))` plays it later. Not `later`: if the game stands still for a moment, everything
   missed would be heard at once.
+- Horns blow a short note first. For the long one to begin at a moment, start `Clip.CALLING / pitch` seconds before it;
+  `SWELLING`, `INHALING` and `CHARGING` do the same for what grows and breaks off.
 - A sound outlasts its effect. `scene.hush()` breaks all of them off at once, `scene.mute()` lets them die away; `Fading`
   does that on `end`.
 - `Sounds.inside` is for the player's own ears, `Sounds.window(side, …)` for a window on the screen.
 - The server plays its own sounds, listed in `relics.md`. Add to them, keep in tune with them, don't play them again.
 - `tools/play` starts silent. `do "volume 1"` turns it up, `heard` lists every sound that was played, and
-  `MCUTIL_SOUND=file.wav tools/play start` records what comes out of the speakers. `RelicFilms` and `SpaceRelicFilms`
-  play the server's sounds as well, `ShopPlays#open` opens the merchant's window.
+  `MCUTIL_SOUND=file.wav tools/play start` records what comes out of the speakers. Without a server `PluginSounds` plays
+  its sounds for every relic, so `RelicFilms`, `SpaceRelicFilms` and `RelicPlays` are heard as in the dungeon;
+  `ShopPlays#open` opens the merchant's window.
 
 ## Post
 
