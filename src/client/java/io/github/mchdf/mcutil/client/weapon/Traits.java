@@ -2,6 +2,7 @@ package io.github.mchdf.mcutil.client.weapon;
 
 import static io.github.mchdf.mcutil.client.fx.Maths.add;
 import static io.github.mchdf.mcutil.client.fx.Maths.clamp;
+import static io.github.mchdf.mcutil.client.fx.Maths.mix;
 import static io.github.mchdf.mcutil.client.fx.Maths.out3;
 import static io.github.mchdf.mcutil.client.fx.Maths.unit;
 
@@ -11,13 +12,17 @@ import io.github.mchdf.mcutil.client.fx.Light;
 import io.github.mchdf.mcutil.client.fx.Maths;
 import io.github.mchdf.mcutil.client.fx.Scene;
 import java.util.List;
+import java.util.function.Supplier;
 import net.minecraft.world.phys.Vec3;
 
 /** What the traits do at the moment of a hit. What stays on a mob for a while are its {@link Marks}. */
 final class Traits {
 	private static final Light BRIGHT_BLOOD = Light.of(0xFF1E30, 1.1);
 	private static final Light FED = Light.rgb(.55, .03, .06);
+	/** How long a bolt of 연쇄 번개 is seen, how long it takes to the next mob, and how long until it leaps on from there. */
 	private static final double BOLT = .4;
+	private static final double LEAP = .05;
+	private static final double HOP = .1;
 
 	private Traits() {
 	}
@@ -53,27 +58,41 @@ final class Traits {
 		Marks.on(mob.id()).slide();
 	}
 
-	/** 연쇄 번개, from the first mob to all the others. */
-	static void chain(Strike strike, List<Body> mobs) {
+	/** 연쇄 번개: from a place to the first of these mobs, from there to the next one, and so on. */
+	static void chain(Strike strike, Supplier<Vec3> start, List<Body> mobs) {
 		Scene scene = strike.scene();
-		Vec3 from = mobs.getFirst().chest();
-		List<Body> struck = mobs.subList(1, mobs.size());
-		double seed = Maths.rnd(0, 99);
-		strike.show(BOLT, (d, post, u) -> {
-			Light c = Hues.SPARK.fade((1 - u) * 1.2);
-			double flicker = seed + Math.floor(u * BOLT * 22) * 9;
-			for (int i = 0; i < struck.size(); i++) {
-				d.over().bolt(from, struck.get(i).chest(), flicker + i * 31, .030, c, 2, .13);
-			}
-			d.lamp(from, 6, Hues.SPARK.times((1 - u) * .7));
-		});
-		for (int i = 0; i < struck.size(); i++) {
-			Body mob = struck.get(i);
-			scene.later(.05 + i * .04, () -> {
-				scene.burst(mob.chest(), 12, Pieces.drops(Hues.SPARK).speed(5).life(.35));
-				scene.wave(mob.floor(), 1, Hues.SPARK).life(.35);
+		Supplier<Vec3> from = start;
+		for (int i = 0; i < mobs.size(); i++) {
+			Supplier<Vec3> to = chest(scene, mobs.get(i));
+			leap(strike, from, to, i * HOP);
+			Body mob = mobs.get(i);
+			scene.later(i * HOP + LEAP, () -> {
+				scene.burst(to.get(), 12, Pieces.drops(Hues.SPARK).speed(5).life(.35));
+				scene.wave(now(scene, mob).floor(), 1, Hues.SPARK).life(.35);
 			});
+			from = to;
 		}
+	}
+
+	/** One bolt, which shoots across after {@code wait} and then flickers between the two until it has faded. */
+	private static void leap(Strike strike, Supplier<Vec3> from, Supplier<Vec3> to, double wait) {
+		double seed = Maths.rnd(0, 99);
+		strike.show(wait, BOLT, (d, post, u) -> {
+			Vec3 a = from.get();
+			Vec3 tip = mix(a, to.get(), clamp(u * BOLT / LEAP));
+			d.over().bolt(a, tip, seed + Math.floor(u * BOLT * 22) * 9, .030, Hues.SPARK.fade((1 - u) * 1.2), 2, .13);
+			d.lamp(tip, 6, Hues.SPARK.times((1 - u) * .7));
+		});
+	}
+
+	/** The middle of a mob wherever it is by now, or where it was when the lightning set out if it is gone. */
+	static Supplier<Vec3> chest(Scene scene, Body mob) {
+		return () -> now(scene, mob).chest();
+	}
+
+	private static Body now(Scene scene, Body mob) {
+		Body now = scene.body(mob.id());
+		return now == null ? mob : now;
 	}
 
 	/** 처형. */
