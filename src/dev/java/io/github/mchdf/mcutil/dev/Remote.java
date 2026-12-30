@@ -10,12 +10,14 @@ import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.PrintWriter;
+import java.lang.reflect.Field;
 import java.net.InetAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
@@ -57,6 +59,9 @@ public final class Remote implements ClientModInitializer {
 		if (port == null) {
 			return;
 		}
+		if (System.getProperty("mcutil.dev.graphics", "").equals("mac")) {
+			graphicsOfMac();
+		}
 		Relics.init();
 		shots = Path.of(System.getProperty("mcutil.dev.shots", "shots"));
 		Thread thread = new Thread(() -> listen(port), "mcutil-remote");
@@ -70,6 +75,21 @@ public final class Remote implements ClientModInitializer {
 				client.stop();
 			}
 		});
+	}
+
+	/** Leaves out what came after OpenGL 4.1, before the game looks for it. */
+	private static void graphicsOfMac() {
+		try {
+			Class<?> device = Class.forName("com.mojang.renderpearl.backend.opengl.GlDevice");
+			for (String feature : List.of("ARB_vertex_attrib_binding", "ARB_direct_state_access", "ARB_buffer_storage", "ARB_base_instance",
+					"ARB_multi_draw_indirect", "ARB_shader_draw_parameters", "ARB_debug_output", "KHR_debug")) {
+				Field use = device.getDeclaredField("USE_GL_" + feature);
+				use.setAccessible(true);
+				use.setBoolean(null, false);
+			}
+		} catch (ReflectiveOperationException e) {
+			throw new IllegalStateException(e);
+		}
 	}
 
 	private void listen(int port) {

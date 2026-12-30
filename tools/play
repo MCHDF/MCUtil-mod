@@ -9,6 +9,9 @@
 
 Pictures go to build/dev/shots. Only a few games run at once on one machine (MCUTIL_GAMES, 2 unless set): start
 waits for its turn. A game nobody talks to for five minutes closes by itself.
+
+MCUTIL_GRAPHICS says what the game draws with: opengl (as players do unless they choose otherwise), vulkan, or mac:
+OpenGL 4.1 without anything newer, which is all that Apple's driver has.
 """
 import os, pathlib, signal, socket, subprocess, sys, time, zlib
 
@@ -20,6 +23,13 @@ java = pathlib.Path(os.environ.get('MCUTIL_JAVA', '/usr/lib/jvm/java-25-openjdk-
 env = {**os.environ, 'JAVA_HOME': str(java)}
 if not java.exists():
     java = pathlib.Path(os.environ['JAVA_HOME'])
+
+
+graphics = os.environ.get('MCUTIL_GRAPHICS', 'opengl')
+# Mesa cannot leave out everything a Mac lacks; Remote turns off the rest in the game.
+env |= {'opengl': {'SDL_VIDEO_FORCE_EGL': '1'}, 'vulkan': {},
+        'mac': {'SDL_VIDEO_FORCE_EGL': '1', 'MESA_GL_VERSION_OVERRIDE': '4.1', 'MESA_GLSL_VERSION_OVERRIDE': '410',
+                'MESA_EXTENSION_OVERRIDE': '-GL_ARB_clip_control -GL_EXT_clip_control -GL_ARB_buffer_storage -GL_EXT_buffer_storage'}}[graphics]
 
 
 def talk(lines, wait=0):
@@ -67,9 +77,10 @@ def start():
             '--enable-native-access=ALL-UNNAMED', '--sun-misc-unsafe-memory-access=allow',
             f'-Dfabric.dli.config={root}/.gradle/loom-cache/launch.cfg', '-Dfabric.dli.env=client',
             '-Dfabric.dli.main=net.fabricmc.loader.impl.launch.knot.KnotClient',
-            f'-Dmcutil.dev.port={port}', f'-Dmcutil.dev.shots={dev}/shots',
+            f'-Dmcutil.dev.port={port}', f'-Dmcutil.dev.graphics={graphics}', f'-Dmcutil.dev.shots={dev}/shots',
             '-cp', (dev / 'classpath.txt').read_text(), 'net.fabricmc.devlaunchinjector.Main',
-            '--width', '1440', '--height', '810', '--username', 'Tester']
+            '--width', '1440', '--height', '810', '--username', 'Tester',
+            '--graphicsBackend', 'VULKAN' if graphics == 'vulkan' else 'OPENGL']
     xdg = dev / 'xdg'
     xdg.mkdir(mode=0o700, exist_ok=True)
     around = ['xvfb-run', '-a', '-n', str(screen), '-s', '-screen 0 1440x810x24 +extension GLX +render -noreset']
