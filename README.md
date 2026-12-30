@@ -33,7 +33,9 @@
 ./gradlew runServer  # 개발용 서버 실행
 ```
 
-버전은 `gradle.properties`에서 관리합니다.
+버전은 `gradle.properties`에서 관리합니다. 릴리즈는 `version`을 올려 푸시한 뒤 같은 버전의 태그를 푸시하면 GitHub Actions가
+빌드해서 올립니다. `v1.0.0`은 정식판, `v1.0.0-beta.1`은 시험판(Pre-release)이 됩니다. `docs/releases/<버전>.md`가 있으면 그것이
+릴리즈 설명이 되고, 없으면 이전 태그 이후의 커밋 목록이 들어갑니다.
 
 `tools/play`는 화면이 없는 컴퓨터에서 게임을 켜고, 명령을 받아 움직이고, 화면을 찍습니다. 쓸 수 있는 명령은
 `src/dev/java/io/github/mchdf/mcutil/dev/Remote.java`에 있습니다.
