@@ -3,6 +3,7 @@ package io.github.mchdf.mcutil.client.info;
 import io.github.mchdf.mcutil.client.Session;
 import io.github.mchdf.mcutil.client.boss.BossHud;
 import io.github.mchdf.mcutil.client.gui.Hud;
+import io.github.mchdf.mcutil.client.map.MiniMap;
 import io.github.mchdf.mcutil.net.Wire;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
@@ -13,6 +14,8 @@ public final class InfoHud {
 	private static final CardLayer CARD = new CardLayer(CORNER);
 	/** GUI pixels between the corner and what makes room for it. */
 	private static final int GAP = 2;
+	/** What the widest map, six rooms and the line around them, takes from the right edge of the screen, in GUI pixels. */
+	public static final int MAP = Corner.EDGE + 90 - MiniMap.RIM;
 
 	private InfoHud() {
 	}
@@ -26,11 +29,13 @@ public final class InfoHud {
 		Hud.add(CORNER);
 		Hud.add(CARD);
 		Hud.hide(VanillaHudElements.SCOREBOARD, Session::playing);
-		// The effects' icons sit in the same corner: they move to the left of the map, below the bar of a boss.
+		// The effects' icons sit in the same corner: they move to the left of the map, level with its top or below the bar of a boss.
 		HudElementRegistry.replaceElement(VanillaHudElements.MOB_EFFECTS, original -> (graphics, delta) -> {
 			graphics.pose().pushMatrix();
 			if (Session.playing()) {
-				graphics.pose().translate(CORNER.width() > 0 ? -CORNER.width() - GAP : 0, BossHud.bottom(graphics.guiWidth()));
+				boolean map = CORNER.width() > 0;
+				graphics.pose().translate(map ? -CORNER.width() - GAP : 0,
+						Math.max(map ? Corner.EDGE - 1 : 0, BossHud.bottom(graphics.guiWidth())));
 			}
 			original.extractRenderState(graphics, delta);
 			graphics.pose().popMatrix();

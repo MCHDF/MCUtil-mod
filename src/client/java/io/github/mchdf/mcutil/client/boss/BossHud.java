@@ -4,6 +4,7 @@ import io.github.mchdf.mcutil.client.Session;
 import io.github.mchdf.mcutil.client.gui.Canvas;
 import io.github.mchdf.mcutil.client.gui.Hud;
 import io.github.mchdf.mcutil.client.gui.View;
+import io.github.mchdf.mcutil.client.info.InfoHud;
 import io.github.mchdf.mcutil.net.Wire;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.minecraft.client.Minecraft;
@@ -13,8 +14,7 @@ import org.jspecify.annotations.Nullable;
 /** The boss bar at the top of the screen, in place of the vanilla one. */
 public final class BossHud {
 	private static final int TOP = 3;
-	/** What the minimap takes on the right, and how far the ends of the bars reach towards it. */
-	private static final int MAP = 93;
+	/** How far the ends of the bars reach towards the minimap. */
 	private static final int REACH = Words.WIDTH + 4;
 	/** The bar is painted anew this often, in milliseconds; news from the server is painted at once. */
 	private static final double FRAME = 1000 / 30.0;
@@ -88,7 +88,7 @@ public final class BossHud {
 		int zoom = zoom(view.width(), gui);
 		write(bar.words(), zoom);
 		// In pixels of the screen, so that the finer letters stay sharp.
-		int left = Math.max(-bar.faceLeft() * zoom, Math.min((view.width() * gui - Words.WIDTH * zoom) / 2, (view.width() - MAP) * gui - REACH * zoom));
+		int left = Math.max(-bar.faceLeft() * zoom, Math.min((view.width() * gui - Words.WIDTH * zoom) / 2, (view.width() - InfoHud.MAP) * gui - REACH * zoom));
 		float pixel = 1f / gui;
 		graphics.pose().pushMatrix();
 		graphics.pose().scale(pixel, pixel);
@@ -104,7 +104,7 @@ public final class BossHud {
 	/** Screen pixels to one of the bar: those of the GUI, or fewer where the bar would run into the minimap. */
 	private static int zoom(int width, int gui) {
 		int zoom = gui;
-		while (zoom > 1 && (REACH - Math.min(0, bar.faceLeft())) * zoom > (width - MAP) * gui) {
+		while (zoom > 1 && (REACH - Math.min(0, bar.faceLeft())) * zoom > (width - InfoHud.MAP) * gui) {
 			zoom--;
 		}
 		return zoom;

@@ -19,8 +19,10 @@ import org.jspecify.annotations.Nullable;
  * card's stair has arrived.
  */
 final class Corner implements Hud.Layer {
-	private static final int RIGHT = 3;
-	private static final int TOP = 2;
+	/** GUI pixels between the edges of the screen and what there is to see in the corner. */
+	static final int EDGE = 8;
+	private static final int RIGHT = EDGE;
+	private static final int TOP = EDGE - MiniMap.RIM;
 	private static final double RESTING = .86;
 	private static final double HOLDING = .3;
 	private static final double FLASH = 1.4;
