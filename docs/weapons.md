@@ -34,9 +34,15 @@ seconds are seconds, places world coordinates, and a direction is three numbers,
 | `fire`, `bleed`, `frost` | the mob | `[seconds]` | 화염, 출혈, 냉기 stay on the mob for so long from now. |
 | `bled` | the mob | `[wounds]` | The wounds hurt once more, once a second. |
 | `push` | the mob | `[dx, 0, dz]` | 넉백. |
-| `chain` | the mob struck, then all it jumps to | | 연쇄 번개. The thunder comes as a sound. |
+| `chain` | the mob the lightning leaves, then the one it jumps to | `[x, y, z]` | 연쇄 번개, of the weapon or of the power-up. The thunder comes as a sound. See below. |
 | `execute` | the mob | | 처형: the bonus against a mob that is nearly dead. |
 | `drain` | the mob | `[health]` | 흡혈: this kill healed the player. |
+
+연쇄 번개 goes from mob to mob: the one that was hit (for the power-up, killed), then always the nearest of its targets that
+it has not struck yet. Every jump is a message of its own, 0.1 s after the last, and the plugin hurts the mob in the same
+tick, so that the damage falls when the bolt arrives. x, y, z is the middle of the mob it leaves, for when that one is
+already gone. If more mobs follow in one message (plugin 1.1.0 sends all of them at once, without a place), the mod lets the
+lightning go through them in that order, 0.1 s apart.
 
 The arrow and the trident appear on the client a little after their message (`Flights` waits for them).
 

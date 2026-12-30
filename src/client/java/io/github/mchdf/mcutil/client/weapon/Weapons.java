@@ -6,12 +6,13 @@ import io.github.mchdf.mcutil.client.fx.Effect;
 import io.github.mchdf.mcutil.client.fx.Effects;
 import io.github.mchdf.mcutil.client.fx.Scene;
 import io.github.mchdf.mcutil.net.Wire;
-import java.util.List;
 import java.util.Objects;
+import java.util.function.Supplier;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.Nullable;
 
 /** The five dungeon weapons: draws what the plugin says they do (docs/weapons.md) and what is to be seen without it. */
 public final class Weapons {
@@ -100,11 +101,14 @@ public final class Weapons {
 	/** Something that happens to a mob. */
 	private static void strike(Strike strike, Weapon weapon, Wire.WeaponFx fx) {
 		Scene scene = strike.scene();
-		List<Body> mobs = fx.mobs().stream().map(scene::body).filter(Objects::nonNull).toList();
-		if (scene.body(fx.mobs().getFirst()) == null) {
+		Body mob = scene.body(fx.mobs().getFirst());
+		if (fx.act().equals("chain")) {
+			chain(strike, mob, fx);
 			return;
 		}
-		Body mob = mobs.getFirst();
+		if (mob == null) {
+			return;
+		}
 		switch (fx.act()) {
 			case "hit" -> hit(strike, weapon, mob, fx);
 			case "echo_hit" -> Cannon.hit(strike, weapon, mob, place(fx, 0), true);
@@ -113,12 +117,21 @@ public final class Weapons {
 			case "bled" -> Traits.bled(scene, mob);
 			case "frost" -> Traits.frost(scene, mob, fx.n().getFirst());
 			case "push" -> Traits.push(scene, mob, place(fx, 0));
-			case "chain" -> Traits.chain(strike, mobs);
 			case "execute" -> Traits.execute(strike, mob);
 			case "drain" -> Traits.drain(strike, mob);
 			default -> {
 			}
 		}
+	}
+
+	/** 연쇄 번개 also leaps from a mob that it has killed, or that is already gone: then from the place the message gives. */
+	private static void chain(Strike strike, @Nullable Body first, Wire.WeaponFx fx) {
+		Scene scene = strike.scene();
+		if (first == null && fx.n().size() < 3) {
+			return;
+		}
+		Supplier<Vec3> from = first == null ? () -> place(fx, 0) : Traits.chest(scene, first);
+		Traits.chain(strike, from, fx.mobs().stream().skip(1).map(scene::body).filter(Objects::nonNull).toList());
 	}
 
 	private static void hit(Strike strike, Weapon weapon, Body mob, Wire.WeaponFx fx) {
