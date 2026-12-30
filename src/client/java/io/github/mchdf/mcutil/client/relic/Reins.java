@@ -7,13 +7,18 @@ import net.minecraft.client.player.LocalPlayer;
 import org.jspecify.annotations.Nullable;
 
 /**
- * An effect that can take the mouse and the keys away from the player's own body, which stands still meanwhile. Nothing
- * is switched on or off for that: whoever wants to know asks {@link #held}, so the body has them back the moment the
- * effect is gone, however it ended.
+ * An effect that can take the mouse and the keys away from the player's own body, which stands still meanwhile unless it
+ * {@link #walks}. Nothing is switched on or off for that: whoever wants to know asks {@link #held}, so the body has them
+ * back the moment the effect is gone, however it ended.
  */
 public interface Reins extends Effect {
 	/** Whether it has them right now. */
 	boolean holds();
+
+	/** Whether the player can walk on meanwhile: then only the mouse and the hands are taken away. */
+	default boolean walks() {
+		return false;
+	}
 
 	/** The mouse would have turned the player by so many degrees, to the right and downwards. */
 	void turn(double right, double down);

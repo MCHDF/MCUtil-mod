@@ -15,6 +15,9 @@ import net.minecraft.world.phys.Vec3;
  * one's own, where no plugin is, they are played here, so that the films sound as the game does on the server.
  */
 final class PluginSounds {
+	/** Of all the crashes of one fall only the first one is heard. */
+	private static boolean crashed;
+
 	private PluginSounds() {
 	}
 
@@ -54,8 +57,17 @@ final class PluginSounds {
 			case "chain_hook throw" -> play(me, SoundEvents.TRIDENT_THROW.value(), .8, .7);
 			case "chain_hook hit" -> play(place(n, 0), SoundEvents.CHAIN_PLACE, 1.2, .7);
 			case "chain_hook land" -> play(place(n, 0), SoundEvents.CHAIN_BREAK, 1, .8);
-			case "piercing_eye aim" -> play(me, SoundEvents.END_PORTAL_FRAME_FILL, .8, .7);
-			case "piercing_eye found" -> play(me, SoundEvents.AMETHYST_BLOCK_CHIME, 1, .8);
+			case "tumbling_weight aim" -> play(me, SoundEvents.CHAIN_PLACE, .8, .6);
+			case "tumbling_weight fall" -> {
+				play(me, SoundEvents.MACE_SMASH_AIR, 1, .6);
+				crashed = false;
+			}
+			case "tumbling_weight crash" -> {
+				if (!crashed) {
+					crashed = true;
+					play(of(fx.mobs().getFirst()), SoundEvents.MACE_SMASH_GROUND, .8, .7);
+				}
+			}
 			case "blood_brush aim" -> play(me, SoundEvents.BRUSH_GENERIC, 1, .6);
 			case "blood_brush draw" -> {
 				switch (n.getFirst().intValue()) {

@@ -8,7 +8,7 @@ public final class IconScenes {
 	private static final List<String> CONSUMABLES = List.of("heal", "bomb", "fire_bottle", "frost_orb", "milk", "gale", "big_heal",
 			"stoneskin", "berserk", "smoke_orb", "secret_bell", "rusty_key", "thunder_scroll", "wolf_whistle", "revive_lantern");
 	private static final List<String> RELICS = List.of("charge_horn", "gust_rod", "echo_shard", "thorn_shell", "blood_tear", "greed_idol",
-			"stopped_clock", "lightning_rod", "chain_hook", "piercing_eye", "blood_brush", "rewind_glass", "puppet_string", "beating_heart",
+			"stopped_clock", "lightning_rod", "chain_hook", "tumbling_weight", "blood_brush", "rewind_glass", "puppet_string", "beating_heart",
 			"torn_map", "black_star");
 
 	private IconScenes() {

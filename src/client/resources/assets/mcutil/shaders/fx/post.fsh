@@ -9,7 +9,6 @@
 
 uniform sampler2D Picture;
 uniform sampler2D Bloom;
-uniform sampler2D Far;  // light on the other side, seen only through the lens
 uniform sampler2D Kept; // the picture from before the tear
 uniform sampler2D WorldDepth;
 
@@ -19,12 +18,6 @@ layout(location = 0) out vec4 fragColor;
 
 vec3 picture(vec2 s) {
     return texture(Picture, clamp(s, .001, .999)).rgb;
-}
-
-float almond(vec2 p, float k) {
-    p = abs(p);
-    float R = (1. + k * k) / (2. * k);
-    return length(p + vec2(0, R - k)) - R;
 }
 
 void main() {
@@ -85,21 +78,6 @@ void main() {
         c = vec3(picture(s + k).r, picture(s).g, picture(s - k).b);
     } else {
         c = picture(s);
-    }
-    if (Lens.w > 0.) {
-        vec2 d = z - Lens.xy;
-        float R = Lens.z, k = max(.02, Lens.w), l = almond(d / R, k) * R * mix(.55, 1., k), th = atan(d.y, d.x), rr = length(d) / R;
-        if (l < 0.) {
-            vec2 through = clamp((z - d * .10 * smoothstep(.55, 1., rr)) / wide + .5, .001, .999);
-            vec4 far = texture(Far, through);
-            float iris = fbm(vec2(th * 9., rr * 3. - Time * .6));
-            c = (texture(Picture, through).rgb * (1. - far.a) + far.rgb) * 1.15 + LensLight.rgb * pow(smoothstep(.70, 1.02, rr), 2.4) * (.2 + iris * 1.3);
-        }
-        float w = fbm(vec2(th * 6. + Time * .4, Time * .7));
-        c += LensLight.rgb * (exp(-abs(l) * 130.) * 2.6 + exp(-max(l, 0.) * (16. - w * 9.)) * .55 * step(0., l));
-        if (l > 0.) c *= mix(1., .42, Lens.w);
-        float rays = pow(max(0., cos(th * 8.)), 40.) * smoothstep(R * 1.42, R * 1.12, length(d)) * step(R * 1.08, length(d));
-        c += LensLight.rgb * rays * 1.4 * Lens.w;
     }
     c += texture(Bloom, mix(s, v, inside)).rgb * .62;
     c = c * hole + extra;

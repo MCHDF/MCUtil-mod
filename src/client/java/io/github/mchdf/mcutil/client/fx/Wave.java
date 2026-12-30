@@ -39,7 +39,7 @@ public final class Wave {
 		return this;
 	}
 
-	/** Leaves glowing cracks this wide in the ground. */
+	/** Leaves glowing cracks this wide in the ground, or in whatever wall it has been turned to. */
 	public Wave crack(double radius) {
 		this.crack = radius;
 		return this;
@@ -73,7 +73,7 @@ public final class Wave {
 			d.lamp(at.add(0, .6, 0), radius * 1.3, color.times((1 - u) * .9));
 		}
 		if (crack > 0) {
-			d.flat(at.add(0, .012, 0), crack, color.fade(1), Style.CRACK, 1.15 * Maths.out3(age / .3), Maths.clamp(1 - age / CRACK_LIFE) * 1.5, seed);
+			d.flat(at.add(0, .012, 0), crack, color.fade(1), Style.CRACK, 1.15 * Maths.out3(age / .3), Maths.clamp(1 - age / CRACK_LIFE) * 1.5, seed, x, y);
 		}
 	}
 }

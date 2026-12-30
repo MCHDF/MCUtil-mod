@@ -17,13 +17,12 @@ import java.util.function.Consumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.sounds.SoundEvents;
-import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * The design's films of 갈고리 사슬, 검은 별, 되감는 모래시계 and 꿰뚫는 눈, moment for moment, with the server's part played here. They
+ * The design's films of 갈고리 사슬, 검은 별 and 되감는 모래시계, moment for moment, with the server's part played here. They
  * expect the room of {@code tools/relic-room}: {@code tools/play do world < tools/relic-room}, then {@code freeze},
  * {@code call io.github.mchdf.mcutil.dev.SpaceRelicFilms#hook} and {@code film hook 5.4 20}.
  */
@@ -253,33 +252,6 @@ final class SpaceRelicFilms {
 				}))
 				.from(5.8, t -> once(t, () -> put(way.getFirst())))
 				.from(6.25, t -> once(t, () -> say("rewind_glass", "land", 1, List.of(way.getFirst().x, way.getFirst().y, way.getFirst().z, 20.0), List.of(), null))));
-	}
-
-	/** Looks into the room north of this one, then finds the secret one in the west. */
-	static String eye() {
-		put(at(9.5, 0, 11));
-		turn(180, 1);
-		List<Double> room = List.of(0.0, 1.0, 99.0, -61.0, 78.0, 104.6, -60.0, 92.0, 107.2, -60.0, 91.0, 111.0, -60.0, 91.4, 109.0, -60.0, 88.6, 113.4, -60.0, 89.6);
-		return play(new Film(8.2)
-				.from(.9, t -> once(t, () -> say("piercing_eye", "aim", 1, List.of(), List.of(), null)))
-				.from(1.1, t -> once(t, () -> say("piercing_eye", "see", 1, room, List.of(),
-						"전투 방 · 몹 5\nskeleton\nzombie\nzombie*\nwither_skeleton\nskeleton")))
-				.from(1.15, t -> sweep(164, 3))
-				.from(2.2, t -> sweep(192, 3))
-				.from(3.6, t -> sweep(91, 3))
-				.from(4, t -> once(t, () -> {
-					say("piercing_eye", "see", 1, List.of(3.0, 2.0, 78.0, -61.0, 99.0), List.of(), "숨은 비밀 방");
-					say("piercing_eye", "found", 1, List.of(3.0), List.of(), null);
-				}))
-				.from(4.05, t -> sweep(91, 3))
-				.from(6.8, t -> sweep(128, 0))
-				.from(7, t -> once(t, () -> say("piercing_eye", "end", 1, List.of(), List.of(), null))));
-	}
-
-	/** Turns the look a little further towards there. */
-	private static void sweep(float yaw, float pitch) {
-		LocalPlayer player = player();
-		turn(player.getYRot() + Mth.wrapDegrees(yaw - player.getYRot()) * .1f, player.getXRot() + (pitch - player.getXRot()) * .1f);
 	}
 
 	private static void once(double t, Runnable what) {

@@ -11,6 +11,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4d;
+import org.joml.Quaternionf;
 import org.jspecify.annotations.Nullable;
 
 /** The world of one effect: its time, whom it belongs to, its sparks and waves, and what it does to the view. */
@@ -201,6 +202,14 @@ public final class Scene {
 	 */
 	public void tumble(int entity, double turn, double tilt, double roll) {
 		Tumble.want(entity, turn, tilt, roll);
+	}
+
+	/**
+	 * Draws a mob somewhere else until the next step: so many blocks away from where the server has it, turned by the axes of
+	 * the world about its middle and only so much of its height, 1 being all of it. Call it in every step that wants it.
+	 */
+	public void tumble(Body mob, Vec3 by, Quaternionf turn, double tall) {
+		Tumble.want(mob.id(), by, turn, mob.height() / 2, tall);
 	}
 
 	/** Lets the player see from another place, without their hand, until the next step; call it in every step that wants it. */

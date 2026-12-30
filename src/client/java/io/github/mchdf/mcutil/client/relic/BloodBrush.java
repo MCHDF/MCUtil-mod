@@ -245,7 +245,7 @@ final class BloodBrush implements Marked, Reins {
 	}
 
 	/** The height of the player's view one block away. */
-	private static double view() {
+	static double view() {
 		Minecraft client = Minecraft.getInstance();
 		return client.options.getCameraType().isFirstPerson() ? 2 * Math.tan(client.options.fov().get() * RAD / 2) : DESIGN;
 	}

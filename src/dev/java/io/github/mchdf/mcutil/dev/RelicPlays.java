@@ -6,6 +6,7 @@ import io.github.mchdf.mcutil.client.Session;
 import io.github.mchdf.mcutil.client.fx.Draw;
 import io.github.mchdf.mcutil.client.fx.Effect;
 import io.github.mchdf.mcutil.client.fx.Effects;
+import io.github.mchdf.mcutil.client.fx.Ground;
 import io.github.mchdf.mcutil.client.fx.Maths;
 import io.github.mchdf.mcutil.client.fx.Post;
 import io.github.mchdf.mcutil.client.fx.Scene;
@@ -199,6 +200,181 @@ final class RelicPlays {
 		KeyMapping.set(key, down);
 		if (down) {
 			KeyMapping.click(key);
+		}
+	}
+
+	// ---- 뒤집는 추 ----
+
+	/** Flicks the weight up, and everybody falls against the ceiling and down again. */
+	static String weigh() {
+		return weigh(0, .24, 0, -21);
+	}
+
+	static String weighDown() {
+		return weigh(0, -.24, 0, 9);
+	}
+
+	static String weighLeft() {
+		return weigh(-.24, .02, -32, -2);
+	}
+
+	static String weighRight() {
+		return weigh(.24, .02, 32, -2);
+	}
+
+	/** Moves the mouse a little to every side and lets go. */
+	static String weighNot() {
+		return weigh(0, 0, 0, 2);
+	}
+
+	/** Holds the relic's key from .8 on, flicks the mouse this far at 1.5, in heights of the view, and looks that way afterwards. */
+	private static String weigh(double x, double y, double yaw, double pitch) {
+		Effects.clear();
+		wear("tumbling_weight", "뒤집는 추", 0);
+		float ahead = player().getYRot();
+		Falling[] falling = {null};
+		double[] pen = {0, 0};
+		boolean[] granted = {false};
+		boolean flicks = x != 0 || y != 0;
+		double view = 2 * Math.tan(Minecraft.getInstance().options.fov().get() * Maths.RAD / 2);
+		List<Cue> cues = List.of(new Cue(.8, () -> key(true)), new Cue(2.3, () -> key(false)),
+				new Cue(2.35, () -> {
+					if (!flicks) {
+						say("tumbling_weight", "end", List.of(), List.of());
+					}
+				}), new Cue(6.5, () -> {
+				}));
+		return play(cues, t -> {
+			player().setYRot(ahead + (float) along(t, 1.9, 0, 2.5, yaw));
+			player().setXRot((float) along(t, 0, 2, 1.9, 2, 2.5, pitch, 3.9, pitch, 4.5, 6));
+			player().setOldPosAndRot();
+			if (falling[0] != null) {
+				falling[0].at(t);
+			}
+			Reins reins = Reins.held();
+			if (reins == null) {
+				return;
+			}
+			if (!granted[0]) {
+				granted[0] = true;
+				say("tumbling_weight", "aim", List.of(), List.of());
+			}
+			double done = Maths.ease((t - 1.35) / .5);
+			double[] to = flicks ? new double[] {x * done, y * done}
+					: new double[] {along(t, 1, 0, 1.2, -.08, 1.5, .08, 1.8, 0), along(t, 1.5, 0, 1.8, .09, 2.1, -.09)};
+			reins.turn((to[0] - pen[0]) * view / Maths.RAD, -(to[1] - pen[1]) * view / Maths.RAD);
+			pen[0] = to[0];
+			pen[1] = to[1];
+			if (falling[0] == null && Math.hypot(to[0], to[1]) > .14) {
+				Vec3 side = player().getLookAngle().cross(Maths.UP);
+				Vec3 way = y * y > x * x ? new Vec3(0, Math.signum(y), 0) : Math.abs(side.x) > Math.abs(side.z)
+						? new Vec3(Math.signum(side.x * x), 0, 0) : new Vec3(0, 0, Math.signum(side.z * x));
+				falling[0] = new Falling(way, t + .05);
+			}
+		});
+	}
+
+	/** Lets every mob near fall as the plugin does, in ticks, and says so. */
+	private static final class Falling {
+		private static final double SECONDS = 2;
+
+		private final Vec3 pull;
+		private final double began;
+		private final List<Mob> mobs = new ArrayList<>(mobs().stream().filter(mob -> mob.distanceTo(player()) < 9).toList());
+		private final List<Vec3> from = mobs.stream().map(Entity::position).toList();
+		private final List<Vec3> places;
+		private final List<Double> flights = new ArrayList<>();
+		private final List<Mob> flying = new ArrayList<>(mobs);
+		private final List<Mob> dropping = new ArrayList<>();
+		private boolean told;
+		private boolean over;
+
+		private Falling(Vec3 pull, double began) {
+			this.pull = pull;
+			this.began = began;
+			places = mobs.stream().map(this::place).toList();
+			for (int i = 0; i < mobs.size(); i++) {
+				double way = Math.abs(feet(i).subtract(from.get(i)).dot(pull));
+				flights.add(pull.y < 0 ? .1 : Math.sqrt(2 * way / (25 * (.86 + .26 * (i * .618034 % 1)))));
+			}
+		}
+
+		/** Where its soles hit. */
+		private Vec3 place(Mob mob) {
+			Vec3 middle = mob.position().add(0, mob.getBbHeight() / 2, 0);
+			Vec3 met = Maths.add(middle, pull, Ground.wall(middle, pull, 24));
+			double part = mob.getId() * .618034;
+			return pull.y != 0 ? met : new Vec3(met.x, mob.getY() + .6 + 2.9 * (part - Math.floor(part)), met.z);
+		}
+
+		/** Where that mob stands meanwhile, upright, as the server knows no other way. */
+		private Vec3 feet(int i) {
+			Mob mob = mobs.get(i);
+			Vec3 place = places.get(i);
+			return pull.y != 0 ? place.subtract(0, pull.y > 0 ? mob.getBbHeight() : 0, 0)
+					: place.subtract(pull.scale(mob.getBbWidth() / 2)).add(0, -Math.min(place.y - from.get(i).y, mob.getBbHeight() / 2), 0);
+		}
+
+		private void at(double t) {
+			double age = Math.floor((t - began) * 20) / 20;
+			if (age < 0) {
+				return;
+			}
+			if (!told) {
+				told = true;
+				Vec3 me = player().position();
+				List<Double> n = new ArrayList<>(List.of(me.x, me.y, me.z, 9.0, pull.x, pull.y, pull.z, SECONDS));
+				for (int i = 0; i < mobs.size(); i++) {
+					n.addAll(List.of(places.get(i).x, places.get(i).y, places.get(i).z, flights.get(i)));
+				}
+				say("tumbling_weight", "fall", n, mobs);
+			}
+			if (age < SECONDS) {
+				fall(age);
+			} else {
+				back(age - SECONDS);
+			}
+		}
+
+		private void fall(double age) {
+			List<Mob> hit = new ArrayList<>();
+			for (int i = 0; i < mobs.size(); i++) {
+				double u = Maths.clamp(Math.pow((age - .05) / flights.get(i), 2));
+				Vec3 way = feet(i).subtract(from.get(i));
+				double along = way.dot(pull);
+				put(mobs.get(i), from.get(i).add(pull.scale(along * u)).add(way.subtract(pull.scale(along)).scale(Maths.out3(u * 1.6))));
+				if (age >= flights.get(i) && flying.remove(mobs.get(i))) {
+					hit.add(mobs.get(i));
+				}
+			}
+			if (!hit.isEmpty()) {
+				hit.forEach(mob -> strike(mob, Vec3.ZERO));
+				say("tumbling_weight", "crash", List.of(), hit);
+			}
+		}
+
+		private void back(double age) {
+			if (!over) {
+				over = true;
+				List<Double> n = new ArrayList<>();
+				for (int i = 0; i < mobs.size(); i++) {
+					n.add(Math.sqrt(2 * (feet(i).y - from.get(i).y) / 25));
+				}
+				say("tumbling_weight", "back", n, mobs);
+				dropping.addAll(mobs);
+			}
+			for (int i = 0; i < mobs.size(); i++) {
+				Mob mob = mobs.get(i);
+				double y = feet(i).y - 12.5 * age * age;
+				if (y > from.get(i).y) {
+					put(mob, new Vec3(feet(i).x, y, feet(i).z));
+				} else if (dropping.remove(mob)) {
+					put(mob, new Vec3(feet(i).x, from.get(i).y, feet(i).z));
+					if (pull.y > 0) {
+						strike(mob, Vec3.ZERO);
+					}
+				}
+			}
 		}
 	}
 

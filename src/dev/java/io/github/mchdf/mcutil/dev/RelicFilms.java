@@ -103,7 +103,7 @@ final class RelicFilms {
 	/** Cuts short whatever is playing, as the plugin does when the player goes down. */
 	static String cut() {
 		for (String id : List.of("charge_horn", "gust_rod", "echo_shard", "thorn_shell", "blood_tear", "greed_idol", "stopped_clock", "lightning_rod",
-				"chain_hook", "piercing_eye", "blood_brush", "rewind_glass", "puppet_string", "beating_heart", "torn_map", "black_star")) {
+				"chain_hook", "tumbling_weight", "blood_brush", "rewind_glass", "puppet_string", "beating_heart", "torn_map", "black_star")) {
 			relic = id;
 			say("end", List.of());
 		}

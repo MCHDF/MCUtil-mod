@@ -35,12 +35,17 @@ public final class Ground {
 
 	/** How many blocks there are from a place in a direction to just before the first wall, at most this many. */
 	public static double free(Vec3 from, Vec3 way, double most) {
+		return Math.max(0, wall(from, way, most + BEFORE) - BEFORE);
+	}
+
+	/** How many blocks there are from a place in a direction to the first wall itself, at most this many. */
+	public static double wall(Vec3 from, Vec3 way, double most) {
 		Level level = Minecraft.getInstance().level;
 		if (level == null) {
 			return most;
 		}
-		Vec3 end = Maths.add(from, way, most + BEFORE);
-		Vec3 met = level.clip(new ClipContext(from, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, CollisionContext.empty())).getLocation();
-		return Math.max(0, met.distanceTo(from) - BEFORE);
+		Vec3 end = Maths.add(from, way, most);
+		return level.clip(new ClipContext(from, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, CollisionContext.empty())).getLocation()
+				.distanceTo(from);
 	}
 }

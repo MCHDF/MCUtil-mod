@@ -156,22 +156,34 @@ Hold to aim, let go to throw. Range 17. Cooldown 14 s.
   bites into stone or armour, a winch hauls, and body and chain slam down in a heap. A boss gets no pull, the chain
   just falls.
 
-### piercing_eye · 꿰뚫는 눈
-Held. At most 6.5 s. Cooldown 30 s, from when it closes (none if it was open for less than 0.2 s).
+### tumbling_weight · 뒤집는 추
+Hold, flick the mouse. Range 9. Cooldown 22 s from the flick, none for letting go without one. From depth 1. The player
+can walk meanwhile, but the mouse belongs to the weight.
 
-- → `aim` · `release`
-- ← `aim`, and when it closes `end`. Sound of `aim`: ender eye set in a frame.
-- ← `see` *user* `[side, what, ox, oy, oz, x, y, z, x, y, z, …]` `mobs` `text`: 0.2 s after `aim` and whenever the
-  player looks at another wall of the room. `side` 0 north, 1 east, 2 south, 3 west. `what` 0 nothing but wall, 1 a
-  room, 2 a secret room behind a cracked wall. ox, oy, oz is the lowest corner of that room's box (21 × 9 × 21, walls
-  and floor included). Then the feet of each mob in it. `text` has one line with what the room is, then one line for
-  each mob in the same order: its vanilla entity type, with a `*` after it for an elite. `mobs` has their entity ids
-  if they already live; the mobs of a fight not begun yet do not, but these are the ones the fight will begin with.
-- ← `found` *user* `[side]`: right after `see` with `what` 2, the first time. The wall glows for everyone for a
-  minute and the room is on the map. Sound for the user: amethyst chime.
-- *Mod*: in place of both of the plugin's sounds a wet lid comes unstuck and slaps shut; for the player whispers and a
-  pressure in the ears, stone that crackles away, a wet blink for each new wall and what breathes behind it, and a dry
-  stab with rubble when a secret is found.
+- → `aim` · `cancel` · `flick` `[dx, dy, dz]`: one of the six directions along the axes; up, down, or to the wall nearest
+  to the left or right of the view. `cancel` is letting go without a flick, and is answered with `end`.
+- ← `heavy` *user* `mobs`: right after `aim`, the bosses in range. They do not fall, so the mod marks no place for them.
+- ← `fall` `[x, y, z, radius 9, dx, dy, dz, seconds 2, …]` `mobs`: everybody in range falls that way. The numbers go on
+  with four for each mob, in the same order: px, py, pz is where its soles will hit, then how long it takes to get there.
+  Sound: mace swung through the air.
+  - Up: the ceiling straight above it. Sideways: the first wall or pillar on a line from the middle of its body, at the
+    height floor + 0.6 + 2.9 · frac(entity id · 0.618034), so that they do not all hit the same spot. Down: where it stands.
+  - It falls with 25 blocks/s², each mob with that times 0.86 to 1.12 of its own, so that they do not hit all at once.
+    What it has done of the way after t seconds is u = (t / flight)²; what it still has to go across that, to the height of
+    its place on the wall, it has done to 1 - (1 - 1.6u)³. Down it is 0.1 s.
+  - `Fallen.landing` in the mod finds the same places for the marks while aiming.
+  - Mobs turn over only on the screen. On the server they stand upright as ever: under the ceiling with their head at the
+    place, at a wall half their width off it, their feet at most half their height below the place and never under the floor.
+- ← `tug` `mobs`: with `fall`, the bosses. ×1; they do not move.
+- ← `crash` `mobs`: those that have hit just now. Ceiling ×0.8, wall or pillar ×1.2, floor ×0.4. They stay there until
+  `back` and have no will. Sound with the first of a use: mace on the ground.
+- ← `back` `[seconds, …]` `mobs`: 2 s after `fall`. Everybody drops to the floor; each takes as long as the number at its
+  place says, 0 if it never left it. From the ceiling it takes ×0.8 again as it lands. Then they lie for 0.5 s and get up in
+  0.5 s: dazed for 1 s after landing. If no `back` comes within 0.6 s, the mod lets them go by itself.
+- Players do not fall. A mob that dies on the way is left out of what follows. Mobs must not be pulled back into the room or
+  take damage from the fall by themselves meanwhile.
+- *Mod*: a chain runs out and jerks tight, and creaks as the weight swings; masonry groans and loose stones rattle to where
+  down is now; bodies slam into stone, which crumbles; the chain goes slack, and bones crack on the floor.
 
 ### blood_brush · 피의 붓
 Hold to paint, let go. At most 4 s. Cooldown 20 s.

@@ -4,7 +4,6 @@ import com.mojang.renderpearl.api.GpuFormat;
 import com.mojang.renderpearl.api.pipeline.BindGroupLayout;
 import com.mojang.renderpearl.api.pipeline.BlendFunction;
 import com.mojang.renderpearl.api.pipeline.ColorTargetState;
-import com.mojang.renderpearl.api.pipeline.CompareOp;
 import com.mojang.renderpearl.api.pipeline.DepthStencilState;
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import com.mojang.renderpearl.api.pipeline.RenderPipeline;
@@ -50,12 +49,9 @@ final class Pipelines {
 	static final RenderPipeline BRIGHT = add(screen("bright", HDR, "From").withFragmentShader(MCUtil.id("fx/down")).withShaderDefine("BRIGHT"));
 	static final RenderPipeline DOWN = add(screen("down", HDR, "From"));
 	static final RenderPipeline UP = add(screen("up", HDR, "From").withColorTargetState(target(BlendFunction.ADDITIVE, HDR)));
-	static final RenderPipeline BEFORE = add(screen("before", GpuFormat.RGBA8_UNORM, FRAME, "WorldDepth", "HandDepth")
-			.withDepthStencilState(new DepthStencilState(CompareOp.ALWAYS_PASS, true)));
-	static final RenderPipeline ROOM = add(screen("room", HDR, "Room"));
 	static final RenderPipeline MERGE = add(screen("merge", HDR, FRAME, "Scene", "WorldDepth", "HandDepth", "Light"));
-	static final RenderPipeline POST = add(screen("post", GpuFormat.RGBA8_UNORM, FRAME, "Picture", "Bloom", "Far", "Kept", "WorldDepth"));
-	static final List<RenderPipeline> ALL = List.of(LIGHT, SOLID, BRIGHT, DOWN, UP, BEFORE, ROOM, MERGE, POST);
+	static final RenderPipeline POST = add(screen("post", GpuFormat.RGBA8_UNORM, FRAME, "Picture", "Bloom", "Kept", "WorldDepth"));
+	static final List<RenderPipeline> ALL = List.of(LIGHT, SOLID, BRIGHT, DOWN, UP, MERGE, POST);
 
 	private Pipelines() {
 	}

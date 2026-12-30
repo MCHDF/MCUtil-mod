@@ -46,8 +46,8 @@ final class ChainHook implements Marked {
 	/** After the pull should be over nothing more is waited for: a boss stays where it is, and the dead say nothing. */
 	private static final double SLACK = .25;
 	private static final double LINK_LENGTH = .20;
-	private static final String STEEL_PICTURE = "minecraft:textures/block/polished_deepslate.png";
-	private static final Shape LINK = link();
+	static final String STEEL_PICTURE = "minecraft:textures/block/polished_deepslate.png";
+	static final Shape LINK = link();
 	private static final int PULL_TEXT = 0xFFFF8A86;
 	private static final int FLY_TEXT = 0xFFFFD9C8;
 

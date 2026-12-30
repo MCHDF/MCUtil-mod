@@ -194,13 +194,6 @@ final class EffectGallery {
 		});
 	}
 
-	static String lens() {
-		return play((scene, d, post) -> {
-			post.lens(0, 0, .3, Maths.ease(scene.t), VIOLET);
-			d.far().flat(Maths.add(scene.me().eye(), scene.me().look(), 5), 1, CYAN, Style.CIRCLE, 1, scene.t, 3, d.right(), d.up());
-		});
-	}
-
 	static String tear() {
 		return play((scene, d, post) -> post.tear(Maths.ease(scene.t / 3), 4.2, VIOLET.times(.8)));
 	}

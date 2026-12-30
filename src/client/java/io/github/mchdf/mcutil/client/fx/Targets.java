@@ -29,9 +29,6 @@ final class Targets {
 	final Target light;
 	final Target picture;
 	final Target[] bloom = new Target[BLOOMS];
-	private @Nullable Target far;
-	private @Nullable Target room;
-	private @Nullable Target roomDepth;
 	private @Nullable Target kept;
 
 	Targets(int width, int height) {
@@ -43,29 +40,6 @@ final class Targets {
 		for (int i = 0; i < BLOOMS; i++) {
 			bloom[i] = Target.of("bloom " + i, Pipelines.HDR, Math.max(2, width >> i + 1), Math.max(2, height >> i + 1));
 		}
-	}
-
-	/** Light behind the lens; few effects need it. */
-	Target far() {
-		if (far == null) {
-			far = Target.of("far light", Pipelines.HDR, width, height);
-		}
-		return far;
-	}
-
-	/** The room behind the lens as the game draws it, before it becomes light. */
-	Target room() {
-		if (room == null) {
-			room = Target.of("room", GpuFormat.RGBA8_UNORM, width, height);
-		}
-		return room;
-	}
-
-	Target roomDepth() {
-		if (roomDepth == null) {
-			roomDepth = Target.of("room depth", GpuFormat.D32_FLOAT, width, height);
-		}
-		return roomDepth;
 	}
 
 	/** The picture from before a tear; only one effect needs it. */
@@ -83,10 +57,8 @@ final class Targets {
 		for (Target target : bloom) {
 			target.close();
 		}
-		for (Target target : new Target[] {far, room, roomDepth, kept}) {
-			if (target != null) {
-				target.close();
-			}
+		if (kept != null) {
+			kept.close();
 		}
 	}
 }

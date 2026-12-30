@@ -17,14 +17,12 @@ final class Frame {
 
 	final Batch world = new Batch(LIGHT_FLOATS);
 	final Batch over = new Batch(LIGHT_FLOATS);
-	final Batch far = new Batch(LIGHT_FLOATS);
 	final Batch solids = new Batch(SOLID_FLOATS);
 	final List<Lamp> lamps = new ArrayList<>();
 	final Models models = new Models();
 	final Post post = new Post(this);
 	final Draw draw = new Draw(this, Draw.Layer.WORLD);
 	final Draw overDraw = new Draw(this, Draw.Layer.OVER);
-	final Draw farDraw = new Draw(this, Draw.Layer.FAR);
 	Sight sight;
 	/** Whose effect is being drawn; what they hold before their eyes hangs on this. */
 	private Body holder;
@@ -33,7 +31,7 @@ final class Frame {
 
 	void begin(Sight sight) {
 		this.sight = sight;
-		for (Batch batch : new Batch[] {world, over, far, solids}) {
+		for (Batch batch : new Batch[] {world, over, solids}) {
 			batch.clear();
 		}
 		lamps.clear();

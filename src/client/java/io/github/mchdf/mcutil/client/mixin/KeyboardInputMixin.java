@@ -15,7 +15,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 abstract class KeyboardInputMixin extends ClientInput {
 	@Inject(method = "tick", at = @At("TAIL"))
 	private void mcutil$rest(CallbackInfo info) {
-		if (Reins.held() != null) {
+		Reins reins = Reins.held();
+		if (reins != null && !reins.walks()) {
 			keyPresses = Input.EMPTY;
 			moveVector = Vec2.ZERO;
 		}
