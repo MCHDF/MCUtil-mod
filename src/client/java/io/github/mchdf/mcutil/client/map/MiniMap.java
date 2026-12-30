@@ -17,6 +17,8 @@ public final class MiniMap {
 	private static final int WALL = 2;
 	private static final int CELL = PITCH - WALL;
 	private static final int MARGIN = 5;
+	/** What stays empty at each side of the picture, outside of the bright line. */
+	public static final int RIM = 2;
 
 	private static final int GROUND = Colors.INK;
 	private static final int LINE = Colors.BONE;
