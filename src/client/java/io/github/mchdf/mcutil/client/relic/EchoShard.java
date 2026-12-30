@@ -1,22 +1,28 @@
 package io.github.mchdf.mcutil.client.relic;
 
+import static io.github.mchdf.mcutil.client.fx.Maths.TAU;
 import static io.github.mchdf.mcutil.client.fx.Maths.clamp;
 import static io.github.mchdf.mcutil.client.fx.Maths.ramp;
+import static io.github.mchdf.mcutil.client.fx.Maths.rnd;
 
 import io.github.mchdf.mcutil.client.fx.Body;
 import io.github.mchdf.mcutil.client.fx.Draw;
 import io.github.mchdf.mcutil.client.fx.Effects;
+import io.github.mchdf.mcutil.client.fx.Ground;
 import io.github.mchdf.mcutil.client.fx.Light;
 import io.github.mchdf.mcutil.client.fx.Maths;
 import io.github.mchdf.mcutil.client.fx.Post;
 import io.github.mchdf.mcutil.client.fx.Scene;
 import io.github.mchdf.mcutil.client.sound.Clip;
+import io.github.mchdf.mcutil.client.sound.Sounds;
 import io.github.mchdf.mcutil.net.Wire;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.Nullable;
 
 /**
  * 메아리 조각: sound drawn on the world. Waves run over floor and walls, and every mob they have touched shows as light,
@@ -37,15 +43,18 @@ final class EchoShard extends Fading {
 	/** A ring this late will not come: nobody is left who could. */
 	private static final double LATE = .5;
 
-	// The sound is in E, as the game's amethyst is. The melody climbs with every ring while the bass goes down.
-	private static final double[] LOUDNESS = {1, .6, .36};
-	private static final int[] RUN = {64, 66, 68, 71, 73, 76, 78};
-	private static final int[] MELODY = {88, 90, 92, 95, 97};
-	private static final Clip[] CRYSTALS = {Clip.CRYSTAL_E, Clip.CRYSTAL_TAP, Clip.CRYSTAL_GS, Clip.CRYSTAL_B, Clip.CRYSTAL_CS};
-	private static final int[] BASS = {40, 39, 37, 35, 33};
-	private static final int[][] CHORDS = {{59, 64, 68}, {59, 66, 71}, {61, 64, 68}, {56, 64, 71}, {61, 68, 76}};
-	/** What swells up to each ring. */
-	private static final int[] SWELLS = {88, 83, 85, 88, 88};
+	/** Where the wave is heard to meet the walls: ahead, and behind to both sides. */
+	private static final double[] WAYS = {0, TAU / 3, -TAU / 3};
+	/** A wall farther away than this is not heard. */
+	private static final double WALL = 16;
+	/** The echo comes back as if from a wall no nearer and no farther than this. */
+	private static final double ECHO_FROM = 6;
+	private static final double ECHO_TO = 10;
+	/** At its own pitch, how long {@link Clip#CREAKING_TWITCH} creaks until it snaps, and the pitch it has here. */
+	private static final double TWITCHING = 2.23;
+	private static final double CREAK = 1.3;
+	/** Mobs are heard from no farther away than this, or their small sounds would be lost. */
+	private static final double NEAR = 10;
 	/** So many mobs at most are heard at a time. */
 	private static final int VOICES = 3;
 
@@ -89,6 +98,7 @@ final class EchoShard extends Fading {
 	}
 
 	private void ring(int count, List<Integer> mobs) {
+		Sounds.instead(SoundEvents.AMETHYST_BLOCK_RESONATE);
 		rings = count;
 		ringing = true;
 		heard.clear();
@@ -102,55 +112,84 @@ final class EchoShard extends Fading {
 		soundScan(scene);
 	}
 
-	/** The plugin itself lets the sonic boom be heard; this is what glitters on it, and what grows towards each ring. */
+	/**
+	 * The shard cracks and the plugin's sonic boom leaves it. It thuds dully against every wall as the wave gets there, and
+	 * comes back once, duller still. Later the bodies it has found creak under the strain until each ring.
+	 */
 	private void soundScan(Scene scene) {
-		for (int i = 0; i < WAVES.length; i++) {
-			double loud = LOUDNESS[i];
-			later(scene, WAVES[i], () -> {
-				scene.sound(from, Clip.BELL, .9 * loud, Clip.BELL.pitch(52.4));
-				scene.sound(from, Clip.FLAP, .30 * loud, .8);
-				scene.sound(from, Clip.VIBRAPHONE, .32 * loud, Clip.VIBRAPHONE.pitch(64));
-				scene.sound(from, Clip.VIBRAPHONE, .26 * loud, Clip.VIBRAPHONE.pitch(71));
-				scene.sound(from, Clip.CRYSTAL_E, .8 * loud, 1);
-				scene.sound(from, Clip.CRYSTAL_B, .6 * loud, 1);
-			});
+		scene.sound(from, Clip.CRACK, .5, .8);
+		scene.sound(from, Clip.SCULK, 1, .6);
+		for (double way : WAYS) {
+			Vec3 out = Maths.look(scene.me().yaw() + way, 0);
+			double away = Ground.free(from, out, WALL);
+			Vec3 wall = Maths.add(from, out, away);
+			if (away < WALL) {
+				later(scene, away / speed, () -> scene.sound(wall, Clip.SMASH_AIR, .4, rnd(.5, .6)));
+			}
+			if (way == 0) {
+				later(scene, 2 * clamp(away, ECHO_FROM, ECHO_TO) / speed, () -> scene.sound(wall, Clip.SONIC_BOOM, .18, .6));
+			}
 		}
-		scene.sound(from, Clip.SHIMMER, .7, 1);
-		for (int i = 0; i < RUN.length; i++) {
-			int note = RUN[i];
-			later(scene, .03 + i * .035, () -> scene.sound(from, Clip.HARP, .24, Clip.HARP.pitch(note)));
-		}
-		for (int i = 0; i < Math.min(times, SWELLS.length); i++) {
-			double pitch = Clip.BELL_SWELL.pitch(SWELLS[i]);
-			later(scene, gap * (i + 1) - Clip.SWELLING / pitch, () -> {
-				if (!heard.isEmpty()) {
-					scene.sound(scene.me().chest(), Clip.BELL_SWELL, .55, pitch);
+		for (int i = 1; i <= times; i++) {
+			later(scene, gap * i - TWITCHING / CREAK, () -> {
+				Body mob = firstHeard(scene);
+				if (mob != null) {
+					scene.sound(near(scene, mob.chest()), Clip.CREAKING_TWITCH, .22, CREAK);
 				}
 			});
 		}
 	}
 
+	/** Whatever the wave finds answers with one dry crackle, softer the more there are. The very first also clicks like a sculk sensor. */
 	private void soundHeard(Scene scene, Body mob) {
-		int count = Math.min(heard.size(), MELODY.length) - 1;
-		scene.sound(mob.chest(), Clip.SCULK_CLICK, .30, 1.2 + count * .08);
-		scene.sound(mob.chest(), Clip.CRYSTAL_TAP, .8, Clip.CRYSTAL_TAP.pitch(MELODY[count]));
+		Vec3 at = near(scene, mob.chest());
+		if (heard.size() == 1) {
+			scene.sound(at, Clip.SCULK_CLICK, .45, .65);
+		}
+		scene.sound(at, Clip.EGG_BREAK, Math.max(.22, .5 - .04 * heard.size()), rnd(.83, .97));
+		scene.sound(at, Clip.SCULK, 1, rnd(.97, 1.13));
 	}
 
+	/** Something cracks deep inside the bodies, with a dull thump, the same every time. After the last ring the sculk lets go of them. */
 	private void soundRing(Scene scene) {
-		int ring = Math.clamp(rings, 1, MELODY.length) - 1;
-		double loud = .72 + .07 * ring;
-		Vec3 at = scene.me().chest();
-		scene.sound(at, Clip.BASS, .55 * loud, Clip.BASS.pitch(BASS[ring]));
-		scene.sound(at, Clip.VIBRAPHONE, .34 * loud, Clip.VIBRAPHONE.pitch(CHORDS[ring][0]));
-		scene.sound(at, Clip.GLOCKENSPIEL, .34 * loud, Clip.GLOCKENSPIEL.pitch(MELODY[ring]));
-		scene.sound(at, CRYSTALS[ring], loud, CRYSTALS[ring].pitch(MELODY[ring]));
-		for (int i = 0; i < CHORDS[ring].length; i++) {
-			int note = CHORDS[ring][i];
-			later(scene, scene.t + i * .02, () -> scene.sound(at, Clip.HARP, .36 * loud, Clip.HARP.pitch(note)));
+		int voices = 0;
+		double wait = 0;
+		for (int id : heard) {
+			Body mob = scene.body(id);
+			if (mob == null) {
+				continue;
+			}
+			Vec3 at = near(scene, mob.chest());
+			double loud = .45 - .11 * voices;
+			later(scene, scene.t + wait, () -> scene.sound(at, Clip.KNOCK, loud, rnd(.52, .58)));
+			if (voices == 0) {
+				scene.sound(at, Clip.CRACK, .3, rnd(.61, .69));
+				if (rings == times) {
+					scene.sound(at, Clip.SCULK, 1, .5);
+				}
+			}
+			if (++voices == VOICES) {
+				return;
+			}
+			wait += rnd(.03, .09);
 		}
-		if (rings == times) {
-			scene.sound(at, Clip.SHIMMER, .7, 1);
+	}
+
+	/** One of the mobs the wave has found, if any of them is still there. */
+	private @Nullable Body firstHeard(Scene scene) {
+		for (int id : heard) {
+			Body mob = scene.body(id);
+			if (mob != null && mob.alive()) {
+				return mob;
+			}
 		}
+		return null;
+	}
+
+	/** This place, or if it is too far away for a small sound, the one on the way there that is {@link #NEAR} enough. */
+	private static Vec3 near(Scene scene, Vec3 at) {
+		Vec3 me = scene.me().chest();
+		return Maths.mix(me, at, Math.min(1, NEAR / Math.max(NEAR, me.distanceTo(at))));
 	}
 
 	/** At this second of the scan, if it has not been cut short by then. */

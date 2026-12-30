@@ -138,20 +138,24 @@ A burst whose sparks fall finds the ground below itself; other rings and circles
 
 ## Sound
 
-`client/sound` plays the game's own recordings; the mod brings none. `assets/mcutil/sounds.json` gives each recording it
-uses a name of its own, so that it is always the same one of the game's variants, and `Clip` has the note it sounds at.
+`client/sound` plays the game's own recordings; the mod brings none. `assets/mcutil/sounds.json` gives those it uses a name
+of their own, so that all variants behind a name are alike; the game picks one of them each time.
 
-- `scene.sound(at, Clip.HARP, .3, Clip.HARP.pitch(64))` plays the note E4. Volume is 0 to 1, pitch .5 to 2, so a recording
-  reaches an octave up and down. How far it is heard is in `sounds.json`.
+They are sound effects, not music: no instruments, no chords, no pitches that climb or fall in steps. Ask what the thing is
+made of and let that be heard: something that announces it, the blow, and what trickles down afterwards.
+
+- `scene.sound(at, Clip.BRANCH, .5, .7)` plays branches breaking. Volume is 0 to 1, pitch .5 to 2: low makes it big and
+  heavy, high small and light. How far it is heard is in `sounds.json`.
+- What repeats varies by chance, `Maths.rnd(.92, 1.08)` times the same pitch, and does not come in an even rhythm.
 - `.glide(.5, 3)` on what it returns slides to pitch .5 within 3 seconds.
 - `scene.cue(seconds, () -> scene.sound(…))` plays it later. Not `later`: if the game stands still for a moment, everything
   missed would be heard at once.
-- Horns blow a short note first. For the long one to begin at a moment, start `Clip.CALLING / pitch` seconds before it;
-  `SWELLING`, `INHALING` and `CHARGING` do the same for what grows and breaks off.
+- For what grows and breaks off to end at a moment, start `Clip.INHALING / pitch` or `Clip.CHARGING / pitch` seconds before it.
 - A sound outlasts its effect. `scene.hush()` breaks all of them off at once, `scene.mute()` lets them die away; `Fading`
   does that on `end`.
 - `Sounds.inside` is for the player's own ears, `Sounds.window(side, …)` for a window on the screen.
-- The server plays its own sounds, listed in `relics.md`. Add to them, keep in tune with them, don't play them again.
+- The server plays its own sounds, listed in `relics.md`. Add to them, don't play them again. Those that are notes, such as
+  the goat horn and the amethyst, `Sounds.instead(…)` leaves out for the moment a message tells of; the mod fills it then.
 - `tools/play` starts silent. `do "volume 1"` turns it up, `heard` lists every sound that was played, and
   `MCUTIL_SOUND=file.wav tools/play start` records what comes out of the speakers. Without a server `PluginSounds` plays
   its sounds for every relic, so `RelicFilms`, `SpaceRelicFilms` and `RelicPlays` are heard as in the dungeon;

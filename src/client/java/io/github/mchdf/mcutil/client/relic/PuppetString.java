@@ -2,11 +2,13 @@ package io.github.mchdf.mcutil.client.relic;
 
 import static io.github.mchdf.mcutil.client.fx.Maths.RAD;
 import static io.github.mchdf.mcutil.client.fx.Maths.add;
+import static io.github.mchdf.mcutil.client.fx.Maths.chance;
 import static io.github.mchdf.mcutil.client.fx.Maths.clamp;
 import static io.github.mchdf.mcutil.client.fx.Maths.ease;
 import static io.github.mchdf.mcutil.client.fx.Maths.lerp;
 import static io.github.mchdf.mcutil.client.fx.Maths.mix;
 import static io.github.mchdf.mcutil.client.fx.Maths.ramp;
+import static io.github.mchdf.mcutil.client.fx.Maths.rnd;
 
 import io.github.mchdf.mcutil.client.Settings;
 import io.github.mchdf.mcutil.client.fx.Body;
@@ -33,6 +35,7 @@ import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Options;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
@@ -88,20 +91,25 @@ final class PuppetString implements Marked, Reins {
 	private static final double[][] JOINTS = {{-.34, 1.3}, {.34, 1.3}, {0, 1.95}, {-.14, .5}, {.14, .5}};
 	private static final double CEILING = 6.9;
 
-	// The sound is in B minor, as the evoker's spell is that the plugin lets be heard when the mob is tied. A music box runs
-	// down in the player's ears: with every thread that snaps its tune and its bass go a step down, and less is left of them.
-	// The last note, A sharp, stays open until the mob bursts, on B again.
-	private static final int[][] TUNE = {{90, 86, 83}, {88, 85, 82}, {86, 83, 78}, {85, 82}, {83}, {82}};
-	private static final int[] GROUND = {47, 46, 45, 43, 42};
-	/** When the three beats from one thread to the next fall, as parts of that time: a waltz that limps. */
-	private static final double[] WALTZ = {0, .38, .70};
-	/** What the mob's arms pluck meanwhile, one string and the other in turn. */
-	private static final int[][] STRINGS = {{59, 66}, {58, 64}, {57, 62}, {55, 61}, {54, 59}, {54, 58}};
-	/** The thread runs up these notes, and the chord that ties the mob is run down again on the way home. */
-	private static final int[] FLYING = {59, 62, 66, 71, 74, 78};
-	private static final int[] KNOT = {59, 62, 66, 70};
-	/** A snap is heard this long after its start. */
-	private static final double SNAPPING = .1;
+	/** The thread winds round the mob at these seconds, quicker and quicker, until it is pulled tight at 0. */
+	private static final double[] TURNS = {-.30, -.17, -.08};
+	/** One limb after another snaps into the puppet's pose, so many seconds after that. */
+	private static final double[] SNAPS = {.06, .15, .21, .33, .42};
+	private static final Clip[] LIMBS = {Clip.WOOD, Clip.BONE, Clip.WOOD_CLICK, Clip.BONE, Clip.CREAKING_FREEZE};
+	/** The joints are quiet until the limbs have come to rest. */
+	private static final double SETTLED = .8;
+	/** So far the puppet goes from one clack of its joints to the next; turning and hanging about count too, by the radian and the second. */
+	private static final double STRIDE = 1.1;
+	private static final double TWISTING = .5;
+	private static final double SWAYING = .6;
+	/** So many fibres of the threads pop in a second when they are new, so many more at the end, and never closer together than this. */
+	private static final double FRESH = .5;
+	private static final double WORN = 22;
+	private static final double FIBRE = .04;
+	/** A thread is heard to snap this long after the sound's start. */
+	private static final double SNAPPING = .15;
+	/** The threads that hold the mob tear while the view flies home, the last one shortly before the mob bursts. */
+	private static final double[] TEARS = {.05, .15, .22, .27, .30};
 	/** So many struck mobs at most are heard at a time. */
 	private static final int VOICES = 2;
 
@@ -128,11 +136,18 @@ final class PuppetString implements Marked, Reins {
 	/** The puppet, or where it last was. */
 	private @Nullable Body mob;
 	private double walked;
+	/** How far it has moved since its joints were last heard, and how far it will before they are again. */
+	private double stirred;
+	private double stride = STRIDE;
 	/** The thread that has snapped last, as far as it has been heard. */
 	private int snapped = -1;
-	private int blows;
+	/** When a fibre was last heard to pop, by the scene's time. */
+	private double popped;
 	private boolean homeward;
-	private @Nullable Voice air;
+	/** Whether the mob is going to burst once the view is back. */
+	private boolean doomed;
+	/** What the player hears in their own ears for longer: the air on the way, or the threads under their load. */
+	private @Nullable Voice ear;
 
 	private PuppetString(Wire.RelicFx use) {
 		puppet = use.mobs().getFirst();
@@ -171,7 +186,11 @@ final class PuppetString implements Marked, Reins {
 		switch (message.act()) {
 			case "tie" -> string.tied = true;
 			case "swing" -> string.struck.addAll(message.mobs());
-			case "out", "end" -> string.letGo();
+			case "out" -> {
+				string.doomed = true;
+				string.letGo();
+			}
+			case "end" -> string.letGo();
 			default -> {
 			}
 		}
@@ -236,7 +255,11 @@ final class PuppetString implements Marked, Reins {
 		}
 		Body now = scene.body(puppet);
 		if (now != null) {
-			walked += mob == null ? 0 : now.feet().subtract(mob.feet()).horizontalDistance();
+			if (mob != null) {
+				double way = now.feet().subtract(mob.feet()).horizontalDistance();
+				walked += way;
+				stirred += way + TWISTING * Math.abs(Math.IEEEremainder(now.yaw() - mob.yaw(), 2 * Math.PI));
+			}
 			mob = now;
 		}
 		if (mob == null || scene.gone()) {
@@ -279,10 +302,16 @@ final class PuppetString implements Marked, Reins {
 			scene.wave(mob.floor(), 5, THREAD).bend(.06);
 			soundTie(scene);
 		}
-		int gone = Math.min(THREADS - 1, (int) (t / hold * THREADS));
-		if (tied && scene.own() && gone > snapped) {
-			snapped = gone;
-			soundSnap(scene);
+		if (tied) {
+			soundJoints(scene, dt);
+		}
+		if (tied && scene.own()) {
+			int gone = Math.min(THREADS - 1, (int) (t / hold * THREADS));
+			if (gone > snapped) {
+				snapped = gone;
+				soundSnap(scene);
+			}
+			soundFraying(scene, dt);
 		}
 		if (late > PATIENCE) {
 			letGo();
@@ -359,100 +388,116 @@ final class PuppetString implements Marked, Reins {
 
 	// ---- what it sounds like ----
 
-	/** A string is plucked and pulled up while the thread flies; it winds round the mob, and air rushes past on the way in. */
+	/** The thread whips out of the hand and runs off it, catches the mob and winds round it, while the view rushes after it. */
 	private void soundThrow(Scene scene) {
 		Vec3 from = scene.me().eye();
-		scene.sound(from, Clip.CAST, .45, 1.1);
-		scene.sound(from, Clip.BOW, .35, 1.3);
-		scene.sound(from, Clip.GUITAR, .45, Clip.GUITAR.pitch(54)).glide(Clip.GUITAR.pitch(66), .33);
-		for (int i = 0; i < FLYING.length; i++) {
-			int note = FLYING[i];
-			whileHeld(scene, t + i * .05, () -> scene.sound(from, Clip.BANJO, .30, Clip.BANJO.pitch(note)));
+		scene.sound(from, Clip.CAST, .8, .9);
+		scene.sound(from, Clip.THROW, .35, 1.4);
+		scene.sound(from, Clip.REEL, 1, 1.2);
+		whileHeld(scene, -FLIGHT - .08, () -> scene.sound(mob.chest(), Clip.LEASH, 1, 1.1));
+		for (double turn : TURNS) {
+			whileHeld(scene, turn, () -> scene.sound(mob.chest(), Clip.UNLEASH, rnd(.7, .9), rnd(1.05, 1.2)));
 		}
-		whileHeld(scene, -FLIGHT - .08, () -> scene.sound(mob.chest(), Clip.LEASH, .9, 1.2));
 		whileHeld(scene, -FLIGHT, () -> {
-			scene.sound(mob.chest(), Clip.BASS, .45, Clip.BASS.pitch(42));
 			if (scene.own()) {
-				air = Sounds.inside(Clip.INHALE, .55, Clip.INHALING / FLIGHT);
+				ear = Sounds.inside(Clip.INHALE, .5, Clip.INHALING / FLIGHT);
 			}
 		});
 	}
 
-	/** The mob hangs on the threads: a crooked chord, and the other two beats of its waltz. The plugin's spell swells over it. */
+	/** In place of the plugin's spell: the thread is pulled tight with a jerk, the limbs clack into the puppet's pose, and it creaks as it hangs. */
 	private void soundTie(Scene scene) {
-		scene.sound(mob.chest(), Clip.DIDGERIDOO, .45, Clip.DIDGERIDOO.pitch(35));
-		for (int i = 0; i < KNOT.length; i++) {
-			int note = KNOT[i];
-			whileHeld(scene, t + i * .02, () -> scene.sound(mob.chest(), Clip.HARP, .36, Clip.HARP.pitch(note)));
+		Sounds.instead(SoundEvents.EVOKER_PREPARE_ATTACK);
+		scene.sound(mob.chest(), Clip.CROSSBOW, .85, .7);
+		for (int i = 0; i < SNAPS.length; i++) {
+			Clip limb = LIMBS[i];
+			whileHeld(scene, SNAPS[i], () -> scene.sound(mob.chest(), limb, rnd(.65, .85), rnd(.7, .82)));
 		}
-		for (int i = 1; i < WALTZ.length; i++) {
-			int high = KNOT[KNOT.length - i];
-			whileHeld(scene, t + WALTZ[i] * hold / THREADS, () -> {
-				scene.sound(mob.chest(), Clip.HARP, .22, Clip.HARP.pitch(62));
-				scene.sound(mob.chest(), Clip.HARP, .22, Clip.HARP.pitch(high));
-			});
+		whileHeld(scene, .5, () -> scene.sound(mob.chest(), Clip.LEATHER, 1, .6));
+	}
+
+	/** The puppet's joints clack and creak with every jerky step and turn, and now and then while it only hangs there. */
+	private void soundJoints(Scene scene, double dt) {
+		if (t < SETTLED) {
+			stirred = 0;
+			return;
+		}
+		stirred += SWAYING * dt;
+		if (stirred < stride) {
+			return;
+		}
+		stirred = 0;
+		stride = STRIDE * rnd(.75, 1.25);
+		double which = rnd(0, 1);
+		Clip joint = which < .45 ? Clip.WOOD_CLICK : which < .75 ? Clip.BONE : Clip.CREAKING_FREEZE;
+		scene.sound(mob.chest(), joint, rnd(.5, .75), rnd(.77, .9));
+		if (which > .6) {
+			scene.sound(mob.chest(), Clip.CREAKING, 1, rnd(.8, .95));
 		}
 	}
 
-	/** A thread before the eyes has snapped: the music box plays on up to the next one. */
+	/** A thread before the eyes has snapped, for the player alone: the others take the load and groan, more and more, until the next one snaps. */
 	private void soundSnap(Scene scene) {
-		if (snapped == 0) {
-			Sounds.inside(Clip.SNAP, .6, 1.6);
-		}
-		if (snapped < GROUND.length) {
-			Sounds.inside(Clip.BASS, .40 - .05 * snapped, Clip.BASS.pitch(GROUND[snapped]));
-			double pitch = 1.5 - .1 * snapped;
-			whileHeld(scene, t + hold / THREADS - SNAPPING, () -> Sounds.inside(Clip.SNAP, .7, pitch));
-		}
-		int[] tune = TUNE[snapped];
-		Sounds.inside(Clip.GLOCKENSPIEL, .80, Clip.GLOCKENSPIEL.pitch(tune[0]));
-		// A little out of tune, as an old music box is.
-		Sounds.inside(Clip.CHIME, .45, Clip.CHIME.pitch(tune[0] + .15));
-		for (int i = 1; i < tune.length; i++) {
-			int note = tune[i];
-			whileHeld(scene, t + WALTZ[i] * hold / THREADS, () -> Sounds.inside(Clip.GLOCKENSPIEL, .42, Clip.GLOCKENSPIEL.pitch(note)));
+		rest();
+		ear = Sounds.inside(Clip.RATCHET, .4 + .08 * snapped, rnd(.7, .76));
+		if (snapped < THREADS - 1) {
+			whileHeld(scene, t + hold / THREADS - SNAPPING, () -> Sounds.inside(Clip.SNAP, .85, rnd(1.3, 1.45)));
 		}
 	}
 
-	/** The player pulls at the mob's arms: a string and the creak of wood, under the plugin's sweep. */
-	private void soundSwing() {
-		int[] strings = STRINGS[Math.max(0, snapped)];
-		Sounds.inside(Clip.GUITAR, .60, Clip.GUITAR.pitch(strings[blows % 2]));
-		Sounds.inside(Clip.WOOD, .50, .7 + .08 * (blows++ % 3));
+	/** Fibre after fibre pops in the player's fingers, one now and then at first and a hail of them at the end. */
+	private void soundFraying(Scene scene, double dt) {
+		double worn = t / hold;
+		if (scene.t - popped < FIBRE || !chance(FRESH + WORN * worn * worn * worn, dt)) {
+			return;
+		}
+		popped = scene.t;
+		Sounds.inside(rnd(0, 1) < .7 ? Clip.IGNITE : Clip.STRIP, rnd(.24, .36) + .3 * worn, rnd(1.4, 1.65));
 	}
 
-	/** The mob's arms are hollow. */
-	private void soundStruck(Scene scene, Body other, int before) {
-		if (before == 0) {
-			scene.sound(other.chest(), Clip.KICK, .32, .85);
-		}
+	/** The player pulls at the threads: a wooden arm swishes round, under the plugin's sweep. */
+	private static void soundSwing() {
+		Sounds.inside(Clip.THROW, .5, rnd(.74, .86));
+		Sounds.inside(Clip.WOOD, .5, rnd(.7, .82));
+	}
+
+	/** The mob's arm is a wooden club. */
+	private static void soundStruck(Scene scene, Body other, int before) {
 		if (before < VOICES) {
-			scene.sound(other.chest(), Clip.DICE, .6, .6 + .15 * before);
+			scene.sound(other.chest(), Clip.WOOD_HIT, before == 0 ? .32 : .18, rnd(.72, .84));
+		}
+		if (before == 0) {
+			scene.sound(other.chest(), Clip.BONE, .6, rnd(.65, .75));
 		}
 	}
 
-	/** The way in, backwards: the chord runs down and the string is let down, both from where the player's body stands. */
+	/** The view rushes home and the thread whips back into the hand. The threads of a mob that is to burst tear meanwhile. */
 	private void soundHome(Scene scene) {
 		silence(scene);
+		if (doomed) {
+			for (double tear : TEARS) {
+				scene.cue(tear, () -> scene.sound(mob.chest(), Clip.SNAP, 1, rnd(1.5, 1.7)));
+				scene.cue(tear + .11, () -> scene.sound(mob.chest(), Clip.BOW, .8, rnd(1.5, 1.7)));
+			}
+		}
 		double left = home - out;
 		if (left < .25) {
 			return;
 		}
-		Vec3 at = scene.me().chest();
 		if (scene.own()) {
-			air = Sounds.inside(Clip.INHALE, .50, clamp(Clip.INHALING / left, .5, 2));
+			ear = Sounds.inside(Clip.INHALE, .5, clamp(Clip.INHALING / left, .5, 2));
 		}
-		scene.sound(at, Clip.GUITAR, .45, Clip.GUITAR.pitch(66)).glide(Clip.GUITAR.pitch(54), left);
-		for (int i = 0; i < KNOT.length; i++) {
-			int note = KNOT[KNOT.length - 1 - i];
-			scene.cue(i * left / KNOT.length, () -> scene.sound(at, Clip.HARP, .34, Clip.HARP.pitch(note)));
-		}
+		scene.cue(left - .05, () -> scene.sound(scene.me().chest(), Clip.CAST, .5, 1.1));
 	}
 
 	private void silence(Scene scene) {
 		scene.mute();
-		if (air != null) {
-			air.fade();
+		rest();
+	}
+
+	private void rest() {
+		if (ear != null) {
+			ear.fade();
 		}
 	}
 

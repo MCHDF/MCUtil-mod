@@ -21,12 +21,16 @@ import io.github.mchdf.mcutil.client.fx.Scene;
 import io.github.mchdf.mcutil.client.fx.Shape;
 import io.github.mchdf.mcutil.client.fx.Style;
 import io.github.mchdf.mcutil.client.sound.Clip;
+import io.github.mchdf.mcutil.client.sound.Sounds;
+import io.github.mchdf.mcutil.client.sound.Voice;
 import io.github.mchdf.mcutil.net.Wire;
 import java.util.ArrayList;
 import java.util.List;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4d;
 import org.joml.Vector3d;
+import org.jspecify.annotations.Nullable;
 
 /**
  * 탐욕의 우상: the idol rises, eats the silver and pours gold light over the player.
@@ -48,32 +52,22 @@ final class GreedIdol extends Fading {
 	private static final double GOING = 4.1;
 	private static final double GONE = 5;
 
-	// The sound is in C sharp, minor while it eats and major when it answers; the plugin's hum lies on the G sharp below.
-	/** Whose fall into its mouth is heard, counted from 1: they follow each other faster towards the end. */
-	private static final int[] HEARD = {1, 5, 9, 13, 17, 20, 23, 26, 29, 31, 33};
-	/** The scale that climbs with them, up to just below C sharp. */
-	private static final int[] SCALE = {56, 57, 59, 61, 63, 64, 66, 68, 69, 71, 72};
-	/** The idol's own voice under these steps of the scale, 0 where it is silent. */
-	private static final int[] VOICE = {37, 0, 0, 40, 0, 0, 42, 0, 44, 0, 0};
-	/** From this step on drums roll towards the answer. */
-	private static final int DRUMS = 5;
-	/** What silver rings at: C sharp, E and G sharp. */
-	private static final double[] CLINKS = {.66, .785, .99};
-	/** So many coins leave the hand for one that is heard. */
-	private static final int THROWN = 5;
-	/** When it stands and speaks for the first time. */
-	private static final double STANDS = .55;
-	private static final int[] HORNS = {49, 56, 61, 65, 68};
-	private static final int[] RUN = {61, 65, 68, 73, 77};
-	private static final int[][] AMEN = {{66, 70, 73}, {68, 73, 77}};
+	/** When the stone has risen and stands, and when it opens its mouth. */
+	private static final double STANDS = .64;
+	private static final double OPENS = .86;
+	/** So long before it answers it closes its teeth on what it has been given. */
+	private static final double BITES = .42;
 
 	private final Vec3 at;
 	private final double answer;
 	private final List<Coin> coins = new ArrayList<>();
 	private int thrown;
-	private int eaten;
-	/** How far the scale has climbed. */
-	private int climbed;
+	/** From when on another piece may be heard, of those that leave the hand and of those that fall into its mouth. */
+	private double throwing;
+	private double pouring;
+	/** Its greedy sniffing, and the breath of the player it has healed. */
+	private @Nullable Voice greed;
+	private @Nullable Voice relief;
 	/** Which way the player looked at it when it rose. */
 	private double yaw;
 	private boolean healed;
@@ -109,6 +103,14 @@ final class GreedIdol extends Fading {
 	}
 
 	@Override
+	void cut() {
+		super.cut();
+		if (relief != null) {
+			relief.fade();
+		}
+	}
+
+	@Override
 	void begin(Scene scene) {
 		Vec3 way = at.subtract(scene.me().feet());
 		yaw = way.horizontalDistance() < .5 ? scene.me().yaw() : Math.atan2(way.x, -way.z);
@@ -125,16 +127,13 @@ final class GreedIdol extends Fading {
 		while (thrown < Math.min(COINS, (int) ((t - .8) * 30))) {
 			thrown++;
 			coins.add(new Coin());
-			if (thrown % THROWN == 1) {
-				soundThrown(scene);
-			}
+			soundThrown(scene);
 		}
 		for (Coin coin : coins) {
 			coin.way += dt / .75;
 			if (coin.way >= 1) {
 				scene.burst(at.add(0, 1.55, 0), 3, Burst.of(SUN).speed(2.4).life(.4).size(.05));
-				eaten++;
-				if (!shone && climbed < HEARD.length && eaten == HEARD[climbed]) {
+				if (!shone) {
 					soundEaten(scene);
 				}
 			}
@@ -159,94 +158,98 @@ final class GreedIdol extends Fading {
 
 	// ---- what it sounds like ----
 
-	/** The ground cracks and stone grinds until it stands: a gong, and its voice. All that grows towards the answer starts here too. */
-	private void soundRise(Scene scene) {
-		Vec3 idol = idol();
-		scene.sound(idol, Clip.SMASH, .35, 1);
-		scene.sound(idol, Clip.GATE, .5, .63);
-		scene.sound(idol, Clip.GRIND, .32, .736);
-		scene.sound(idol, Clip.HORN_DEEP, .26, Clip.HORN_DEEP.pitch(37));
-		later(scene, STANDS, () -> {
-			scene.sound(idol, Clip.BELL, .95, Clip.BELL.pitch(49));
-			scene.sound(idol, Clip.BELL, .8, Clip.BELL.pitch(44));
-			speak(scene, 37, .7);
-		});
-		later(scene, STANDS + .23, () -> speak(scene, 40, .6));
-		double breath = .6;
-		later(scene, answer - Clip.INHALING / breath, () -> scene.sound(idol, Clip.INHALE, .5, breath));
-		for (int note : new int[] {87, 90}) {
-			double pitch = Clip.BELL_SWELL.pitch(note);
-			later(scene, answer - Clip.SWELLING / pitch, () -> scene.sound(idol, Clip.BELL_SWELL, .45, pitch));
-		}
-		later(scene, GOING, () -> {
-			scene.sound(idol, Clip.GRIND, .16, .55);
-			scene.sound(idol, Clip.GATE, .4, .63);
-		});
-		later(scene, GONE - .3, () -> {
-			scene.sound(idol, Clip.BELL, .8, Clip.BELL.pitch(44));
-			speak(scene, 37, .6);
-		});
-	}
-
-	private void soundThrown(Scene scene) {
-		int count = thrown / THROWN;
-		scene.sound(scene.me().chest(), Clip.COINS, .7, 1.3 + .1 * count);
-		scene.sound(scene.me().chest(), Clip.LINK, .09, CLINKS[count % CLINKS.length]);
-	}
-
-	/** Another step up the scale, with more and more to it. */
-	private void soundEaten(Scene scene) {
-		int step = climbed++;
-		int note = SCALE[step];
-		Vec3 idol = idol();
-		scene.sound(idol, Clip.HARP, .5 + .03 * step, Clip.HARP.pitch(note));
-		scene.sound(idol, Clip.GLOCKENSPIEL, .20 + .03 * step, Clip.GLOCKENSPIEL.pitch(note + 24));
-		scene.sound(idol, Clip.LINK, .12, CLINKS[step % CLINKS.length]);
-		if (VOICE[step] > 0) {
-			speak(scene, VOICE[step], .5);
-		}
-		if (step >= DRUMS) {
-			scene.sound(idol, Clip.KICK, .12 + .04 * (step - DRUMS), 1.42);
-		}
-	}
-
 	/**
-	 * Gold pours over the player: C sharp major at last. The horns blow twice, once short on the blow and then long, the
-	 * highest first and the deepest last; the harp runs up between, and says amen as the light fades.
+	 * The floor cracks and a heavy block scrapes its way up out of the ground until it sets down. Its mouth opens, and it
+	 * sniffs at the silver greedily until it bites. What it falls to pieces with in the end begins here too.
 	 */
-	private void soundHeal(Scene scene) {
-		Vec3 me = scene.me().chest();
-		scene.sound(me, Clip.BASS, .7, Clip.BASS.pitch(37));
-		scene.sound(me, Clip.BELL, .9, Clip.BELL.pitch(49));
-		for (int i = 0; i < HORNS.length; i++) {
-			scene.sound(me, Clip.HORN, .50 - .03 * i, Clip.HORN.pitch(HORNS[i]));
-		}
-		for (int i = 0; i < RUN.length; i++) {
-			int note = RUN[i];
-			later(scene, scene.t + .05 + i * .05, () -> pluck(scene, me, note, 1));
-		}
-		// This one rings on G sharp and C sharp, the other, a little lower than it was recorded, on E sharp.
-		later(scene, scene.t + .3, () -> {
-			scene.sound(me, Clip.CRYSTAL_GS, .8, 1);
-			scene.sound(me, Clip.CRYSTAL_CS, .8, Clip.CRYSTAL_CS.pitch(84));
-			scene.sound(me, Clip.SPELL, .5, Clip.SPELL.pitch(73));
+	private void soundRise(Scene scene) {
+		Sounds.instead(SoundEvents.RESPAWN_ANCHOR_AMBIENT);
+		Vec3 idol = idol();
+		scene.sound(at, Clip.BASALT, 1, .6);
+		scene.sound(at, Clip.CRACK, .7, .6);
+		scene.sound(at, Clip.CUT, 1, .5);
+		Voice rising = scene.sound(at, Clip.EMERGE, 1, 1.4);
+		scene.later(STANDS - scene.t, rising::fade);
+		later(scene, STANDS, () -> {
+			scene.sound(at, Clip.RAVAGER_STEP, 1, .5);
+			scene.sound(at, Clip.SMASH, .5, .7);
+			scene.sound(at, Clip.ROCK_PLACE, 1, .5);
 		});
-		for (int i = 0; i < AMEN.length; i++) {
-			for (int j = 0; j < AMEN[i].length; j++) {
-				int note = AMEN[i][j];
-				later(scene, scene.t + .8 + i * .42 + j * .06, () -> pluck(scene, me, note, .8));
+		later(scene, STANDS + .07, () -> scene.sound(at, Clip.GRAVEL, .8, .7));
+		later(scene, OPENS, () -> scene.sound(idol, Clip.GATE, .6, .75));
+		later(scene, OPENS + .14, () -> greed = scene.sound(idol, Clip.SNIFF, .8, .8));
+		scene.later(answer - BITES - scene.t, () -> {
+			if (greed != null) {
+				greed.fade();
+			}
+		});
+		later(scene, answer - BITES, () -> scene.sound(idol, Clip.RAVAGER_BITE, .75, .75));
+		soundCrumbling(scene, idol);
+	}
+
+	/** A first crack, pebbles, then the whole of it comes down and the last stones roll away. */
+	private void soundCrumbling(Scene scene, Vec3 idol) {
+		later(scene, GOING, () -> scene.sound(idol, Clip.BASALT, 1, .65));
+		later(scene, GOING + rnd(.10, .16), () -> scene.sound(at, Clip.GRAVEL, .6, .6));
+		later(scene, GOING + rnd(.24, .30), () -> scene.sound(idol, Clip.POT, 1, .6));
+		later(scene, GOING + .42, () -> {
+			scene.sound(idol, Clip.SHARDS, 1, .6);
+			scene.sound(at, Clip.RAVAGER_STEP, .8, .5);
+		});
+		later(scene, GOING + rnd(.52, .58), () -> scene.sound(at, Clip.GRAVEL, .8, .55));
+		later(scene, GOING + rnd(.68, .74), () -> scene.sound(at, Clip.DRIPSTONE, .8, .65));
+		later(scene, GOING + rnd(.82, .87), () -> scene.sound(at, Clip.ROCK, 1, .7));
+	}
+
+	/** A handful of silver leaves the hand; only every few pieces are heard. */
+	private void soundThrown(Scene scene) {
+		if (scene.t >= throwing) {
+			throwing = scene.t + rnd(.09, .17);
+			soundMetal(scene, scene.me().chest(), .7);
+		}
+	}
+
+	/** It pours into the idol's mouth as onto a heap, for as long as pieces arrive. */
+	private void soundEaten(Scene scene) {
+		if (scene.t >= pouring) {
+			pouring = scene.t + rnd(.04, .10);
+			soundMetal(scene, idol(), 1);
+		}
+	}
+
+	/** Coins rustle, and every other time something harder clinks among them: a ring, a cup or a chain. */
+	private static void soundMetal(Scene scene, Vec3 from, double loud) {
+		scene.sound(from, Clip.COINS, loud, rnd(.80, 1.05));
+		double pitch = rnd(.80, 1.05);
+		switch ((int) rnd(0, 6)) {
+			case 0 -> scene.sound(from, Clip.LINK, .65 * loud, pitch);
+			case 1 -> scene.sound(from, Clip.LANTERN, .60 * loud, pitch);
+			case 2 -> scene.sound(from, Clip.CHAIN, .35 * loud, pitch);
+			default -> {
 			}
 		}
 	}
 
-	/** A string of the harp, and a bell two octaves above it. */
-	private static void pluck(Scene scene, Vec3 from, int note, double loud) {
-		scene.sound(from, Clip.HARP, .5 * loud, Clip.HARP.pitch(note));
-		scene.sound(from, Clip.GLOCKENSPIEL, .4 * loud, Clip.GLOCKENSPIEL.pitch(note + 24));
-	}
-
-	private void speak(Scene scene, int note, double loud) {
-		scene.sound(idol(), Clip.DIDGERIDOO, loud, Clip.DIDGERIDOO.pitch(note));
+	/**
+	 * The stone mouth falls shut and all the gold goes down in one gulp, with a rumble in its belly. A warm gust reaches the
+	 * player with the last coins, and they breathe out deeply, which only they hear.
+	 */
+	private void soundHeal(Scene scene) {
+		Sounds.instead(SoundEvents.AMETHYST_BLOCK_CHIME);
+		Vec3 idol = idol();
+		Vec3 me = scene.me().chest();
+		scene.sound(idol, Clip.GATE_CLOSE, 1, .5);
+		scene.sound(idol, Clip.SHULKER_CLOSE, 1, .5);
+		scene.sound(idol, Clip.EXPLOSION, .25, .6);
+		scene.sound(me, Clip.GUST, .9, .6);
+		later(scene, scene.t + rnd(.08, .13), () -> scene.sound(me, Clip.COINS, 1, rnd(.75, .90)));
+		later(scene, scene.t + rnd(.20, .25), () -> scene.sound(me, Clip.COINS, .8, rnd(.75, .90)));
+		later(scene, scene.t + rnd(.40, .46), () -> scene.sound(me, Clip.COINS, .6, rnd(.75, .90)));
+		later(scene, scene.t + .3, () -> {
+			if (scene.own()) {
+				relief = Sounds.inside(Clip.BREATH, 1, .6);
+			}
+		});
 	}
 
 	/** Its face. */

@@ -24,6 +24,8 @@ import io.github.mchdf.mcutil.client.gui.View;
 import io.github.mchdf.mcutil.client.pixel.PixelFont;
 import io.github.mchdf.mcutil.client.pixel.Pixels;
 import io.github.mchdf.mcutil.client.sound.Clip;
+import io.github.mchdf.mcutil.client.sound.Sounds;
+import io.github.mchdf.mcutil.client.sound.Voice;
 import io.github.mchdf.mcutil.net.Wire;
 import java.util.ArrayList;
 import java.util.List;
@@ -31,6 +33,7 @@ import java.util.Locale;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
@@ -77,14 +80,24 @@ final class RewindGlass implements Marked {
 	private static final double MOVED = .7;
 	private static final double LONGEST = 1.6;
 
-	// The sound is in D: on the way back everything leans on its fifth, A, and with the landing D is there.
-	/** The scale runs backwards, a note every turn; the harp plays a third below, which is two notes further on. */
-	private static final int[] SCALE = {78, 76, 74, 73, 71, 69, 67, 66, 64, 62, 61, 59, 57, 55, 54};
-	private static final int TURNS = SCALE.length - 2;
-	/** What is wound up turns fastest after so many seconds, at its own pitch. */
-	private static final double WINDING = .47;
-	/** Notes closer together than this come out of a single picture, after the game stood still for a moment. */
-	private static final double AT_ONCE = .01;
+	// What is heard: a heavy glass in a brass frame, its sand, and time running backwards.
+	/** From here on, of 1, everything stands still until the landing. */
+	private static final double STILL = .93;
+	/** Seconds from one handful of sand to the next where the way begins and ends, and in the middle of it. */
+	private static final double SLOW = .075;
+	private static final double FAST = .028;
+	private static final Clip[] SANDS = {Clip.SAND, Clip.SOUL_SAND, Clip.SAND, Clip.GRAVEL};
+	private static final double GRAVELLY = .6;
+	/** The steps and blows of those seconds, in the order they go by. Each swells and ends at its loudest, as if played backwards. */
+	private static final Bygone[] BYGONE = {new Bygone(Clip.SPIDER_STEP, .6, 1.4), new Bygone(Clip.IRON_DOOR_OPEN, .5, 1.4),
+			new Bygone(Clip.HOOF, .3, 1.35), new Bygone(Clip.FANGS, .28, 1.7), new Bygone(Clip.SPIDER_STEP, .75, 1.3)};
+	/** How fast the last air is drawn in past the player's own ears. */
+	private static final double GASP = 1.7;
+	/** When the last grains fall, in seconds after the landing. */
+	private static final double[] LAST_GRAINS = {.19, .28, .43, .61, .88};
+
+	private record Bygone(Clip clip, double volume, double pitch) {
+	}
 
 	private record Moment(double t, Vec3 feet, double yaw, double pitch, double health, float walk) {
 	}
@@ -100,9 +113,10 @@ final class RewindGlass implements Marked {
 		private boolean landed;
 		/** The health last shown to the player; if theirs is another, the server has spoken since. */
 		private float shown;
-		/** The turn heard last, and when that was. */
-		private int turn = -1;
-		private double turned;
+		/** When the next sand is heard and the next of {@link #BYGONE}, in seconds since the start, and which one that is. */
+		private double sand = .04;
+		private double step = .07;
+		private int steps;
 
 		private Run(List<Moment> path, List<Double> n, double back) {
 			this.path = path;
@@ -124,11 +138,14 @@ final class RewindGlass implements Marked {
 	private boolean begun;
 	/** Whether what is heard on the way back has not been broken off yet. */
 	private boolean sounding;
+	/** What only the player hears of it. */
+	private @Nullable Voice gasp;
 
 	static void hear(Wire.RelicFx message) {
 		RewindGlass glass = Effects.find(RewindGlass.class, message.who());
 		switch (message.act()) {
 			case "use" -> {
+				Sounds.instead(SoundEvents.BEACON_DEACTIVATE);
 				if (glass == null) {
 					glass = Effects.start(new RewindGlass(), message.who());
 				}
@@ -136,6 +153,7 @@ final class RewindGlass implements Marked {
 			}
 			case "land" -> {
 				if (glass != null && glass.run != null) {
+					Sounds.instead(SoundEvents.BEACON_ACTIVATE);
 					glass.run.landed = true;
 				}
 			}
@@ -170,12 +188,12 @@ final class RewindGlass implements Marked {
 	@Override
 	public boolean step(Scene scene, double dt) {
 		if (scene.gone()) {
-			scene.mute();
+			mute(scene);
 			return false;
 		}
 		if (run == null && sounding) {
 			sounding = false;
-			scene.mute();
+			mute(scene);
 		}
 		if (run != null) {
 			rewind(scene, run, dt);
@@ -209,7 +227,7 @@ final class RewindGlass implements Marked {
 		double u = ease(run.t);
 		scene.fov = 70 + Math.sin(u * Math.PI) * 24;
 		carry(scene, run, u);
-		soundTurn(scene, run, (int) (u * TURNS));
+		soundPassing(scene, run);
 		if (scene.own()) {
 			LocalPlayer player = Minecraft.getInstance().player;
 			if (player.getHealth() == run.shown) {
@@ -232,68 +250,102 @@ final class RewindGlass implements Marked {
 	// ---- what it sounds like ----
 
 	/**
-	 * Everything grows as if played backwards, and breaks off with the landing. It comes from where the way ends, so whoever
-	 * is wound back flies into it.
+	 * The glass is turned over in its brass frame. Then air and a deep pull grow from where the way ends, so whoever is wound
+	 * back flies into them, and the last of the air goes past their own ears.
 	 */
 	private void soundWay(Scene scene, Run run) {
 		// What is left of the last time.
-		scene.mute();
+		mute(scene);
 		sounding = true;
+		Vec3 here = scene.me().chest();
+		scene.sound(here, Clip.SPAWNER, .9, .75);
+		scene.sound(here, Clip.HEAVY_CORE, 1, .8);
+		scene.sound(here, Clip.GLASS, .4, .75);
 		Vec3 end = run.path.getFirst().feet.add(0, 1, 0);
-		scene.sound(end, Clip.INHALE, .9, clamp(Clip.INHALING / run.seconds, .5, 2));
-		scene.sound(end, Clip.CRANK, .7, clamp(WINDING / (run.seconds / 2), .5, 2));
-		scene.sound(end, Clip.HORN_DEEP, .2, Clip.HORN_DEEP.pitch(45));
-		double bell = Clip.BELL_SWELL.pitch(93);
-		scene.cue(run.seconds - Clip.SWELLING / bell, () -> {
-			if (this.run == run) {
-				scene.sound(end, Clip.BELL_SWELL, 1, bell);
+		double still = STILL * run.seconds;
+		scene.sound(end, Clip.INHALE, .9, clamp(Clip.INHALING / still, .5, 2));
+		scene.sound(end, Clip.CHARGE, .22, clamp(Clip.CHARGING / still, .5, 2));
+		onTheWay(scene, run, .09, () -> scene.sound(here, Clip.LANTERN, .9, .8));
+		if (scene.own()) {
+			onTheWay(scene, run, still - Clip.INHALING / GASP, () -> gasp = Sounds.inside(Clip.INHALE, .6, GASP));
+		}
+	}
+
+	/**
+	 * Sand streams past on both sides, thickest and fastest in the middle of the way, and between it steps and blows of the
+	 * time that is wound back. Just before the end all of it stops dead: what follows is the landing.
+	 */
+	private void soundPassing(Scene scene, Run run) {
+		if (!sounding) {
+			return;
+		}
+		if (run.t >= STILL) {
+			sounding = false;
+			scene.hush();
+			if (gasp != null) {
+				gasp.hush();
+				gasp = null;
+			}
+			return;
+		}
+		double now = run.t * run.seconds;
+		double fast = Math.sin(run.t * Math.PI);
+		if (now >= run.sand) {
+			run.sand = now + lerp(SLOW, FAST, fast) * Maths.rnd(.75, 1.25);
+			Clip clip = SANDS[(int) Maths.rnd(0, SANDS.length)];
+			double volume = lerp(.35, .7, fast) * (clip == Clip.GRAVEL ? GRAVELLY : 1);
+			scene.sound(beside(scene, Maths.rnd(-1.5, 1.5)), clip, volume * Maths.rnd(.8, 1.2), lerp(.8, 1.4, fast) * Maths.rnd(.92, 1.08));
+		}
+		if (now >= run.step && run.steps < BYGONE.length) {
+			run.step = now + Maths.rnd(.11, .17);
+			Bygone one = BYGONE[run.steps];
+			scene.sound(beside(scene, run.steps % 2 == 0 ? 1.8 : -1.8), one.clip, one.volume, one.pitch * Maths.rnd(.94, 1.06));
+			run.steps++;
+		}
+	}
+
+	/** A place so far to the right of whoever is on the way; what sounds there is left behind. */
+	private Vec3 beside(Scene scene, double right) {
+		// The player's own view is not always carried along, see carry.
+		Vec3 on = scene.own() ? Minecraft.getInstance().gameRenderer.mainCamera().position() : eyes;
+		return add(on, scene.me().side(), right);
+	}
+
+	/** Time catches up with a jolt: a dull thump that pushes the air away. The glass is set down and rocks to rest, the last grains trickle. */
+	private void soundLanding(Scene scene) {
+		Vec3 at = scene.me().chest();
+		scene.sound(at, Clip.RAVAGER_STEP, .8, .6);
+		scene.sound(at, Clip.GOLEM_HIT, .5, .65);
+		scene.sound(at, Clip.GUST, .4, .7);
+		ifThere(scene, .14, () -> {
+			scene.sound(at, Clip.SPAWNER, .45, .95);
+			scene.sound(at, Clip.GLASS, .35, .9);
+		});
+		ifThere(scene, .23, () -> scene.sound(at, Clip.LANTERN, .6, Maths.rnd(.8, .9)));
+		ifThere(scene, .30, () -> scene.sound(at, Clip.LANTERN, .35, Maths.rnd(.8, .9)));
+		ifThere(scene, .17, () -> scene.sound(at, Clip.BRUSHED, .9, 1.2));
+		for (int i = 0; i < LAST_GRAINS.length; i++) {
+			double volume = lerp(.5, .15, i / (LAST_GRAINS.length - 1.0));
+			ifThere(scene, LAST_GRAINS[i] * Maths.rnd(.92, 1.08), () -> scene.sound(at, Clip.SAND, volume, 1.4 * Maths.rnd(.92, 1.08)));
+		}
+	}
+
+	/** Lets whatever of it is still to be heard die away quickly. */
+	private void mute(Scene scene) {
+		scene.mute();
+		if (gasp != null) {
+			gasp.fade();
+			gasp = null;
+		}
+	}
+
+	/** After so many seconds, if the player is still on this way by then. */
+	private void onTheWay(Scene scene, Run run, double seconds, Runnable what) {
+		scene.cue(seconds, () -> {
+			if (this.run == run && sounding) {
+				what.run();
 			}
 		});
-	}
-
-	/** One turn of the glass, faster and slower as the way goes by: two notes, a tick and sand, left behind where they were heard. */
-	private void soundTurn(Scene scene, Run run, int turn) {
-		if (turn == run.turn || turn >= TURNS) {
-			return;
-		}
-		run.turn = turn;
-		double now = Hud.now();
-		if (now - run.turned < AT_ONCE) {
-			return;
-		}
-		run.turned = now;
-		boolean tick = turn % 2 == 0;
-		double fast = Math.sin(clamp(run.t) * Math.PI);
-		Vec3 at = add(eyes, scene.me().side(), tick ? 1.5 : -1.5);
-		scene.sound(at, Clip.VIBRAPHONE, .20 + .08 * fast, Clip.VIBRAPHONE.pitch(SCALE[turn]));
-		scene.sound(at, Clip.HARP, .24 + .12 * fast, Clip.HARP.pitch(SCALE[turn + 2]));
-		scene.sound(at, Clip.TICK, .30, tick ? 1.4 : 1.18);
-		if (tick) {
-			scene.sound(at, Clip.SAND, .2 + .3 * fast, .8 + .9 * fast);
-		}
-	}
-
-	/** The way breaks off and D major is there at once, bright, under the plugin's beacon; then a breath, and the clock ticks on. */
-	private void soundLanding(Scene scene) {
-		sounding = false;
-		scene.hush();
-		Vec3 at = scene.me().chest();
-		scene.sound(at, Clip.BELL, 1, Clip.BELL.pitch(62));
-		scene.sound(at, Clip.BASS, .45, Clip.BASS.pitch(38));
-		scene.sound(at, Clip.GLOCKENSPIEL, .8, Clip.GLOCKENSPIEL.pitch(90));
-		scene.sound(at, Clip.CRYSTAL_GS, .9, Clip.CRYSTAL_GS.pitch(93));
-		scene.sound(at, Clip.VIBRAPHONE, .4, Clip.VIBRAPHONE.pitch(74));
-		scene.sound(at, Clip.HARP, .5, Clip.HARP.pitch(62));
-		scene.sound(at, Clip.SPELL, .6, Clip.SPELL.pitch(62));
-		scene.sound(at, Clip.SPELL, .45, Clip.SPELL.pitch(69));
-		ifThere(scene, .06, () -> {
-			scene.sound(at, Clip.GLOCKENSPIEL, .6, Clip.GLOCKENSPIEL.pitch(98));
-			scene.sound(at, Clip.CRYSTAL_CS, .8, Clip.CRYSTAL_CS.pitch(81));
-			scene.sound(at, Clip.HARP, .5, Clip.HARP.pitch(69));
-			scene.sound(at, Clip.HARP, .5, Clip.HARP.pitch(78));
-		});
-		ifThere(scene, .12, () -> scene.sound(at, Clip.BREEZE, .8, .85));
-		ifThere(scene, .35, () -> scene.sound(at, Clip.TICK, .5, .93));
 	}
 
 	private static void ifThere(Scene scene, double seconds, Runnable what) {

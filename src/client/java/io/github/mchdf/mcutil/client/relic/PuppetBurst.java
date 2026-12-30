@@ -1,5 +1,6 @@
 package io.github.mchdf.mcutil.client.relic;
 
+import static io.github.mchdf.mcutil.client.fx.Maths.rnd;
 import static io.github.mchdf.mcutil.client.fx.Maths.unit;
 
 import io.github.mchdf.mcutil.client.fx.Body;
@@ -15,9 +16,12 @@ import net.minecraft.world.phys.Vec3;
 
 /** The last thread of {@link PuppetString} has snapped: the puppet bursts and throws back whoever stands near. */
 final class PuppetBurst implements Effect {
-	// B minor at last, which the music box of the threads has not come back to.
-	private static final int[] HORNS = {54, 59, 62, 66};
-	private static final int[] RUN = {78, 76, 74, 73, 70, 66, 62, 59};
+	/** So many pieces of the puppet are heard to fall, from the first second to the last one, the last ones farther apart. */
+	private static final int PIECES = 9;
+	private static final double FIRST = .24;
+	private static final double LAST = 1.4;
+	/** What it was made of. */
+	private static final Clip[] PARTS = {Clip.BONE, Clip.WOOD_CLICK, Clip.STEM, Clip.WOOD};
 
 	private final Vec3 at;
 	private final List<Integer> mobs;
@@ -43,23 +47,21 @@ final class PuppetBurst implements Effect {
 		return false;
 	}
 
-	/** All threads break at once and the music box falls to pieces, over a low B and dark horns; the plugin adds the explosion. */
+	/** Wood cracks and splinters over the plugin's explosion, then arms, bones and pegs clatter to the ground all about and bounce once more. */
 	private void soundBurst(Scene scene) {
-		scene.sound(at, Clip.BASS, .65, Clip.BASS.pitch(35));
-		scene.sound(at, Clip.BELL, .8, Clip.BELL.pitch(47));
-		for (int i = 0; i < HORNS.length; i++) {
-			scene.sound(at, Clip.HORN, .36 - i * .04, Clip.HORN.pitch(HORNS[i]));
-		}
-		for (int i = 0; i < 3; i++) {
-			double pitch = 1.9 - i * .3;
-			scene.cue(i * .05, () -> scene.sound(at, Clip.SNAP, .55, pitch));
-		}
-		for (int i = 0; i < RUN.length; i++) {
-			int note = RUN[i];
-			scene.cue(.06 + i * .035, () -> {
-				scene.sound(at, Clip.HARP, .45, Clip.HARP.pitch(note));
-				scene.sound(at, Clip.GLOCKENSPIEL, .45, Clip.GLOCKENSPIEL.pitch(note + 24));
-			});
+		scene.sound(at, Clip.WOOD_BREAK, .45, .85);
+		scene.sound(at, Clip.HORN_BREAK, .6, .75);
+		Vec3 ground = new Vec3(at.x, Ground.below(at) + .1, at.z);
+		for (int i = 0; i < PIECES; i++) {
+			double u = (double) i / PIECES;
+			Clip part = PARTS[i % PARTS.length];
+			Vec3 place = ground.add(rnd(-2.5, 2.5), 0, rnd(-2.5, 2.5));
+			double when = FIRST + (LAST - FIRST) * Math.pow(u, 1.4) + rnd(-.03, .03);
+			double loud = rnd(.8, 1) * (1 - .5 * u);
+			scene.cue(when, () -> scene.sound(place, part, loud, rnd(.78, .92)));
+			if (i % 2 == 0) {
+				scene.cue(when + rnd(.08, .13), () -> scene.sound(place, part, loud * .45, rnd(.9, 1.05)));
+			}
 		}
 	}
 

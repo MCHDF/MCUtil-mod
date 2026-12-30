@@ -6,6 +6,7 @@ import static io.github.mchdf.mcutil.client.fx.Maths.clamp;
 import static io.github.mchdf.mcutil.client.fx.Maths.ease;
 import static io.github.mchdf.mcutil.client.fx.Maths.hash;
 import static io.github.mchdf.mcutil.client.fx.Maths.lerp;
+import static io.github.mchdf.mcutil.client.fx.Maths.mix;
 
 import com.mojang.blaze3d.platform.Window;
 import io.github.mchdf.mcutil.client.Session;
@@ -68,21 +69,22 @@ final class TornMap implements Placed {
 	private static final int WORDS_WIDE = 120;
 	private static final int WORDS_TALL = 20;
 
-	// The sound is in C, as the portal is that the plugin lets be heard, with an F sharp in it that stays a question until the player
-	// is through. The rooms have the notes of SCALE: one further east is two notes higher, one further north five, so that all
-	// of a floor's five by three sound different.
-	private static final int[] UNROLLING = {60, 67, 71, 74, 78};
-	private static final int[] SCALE = {54, 55, 57, 59, 60, 62, 64, 66, 67, 69, 71, 72, 74, 76, 78};
-	private static final int EAST = 2;
-	private static final int NORTH = 5;
-	/** The rooms sound this many seconds apart at least, however fast the mouse runs over them. */
-	private static final double SOONEST = .08;
-	/** When the paper rips further, the whole tear being 1, and what the harp plays to it. */
-	private static final double[] RIPS = {0, .24, .43, .59, .72, .83};
-	private static final int[] CLIMB = {55, 60, 62, 64, 66, 71};
-	/** The run on the harp while the view opens, and the chord it opens to. */
-	private static final int[] RUN = {55, 60, 62, 64, 66, 67, 71, 72, 74, 76};
-	private static final int[] HORNS = {55, 60, 64, 67, 72};
+	// What is heard: one big old sheet of paper, and the wind behind it.
+	/** As many rooms at most are penned in as the map opens, the first after so many seconds and then so far apart. */
+	private static final int MOST_PENNED = 7;
+	private static final double PENNED = .13;
+	private static final double PEN = .065;
+	/** The pen scratches this many seconds apart at least, however fast the mouse runs over the rooms. */
+	private static final double SOONEST = .1;
+	/** When the paper rips further, the whole tear being 1, and how many of its fibres snap each time. */
+	private static final double[] RIPS = {0, .32, .56, .74, .86};
+	private static final int[] SNAPPING = {3, 3, 4, 5, 6};
+	private static final Clip[] FIBRES = {Clip.STRIP, Clip.UNLEASH, Clip.WEB, Clip.LEAF_LITTER};
+	/** The deep pull takes this long at its own pitch and then breaks off. */
+	private static final double PULLING = 1.2;
+	/** When the feet touch the ground and when the scraps of paper do, in seconds after the player is through. */
+	private static final double LANDED = OPENING * .55;
+	private static final double[] SCRAPS = {.66, .83, 1.09, 1.38, 1.80, 2.25};
 
 	private @Nullable MapSheet sheet;
 	private Wire.@Nullable Floor floor;
@@ -94,7 +96,7 @@ final class TornMap implements Placed {
 	/** Whether the map was in the player's hands in the last step, and whether they have picked a room on it. */
 	private boolean shown;
 	private boolean chosen;
-	/** Where the mouse is between the window's edges, -1 to 1, the last room that sounded, and when. */
+	/** Where the mouse is between the window's edges, -1 to 1, the last room the pen scratched, and when. */
 	private double side;
 	private Wire.@Nullable Room heard;
 	private double heardAt;
@@ -184,15 +186,15 @@ final class TornMap implements Placed {
 
 	private void hold(Scene scene, double dt) {
 		boolean held = MapScreen.shows(this);
-		if (held != shown) {
-			shown = held;
-			soundMap(scene);
-		}
 		open = clamp(open + dt * (held ? 3.4 : -6));
 		Wire.Floor now = Session.get(Wire.Floor.class);
 		if (now != null && now != floor) {
 			floor = now;
 			sheet = new MapSheet(now);
+		}
+		if (held != shown) {
+			shown = held;
+			soundMap(scene);
 		}
 		if (held && sheet != null) {
 			Minecraft client = Minecraft.getInstance();
@@ -251,12 +253,7 @@ final class TornMap implements Placed {
 			unbuilt += dt;
 			built = unbuilt > BUILDING || Minecraft.getInstance().levelRenderer.isSectionCompiledAndVisible(BlockPos.containing(to.add(0, 1, 0)), 0);
 		}
-		if (through >= FADING) {
-			// The deep horn holds as long as the rift does.
-			scene.mute();
-			return false;
-		}
-		return true;
+		return through < FADING;
 	}
 
 	private double width() {
@@ -309,128 +306,125 @@ final class TornMap implements Placed {
 	/** The map has come into the player's hands or left them. Only they hear it, out of its window. */
 	private void soundMap(Scene scene) {
 		if (shown) {
-			soundUnrolling(scene);
+			soundUnfolding(scene);
 		} else if (chosen) {
 			soundChosen(scene);
 		} else if (torn < 0) {
 			part++;
-			Sounds.window(0, Clip.CLOTH, .6, .8);
-			later(scene, .06, () -> Sounds.window(0, Clip.LEAVES, .6, .9));
+			Sounds.window(0, Clip.LEATHER, 1, 1.1);
+			later(scene, .05, () -> Sounds.window(0, Clip.LEAF_LITTER, .8, 1.2));
+			later(scene, .12, () -> Sounds.window(0, Clip.CLOTH_EQUIP, .7, .8));
 		}
 	}
 
-	/** Parchment unrolls from its middle to both sides, and a harp asks where to go. */
-	private void soundUnrolling(Scene scene) {
+	/** A big old sheet unfolds to both sides after the plugin's page, is pulled taut, and a pen scratches the rooms onto it. */
+	private void soundUnfolding(Scene scene) {
 		part++;
-		Sounds.window(0, Clip.SAIL, .3, 1.5);
-		Sounds.window(0, Clip.LEAVES, .7, .7);
-		later(scene, .10, () -> Sounds.window(-.6, Clip.CLOTH, .55, 1));
-		later(scene, .19, () -> Sounds.window(.6, Clip.CLOTH, .55, 1.25));
-		later(scene, .04, () -> Sounds.window(0, Clip.GUITAR, .4, Clip.GUITAR.pitch(48)));
-		for (int i = 0; i < UNROLLING.length; i++) {
-			int note = UNROLLING[i];
-			later(scene, .04 + i * .06, () -> Sounds.window(0, Clip.HARP, .45, Clip.HARP.pitch(note)));
+		Sounds.window(0, Clip.SAIL, .5, 1.3);
+		Sounds.window(0, Clip.LEATHER, 1, .8);
+		Sounds.window(0, Clip.LEAF_LITTER, 1, .7);
+		later(scene, .09, () -> Sounds.window(-.6, Clip.LEAF_LITTER, .9, .9));
+		later(scene, .10, () -> Sounds.window(0, Clip.QUILL, .8, 1));
+		later(scene, .16, () -> Sounds.window(.6, Clip.LEATHER, .9, 1.1));
+		later(scene, .27, () -> Sounds.window(0, Clip.CLOTH_EQUIP, 1, .9));
+		if (floor == null) {
+			return;
+		}
+		double when = PENNED;
+		for (int i = 0; i < Math.min(MOST_PENNED, floor.rooms().size()); i++) {
+			double at = (floor.rooms().get(i).x() - floor.x() + .5) / floor.columns() - .5;
+			later(scene, when, () -> scratch(at));
+			when += PEN * Maths.rnd(.75, 1.25);
 		}
 	}
 
-	/** The room under the mouse has a note of its own, and is marked with a scratch of the quill. */
+	/** The pen marks the room under the mouse. */
 	private void soundRoom(Scene scene) {
 		if (picked == null) {
 			heard = null;
 		} else if (!picked.equals(heard) && scene.t - heardAt >= SOONEST) {
 			heard = picked;
 			heardAt = scene.t;
-			int step = EAST * (picked.x() - floor.x()) + NORTH * (floor.z() + floor.rows() - 1 - picked.z());
-			Sounds.window(side, Clip.HARP, .45, Clip.HARP.pitch(SCALE[Math.floorMod(step, SCALE.length)]));
-			Sounds.window(side, Clip.QUILL, .5, 1.8);
+			scratch(side);
 		}
 	}
 
-	/** A stroke of the pen on the room, a stamp, and two notes that answer the map's question. */
+	/** One short stroke of a pen on parchment, the same for every room. */
+	private static void scratch(double side) {
+		Sounds.window(side, Clip.STRIP, .55 * Maths.rnd(.8, 1.2), 1.6 * Maths.rnd(.92, 1.08));
+	}
+
+	/** A finger taps on the room, dry and short, and the sheet is folded away. */
 	private void soundChosen(Scene scene) {
 		part++;
-		Sounds.window(side, Clip.QUILL_LONG, .8, 1.5);
-		Sounds.window(side, Clip.PUT, .8, .8);
-		Sounds.window(side, Clip.HARP, .6, Clip.HARP.pitch(67));
-		later(scene, .1, () -> {
-			Sounds.window(side, Clip.HARP, .7, Clip.HARP.pitch(72));
-			Sounds.window(side, Clip.GLOCKENSPIEL, .45, Clip.GLOCKENSPIEL.pitch(84));
-		});
+		Sounds.window(side, Clip.WOOD_CLICK, .5, .7);
+		Sounds.window(side, Clip.PUT, .7, .75);
+		later(scene, .09, () -> Sounds.window(0, Clip.LEAF_LITTER, .6, 1.2));
 	}
 
 	/**
-	 * Paper rips, faster and faster, and the harp climbs with it. Below, a deep horn opens on C; a bell, air and a rumble grow
-	 * until the player should be through, and break off then.
+	 * The sheet strains and rips, a little at first and with long pauses, then more and more often. Wind is sucked through the gap and
+	 * something deep pulls, until the player should be through.
 	 */
 	private void soundTear(Scene scene) {
 		part++;
 		Vec3 at = from.add(0, 1.5, 0);
-		scene.sound(at, Clip.SAIL, .5, .7);
-		scene.sound(at, Clip.QUILL, 1, .5);
-		scene.sound(at, Clip.HORN_DEEP, .30, 1);
-		scene.sound(at, Clip.GUITAR, .5, Clip.GUITAR.pitch(48));
+		scene.sound(at, Clip.SAIL, .6, .6);
+		scene.sound(at, Clip.SHEAR, .7, .55);
+		scene.sound(at, Clip.OMEN, .7, clamp(PULLING / wait, .5, 2));
 		for (int i = 0; i < RIPS.length; i++) {
-			int note = CLIMB[i];
 			double wild = i / (RIPS.length - 1.0);
-			double pitch = lerp(.7, 1.2, wild);
-			later(scene, wait * RIPS[i], () -> {
-				scene.sound(at, Clip.SAND, lerp(.4, .7, wild), pitch);
-				scene.sound(at, Clip.HARP, lerp(.35, .5, wild), Clip.HARP.pitch(note));
-			});
-			if (i > 0) {
-				// The shears take a moment to close.
-				later(scene, wait * RIPS[i] - .12 / pitch, () -> scene.sound(at, Clip.SHEAR, lerp(.3, .6, wild), pitch));
-			}
+			rip(scene, at, at, wait * RIPS[i], SNAPPING[i], lerp(.045, .022, wild), lerp(.6, 1, wild), .8);
 		}
-		grow(scene, at, Clip.BELL_SWELL, Clip.SWELLING, .6, Clip.BELL_SWELL.pitch(90));
-		grow(scene, at, Clip.CHARGE, Clip.CHARGING, .2, 1.414);
-		grow(scene, at, Clip.INHALE, Clip.INHALING, .6, clamp(Clip.INHALING / wait, .5, 2));
+		later(scene, wait * .12, () -> scene.sound(at, Clip.BREEZE, .9, .7));
+		later(scene, wait * .36, () -> scene.sound(at, Clip.RIPTIDE, .35, .6));
+		later(scene, wait * RIPS[3], () -> scene.sound(at, Clip.SHEAR, .8, .9));
 	}
 
-	/** Something that swells for so many seconds at its own pitch, and ends when the player should be through. */
-	private void grow(Scene scene, Vec3 at, Clip clip, double seconds, double volume, double pitch) {
-		later(scene, wait - seconds / pitch, () -> scene.sound(at, clip, volume, pitch));
+	/** The paper gives way from one place to another: so many fibres snap one after the other, about {@code gap} seconds apart. */
+	private void rip(Scene scene, Vec3 begin, Vec3 end, double seconds, int fibres, double gap, double volume, double pitch) {
+		double when = seconds;
+		for (int i = 0; i < fibres; i++) {
+			Clip clip = FIBRES[i % FIBRES.length];
+			Vec3 at = mix(begin, end, i / (fibres - 1.0));
+			later(scene, when, () -> scene.sound(at, clip, volume * Maths.rnd(.8, 1), pitch * Maths.rnd(.92, 1.08)));
+			when += gap * Maths.rnd(.75, 1.25);
+		}
 	}
 
 	/**
-	 * The picture is torn apart: one big rip and the wind from behind it. A harp runs up while the horns call one after the
-	 * other, from the left to the right; when the view is open they hold a wide chord together, with bells and crystals over it.
+	 * All the rest rips at once, from the left to the right, and throws the player out with a gust. Their feet land in dust, wind still
+	 * blows through the rift behind them, and scraps of paper flutter down.
 	 */
 	private void soundArrival(Scene scene) {
 		part++;
 		scene.mute();
 		if (!scene.own()) {
-			// Whoever stays behind hears the gap close.
+			// Whoever stays behind hears the gap clap shut.
 			Vec3 gap = from.add(0, 1.5, 0);
-			scene.sound(gap, Clip.SAIL, .4, 1);
-			scene.sound(gap, Clip.BELL, .6, Clip.BELL.pitch(48.4));
+			scene.sound(gap, Clip.SAIL, .6, 1);
+			later(scene, .42, () -> scene.sound(gap, Clip.SHULKER_CLOSE, .8, .8));
 		}
-		scene.sound(beside(0), Clip.SAIL, .6, .6);
-		scene.sound(beside(-1), Clip.SAND, .7, .6);
-		scene.sound(beside(1), Clip.SHEAR, .7, .5);
-		scene.sound(beside(0), Clip.UPDRAFT, .3, .58);
-		scene.sound(beside(0), Clip.BREEZE, 1, .7);
-		scene.sound(beside(0), Clip.HORN_DEEP, .22, 1);
-		scene.sound(beside(0), Clip.GUITAR, .5, Clip.GUITAR.pitch(48));
-		for (int i = 0; i < HORNS.length; i++) {
-			Vec3 at = beside(lerp(-3, 3, i / (HORNS.length - 1.0)));
-			double pitch = Clip.HORN.pitch(HORNS[i]);
-			later(scene, OPENING - Clip.CALLING / pitch, () -> scene.sound(at, Clip.HORN, .38, pitch));
-		}
-		for (int i = 0; i < RUN.length; i++) {
-			double along = (double) i / RUN.length;
-			Vec3 at = beside(lerp(-3, 3, along));
-			int note = RUN[i];
-			later(scene, OPENING * along, () -> scene.sound(at, Clip.HARP, .5, Clip.HARP.pitch(note)));
-		}
-		later(scene, OPENING, () -> {
-			scene.sound(beside(-2), Clip.GLOCKENSPIEL, .55, Clip.GLOCKENSPIEL.pitch(84));
-			scene.sound(beside(2), Clip.GLOCKENSPIEL, .45, Clip.GLOCKENSPIEL.pitch(91));
-			scene.sound(beside(0), Clip.BELL, .8, Clip.BELL.pitch(48.4));
-			scene.sound(beside(-3), Clip.CRYSTAL_E, .9, 1);
+		scene.sound(beside(0), Clip.SHOT, .8, .7);
+		scene.sound(beside(0), Clip.CUT, 1, .7);
+		scene.sound(beside(-1), Clip.SHEAR, 1, .75);
+		scene.sound(beside(1), Clip.SAIL, .7, .6);
+		rip(scene, beside(-3), beside(3), 0, 9, .04, 1, .7);
+		later(scene, LANDED, () -> {
+			scene.sound(to, Clip.FALL, 1, .7);
+			scene.sound(to, Clip.STRONG_HIT, .6, .65);
+			scene.sound(to, Clip.GRAVEL, .35, .75);
 		});
-		later(scene, OPENING + .18, () -> scene.sound(beside(3), Clip.CRYSTAL_GS, .8, Clip.CRYSTAL_GS.pitch(91)));
-		later(scene, OPENING + .36, () -> scene.sound(beside(0), Clip.CRYSTAL_B, .8, 1));
+		later(scene, LANDED + .09, () -> {
+			scene.sound(to, Clip.FALL, .5, .8);
+			scene.sound(to, Clip.SOUL_SAND, .7, .7);
+		});
+		later(scene, OPENING * .7, () -> scene.sound(add(to.add(0, 1.6, 0), Maths.look(yaw, 0), -2.1), Clip.BREEZE, .9, .6));
+		for (int i = 0; i < SCRAPS.length; i++) {
+			double volume = lerp(1, .45, i / (SCRAPS.length - 1.0));
+			Vec3 at = beside(Maths.rnd(-2.5, 2.5));
+			later(scene, SCRAPS[i] * Maths.rnd(.94, 1.06), () -> scene.sound(at, Clip.LEAF_LITTER, volume, 1.4 * Maths.rnd(.92, 1.08)));
+		}
 	}
 
 	/** A place before whoever has arrived, so far to their right. */

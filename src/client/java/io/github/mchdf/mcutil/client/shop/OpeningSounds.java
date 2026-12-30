@@ -1,5 +1,6 @@
 package io.github.mchdf.mcutil.client.shop;
 
+import io.github.mchdf.mcutil.client.fx.Maths;
 import io.github.mchdf.mcutil.client.gui.Hud;
 import io.github.mchdf.mcutil.client.sound.Clip;
 import io.github.mchdf.mcutil.client.sound.Sounds;
@@ -8,17 +9,19 @@ import java.util.Comparator;
 import java.util.List;
 
 /**
- * What the {@link Opening} sounds like. Under the wood, the flames and the coins lies a little tune in C: a step higher with
- * everything that lands on the counter, and home again on the last chord. Whoever skips the opening hears only that chord.
+ * What the {@link Opening} sounds like: a wooden stall is opened close by. A bolt, the awning, lanterns, the merchant with his
+ * purse, and then every ware is set down with a sound of its own. Whoever skips the opening hears only his word and
+ * {@link #READY}.
  */
 final class OpeningSounds {
-	private static final double CHORD = 1.72;
-	private static final double STRUM = .022;
-	/** The note for each thing that lands. */
-	private static final int[] TUNE = {60, 62, 64, 67, 69, 72, 74};
-	/** How the die rolls out. */
-	private static final double[] ROLL = {0, .055, .10, .135};
+	/** His hand comes down on the counter and a few coins roll: everything is there. */
+	private static final double READY = 1.84;
+	/** How the die tumbles out after it has landed, and how loud. */
+	private static final double[] TUMBLES = {0, .05, .125, .165, .24};
+	private static final double[] TUMBLING = {.7, .45, .55, .6, .35};
 	private static final double LEFT = -.8;
+	/** Nothing lands quite on time, or a row of things would beat like a drum. */
+	private static final double UNEVEN = .014;
 
 	private record Cue(double at, Runnable play) {
 	}
@@ -28,83 +31,102 @@ final class OpeningSounds {
 	private double before;
 
 	OpeningSounds(ShopWindow window) {
-		at(.05, 0, Clip.SHUTTER, .45, 1);
-		at(.09, 0, Clip.SAIL, .30, 1.5);
-		at(Opening.AWNING + .02, 0, Clip.CLOTH, .7, .8);
-		at(.26, 0, Clip.WOOD, .55, .7);
-		chord(.293, .30, 36, 60, 64, 67);
+		// The bolt,
+		at(0, 0, Clip.IRON_TRAPDOOR, 1, .85);
+		at(.06, 0, Clip.LOCK, .7, .8);
+		// the awning and the counter, whose wood knocks when it has arrived,
+		at(Opening.AWNING, 0, Clip.SAIL, .35, 1.3);
+		at(Opening.COUNTER - .02, 0, Clip.CHEST, .14, .9);
+		at(Opening.COUNTER - .03, 0, Clip.SHUTTER, .5, .85);
+		// the lanterns, struck and hung up,
 		for (int lamp = 0; lamp < 2; lamp++) {
 			double side = lamp == 0 ? LEFT : -LEFT;
-			at(Opening.LAMPS[lamp], side, Clip.IGNITE, .30, 1.1 + lamp * .15);
-			at(Opening.LAMPS[lamp] + .01, side, Clip.LANTERN, .35, 1.3);
-			at(Opening.LAMPS[lamp], side, Clip.FLAME, .08, 1.6);
-			note(Opening.LAMPS[lamp] + .02, side, Clip.GLOCKENSPIEL, .16, 91 + lamp * 5);
+			at(Opening.LAMPS[lamp], side, Clip.IGNITE, .8, 1.1);
+			at(Opening.LAMPS[lamp], side, Clip.FLAME, .12, 1.6);
+			at(Opening.LAMPS[lamp] + .03 + lamp * .02, side, Clip.LANTERN, .5, 1.1);
 		}
-		at(Opening.MERCHANT, 0, Clip.POP, .40, .7);
-		at(Opening.MERCHANT, 0, Clip.SAIL, .16, 1.9);
-		at(Opening.PURSE + .02, .7, Clip.CHAIN, .35, 1.5);
-		at(.62, 0, Clip.VOICE_YES, .45, 1);
-		at(.66, .7, Clip.COINS, .45, 1.6);
-		chord(.69, .28, 35, 59, 62, 67);
+		// the merchant and his purse.
+		at(Opening.MERCHANT, 0, Clip.LEATHER, .9, .9);
+		at(.62, 0, Clip.VOICE_YES, .4, .95);
+		at(Opening.PURSE + .08, .7, Clip.COINS, 1, 1.05);
+		at(Opening.PURSE + .21, .7, Clip.COINS, .6, 1.2);
+		at(Opening.GOODS, 0, Clip.CLOTH_EQUIP, .8, 1.1);
+		at(Opening.GOODS + .19, 0, Clip.CLOTH_EQUIP, .6, 1);
 		for (int place = 0; place < Places.COUNT; place++) {
 			if (window.stocked(place)) {
-				toss(place, (Places.x(place) - 240) / 240.);
+				land(place, (Places.x(place) - 240) / 240., Opening.landing(place) + Maths.rnd(-UNEVEN, UNEVEN));
 			}
 		}
-		at(Opening.landing(0), 0, Clip.BASS, .35, Clip.BASS.pitch(41));
-		at(Opening.landing(4), 0, Clip.BASS, .35, Clip.BASS.pitch(43));
+		// The price tags drop on their strings.
+		at(Opening.landing(4) + .03, 0, Clip.LEAF_LITTER, .8, 1.3);
 		if (window.sale()) {
-			at(Opening.STAMP + .02, -.2, Clip.STAMP, .22, .9);
-			at(Opening.STAMP + .03, -.2, Clip.WOOD, .50, .6);
+			// The seal is pressed onto the price.
+			at(Opening.STAMP + .04, -.2, Clip.PUT, 1, .7);
+			at(Opening.STAMP + .03, -.2, Clip.WOOD, .45, .7);
 		}
-		chord(CHORD, .38, 36, 60, 64, 67, 72, 76);
-		note(CHORD, 0, Clip.VIBRAPHONE, .16, 67);
-		note(CHORD + .05, LEFT, Clip.GLOCKENSPIEL, .13, 84);
-		note(CHORD + .11, -LEFT, Clip.GLOCKENSPIEL, .13, 91);
+		at(READY, 0, Clip.WOOD, .65, .75);
+		at(READY + .07, .15, Clip.COINS, .9, .95);
 		cues.sort(Comparator.comparingDouble(Cue::at));
 	}
 
-	private void toss(int place, double side) {
-		at(Opening.GOODS + place * Opening.GAP, side, Clip.POP, .12, 1.1 + place * .09);
-		double landing = Opening.landing(place);
-		at(landing + .02, side, Clip.TICK, .05, 2);
-		if (place == Places.REROLL) {
-			for (int i = 0; i < ROLL.length; i++) {
-				at(landing + ROLL[i], side, Clip.DICE, .40 - i * .09, 1.3 + i * .12);
+	/** The plugin puts weapons on the first three places, then a potion, something to use up, armour, a card and the die. */
+	private void land(int place, double side, double time) {
+		switch (place) {
+			case 0 -> {
+				// A blade,
+				at(time, side, Clip.SPAWNER, .4, 1.2);
+				at(time, side, Clip.WOOD, .45, .9);
 			}
-			return;
+			// a heavy head of iron,
+			case 1 -> {
+				at(time, side, Clip.HEAVY_CORE, .9, .8);
+				at(time, side, Clip.WOOD, .6, .7);
+			}
+			// light wood with a string,
+			case 2 -> {
+				at(time, side, Clip.BAMBOO, 1, .9);
+				at(time - .01, side, Clip.LEASH, .45, 1.3);
+			}
+			// glass with something in it,
+			case 3 -> {
+				at(time, side, Clip.BOTTLE, .9, 1.1);
+				at(time, side, Clip.LANTERN, .35, 1.5);
+			}
+			// a pot,
+			case 4 -> at(time, side, Clip.POT, 1, .8);
+			// rings of iron that fall together before the weight of them arrives,
+			case 5 -> {
+				at(time - .08, side, Clip.CHAINMAIL, 1, .95);
+				at(time, side, Clip.WOOD, .5, .65);
+			}
+			// pasteboard,
+			case 6 -> at(time, side, Clip.PUT, .7, 1.3);
+			// and a cube of bone.
+			default -> {
+				for (int i = 0; i < TUMBLES.length; i++) {
+					at(time + TUMBLES[i] * Maths.rnd(.9, 1.1), side + i * .02, i < 2 ? Clip.BONE : Clip.BONE_STEP, TUMBLING[i], 1.2);
+				}
+			}
 		}
-		at(landing - .01, side, Clip.PUT, .55, 1 + place * .05);
-		note(landing, side, Clip.HARP, .34, TUNE[place]);
-		note(landing, side, Clip.XYLOPHONE, .26, TUNE[place] + 24);
 	}
 
+	/** Every opening is a little different: the pitch is only about this one. */
 	private void at(double time, double side, Clip clip, double volume, double pitch) {
-		cues.add(new Cue(time, () -> Sounds.window(side, clip, volume, pitch)));
+		double about = pitch * Maths.rnd(.94, 1.06);
+		cues.add(new Cue(time, () -> Sounds.window(side, clip, volume, about)));
 	}
 
-	private void note(double time, double side, Clip clip, double volume, int note) {
-		at(time, side, clip, volume, clip.pitch(note));
-	}
-
-	private void chord(double time, double volume, int bass, int... notes) {
-		note(time, 0, Clip.BASS, volume * 1.4, bass);
-		for (int i = 0; i < notes.length; i++) {
-			note(time + i * STRUM, (i - (notes.length - 1) / 2.) * .25, Clip.HARP, volume, notes[i]);
-		}
-	}
-
-	/** Plays on to this moment of the opening, or on from the last chord once everything is there. */
+	/** Plays on to this moment of the opening, or on from {@link #READY} once everything is there. */
 	void step(double opened) {
 		double now = Hud.now();
-		boolean missed = opened == Opening.DONE && heard < CHORD;
-		double time = missed ? CHORD : opened == Opening.DONE ? heard + now - before : opened;
+		boolean missed = opened == Opening.DONE && heard < READY;
+		double time = missed ? READY : opened == Opening.DONE ? heard + now - before : opened;
 		if (heard < 0 && missed) {
 			// Without the opening he still says hello.
-			Sounds.window(0, Clip.VOICE_YES, .45, 1);
+			Sounds.window(0, Clip.VOICE_YES, .4, .95);
 		}
 		for (Cue cue : cues) {
-			if (cue.at > heard && cue.at <= time && (missed ? cue.at >= CHORD : time - cue.at < Sounds.LATE)) {
+			if (cue.at > heard && cue.at <= time && (missed ? cue.at >= READY : time - cue.at < Sounds.LATE)) {
 				cue.play.run();
 			}
 		}

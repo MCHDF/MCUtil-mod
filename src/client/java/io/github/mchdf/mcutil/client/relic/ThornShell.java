@@ -3,6 +3,7 @@ package io.github.mchdf.mcutil.client.relic;
 import static io.github.mchdf.mcutil.client.fx.Maths.add;
 import static io.github.mchdf.mcutil.client.fx.Maths.clamp;
 import static io.github.mchdf.mcutil.client.fx.Maths.hash;
+import static io.github.mchdf.mcutil.client.fx.Maths.lerp;
 import static io.github.mchdf.mcutil.client.fx.Maths.mix;
 import static io.github.mchdf.mcutil.client.fx.Maths.out3;
 import static io.github.mchdf.mcutil.client.fx.Maths.rnd;
@@ -18,6 +19,7 @@ import io.github.mchdf.mcutil.client.fx.Post;
 import io.github.mchdf.mcutil.client.fx.Scene;
 import io.github.mchdf.mcutil.client.fx.Style;
 import io.github.mchdf.mcutil.client.sound.Clip;
+import io.github.mchdf.mcutil.client.sound.Voice;
 import io.github.mchdf.mcutil.net.Wire;
 import java.util.ArrayList;
 import java.util.List;
@@ -38,20 +40,16 @@ final class ThornShell extends Fading {
 	/** The plugin answers a blow this many seconds after it. */
 	private static final double ANSWER = .1;
 
-	// The sound is in F. Every blow goes one chord further: the glass of the shell rings above, the thorns fly up the chord.
-	/** By then the shell has grown, and the chord with it. */
+	/** By then the shell has grown and locks. */
 	private static final double GROWN = .35;
-	/** How long the soft swell and the thorn take at their own pitch, one to its loudest moment, the other to be heard at all. */
-	private static final double SPELL_PEAK = .27;
-	private static final double THORN_START = .05;
-	private static final int[] STRINGS = {53, 60, 65};
-	private static final int[] SWELL = {65, 69, 72, 79};
-	private static final int[] TIPS = {81, 84, 86, 89, 91, 96};
-	private static final int[] GLASS = {84, 88, 81, 86, 91};
-	private static final int[][] ANSWERS = {{57, 60, 65}, {57, 60, 64}, {57, 62, 65}, {58, 62, 65}, {55, 60, 64}};
-	/** The chord that swells up to its end, and the way back home to F. */
-	private static final int[] LEAVING = {58, 62, 67};
-	private static final int[] HOME = {77, 72, 69, 65, 60};
+	/** When a branch gives a crack while it bends. */
+	private static final double[] BENDING = {.10, .19, .25};
+	/** Wood creaks louder and louder for so long before the shell bursts, a deep groan and, at this pitch, a crackle that ends in a snap. */
+	private static final double GROANING = 2.4;
+	private static final double CRACKLE = 1.7;
+	private static final double CRACKLING = 2.3 / CRACKLE;
+	/** Splinters fall for so long after it. */
+	private static final double FALLING = .8;
 	/** Blows that follow each other more quickly than this are not heard one by one. */
 	private static final double APART = .15;
 
@@ -60,8 +58,7 @@ final class ThornShell extends Fading {
 	private final List<Integer> caught = new ArrayList<>();
 	private final List<Blow> blows = new ArrayList<>();
 	private boolean burst;
-	/** How many blows have been heard, and when the last one was. */
-	private int heard;
+	/** When a blow was last heard. */
 	private double heardAt = -1;
 
 	/** A blow in the shell and the thorns that answer it. */
@@ -144,62 +141,43 @@ final class ThornShell extends Fading {
 
 	// ---- what it sounds like ----
 
-	/** Wood and leaves creak open, a chord spreads upwards until the shell stands, and the tips of the thorns glitter. A deep horn stays. */
+	/** Branches bend and creak, crack three times and lock with a clack of wood; then the thorns spring out. */
 	private void soundGrowing(Scene scene) {
 		Vec3 at = scene.me().chest();
-		scene.sound(at, Clip.BASS, .38, Clip.BASS.pitch(41));
-		scene.sound(at, Clip.HORN_DEEP, .08, Clip.HORN_DEEP.pitch(41));
-		scene.sound(at, Clip.HORN, .14, Clip.HORN.pitch(53));
-		scene.sound(at, Clip.HORN, .11, Clip.HORN.pitch(60));
-		scene.sound(at, Clip.BRANCH, .50, .7);
-		later(scene, .14, () -> scene.sound(at, Clip.BRANCH, .42, 1));
-		for (int i = 0; i < 3; i++) {
-			double pitch = .8 + i * .22;
-			later(scene, .05 + i * .10, () -> scene.sound(at, Clip.LEAVES, .8, pitch));
+		Voice creak = scene.sound(at, Clip.CREAKING_TWITCH, 1, .8);
+		scene.later(GROWN - .05, creak::fade);
+		later(scene, .03, () -> scene.sound(at, Clip.BRANCH, .8, .6));
+		later(scene, .12, () -> scene.sound(at, Clip.LEAVES, .9, .9));
+		for (int i = 0; i < BENDING.length; i++) {
+			double loud = .6 + .1 * i;
+			later(scene, BENDING[i], () -> scene.sound(at, Clip.STEM, loud, rnd(.74, .86)));
 		}
-		for (int i = 0; i < STRINGS.length; i++) {
-			int note = STRINGS[i];
-			later(scene, .05 + i * .05, () -> scene.sound(at, Clip.GUITAR, .42, Clip.GUITAR.pitch(note)));
-		}
-		for (int note : SWELL) {
-			double pitch = Clip.SPELL.pitch(note);
-			later(scene, GROWN - SPELL_PEAK / pitch, () -> scene.sound(at, Clip.SPELL, .36, pitch));
-		}
-		for (int i = 0; i < TIPS.length; i++) {
-			int note = TIPS[i];
-			later(scene, .20 + i * .03, () -> scene.sound(at, Clip.XYLOPHONE, .5, Clip.XYLOPHONE.pitch(note)));
-		}
-		later(scene, GROWN, () -> scene.sound(at, Clip.CHIME, .40, Clip.CHIME.pitch(TIPS[TIPS.length - 1])));
+		later(scene, GROWN - .08, () -> scene.sound(at, Clip.WOOD, .9, .65));
+		later(scene, GROWN - .03, () -> scene.sound(at, Clip.WOOD_HIT, .25, .7));
+		later(scene, GROWN + .05, () -> scene.sound(at, Clip.BRANCH_PLACE, .6, 1.5));
 	}
 
-	/** Shortly before its end another chord swells, loudest in the moment the shell bursts. */
+	/** Shortly before its end the wood is under tension: it groans and crackles, and snaps in the moment the shell bursts. */
 	private void soundLeaving(Scene scene) {
-		for (int note : LEAVING) {
-			double pitch = Clip.SPELL.pitch(note);
-			later(scene, holding - SPELL_PEAK / pitch, () -> scene.sound(scene.me().chest(), Clip.SPELL, .34, pitch));
-		}
-		later(scene, holding - .4, () -> scene.sound(scene.me().chest(), Clip.BRANCH, .32, .6));
+		later(scene, holding - GROANING, () -> scene.sound(scene.me().chest(), Clip.CREAK, .5, 1.5));
+		later(scene, holding - CRACKLING, () -> scene.sound(scene.me().chest(), Clip.CREAKING_TWITCH, .6, CRACKLE));
 	}
 
 	/**
-	 * On top of the plugin's shield the shell rings like wood and glass. The thorns are heard when they strike, if there is
-	 * somebody to strike.
+	 * Under the plugin's shield hard wood takes the blow with a dry crack. The thorns are heard when they strike, one after the
+	 * other, if there is somebody to strike.
 	 */
 	private void soundBlow(Scene scene, Vec3 at, int id) {
 		if (scene.t - heardAt < APART) {
 			return;
 		}
 		heardAt = scene.t;
-		int blow = heard++ % ANSWERS.length;
-		scene.sound(at, Clip.XYLOPHONE, .9, Clip.XYLOPHONE.pitch(GLASS[blow]));
-		scene.sound(at, Clip.CHIME, .70, Clip.CHIME.pitch(GLASS[blow]));
-		for (int i = 0; i < ANSWERS[blow].length; i++) {
-			int note = ANSWERS[blow][i];
-			double pitch = Clip.THORN.pitch(note + 12);
-			double strikes = scene.t + ANSWER + i * .045;
-			later(scene, strikes - THORN_START / pitch, () -> soundStruck(scene, id, Clip.THORN, .46, pitch));
-			later(scene, strikes, () -> soundStruck(scene, id, Clip.GUITAR, .68, Clip.GUITAR.pitch(note)));
-		}
+		scene.sound(at, Clip.WOOD_HIT, .28, rnd(1.15, 1.35));
+		scene.sound(at, Clip.STEM, .8, rnd(.74, .86));
+		double strikes = scene.t + ANSWER;
+		later(scene, strikes - .04, () -> soundStruck(scene, id, Clip.THORN_HURT, .6, rnd(.92, 1.08)));
+		later(scene, strikes + rnd(.03, .05), () -> soundStruck(scene, id, Clip.PIERCE, .9, rnd(.97, 1.13)));
+		later(scene, strikes + rnd(.07, .10), () -> soundStruck(scene, id, Clip.ARROW, .5, rnd(1.1, 1.3)));
 	}
 
 	private static void soundStruck(Scene scene, int id, Clip clip, double volume, double pitch) {
@@ -209,28 +187,36 @@ final class ThornShell extends Fading {
 		}
 	}
 
-	/** Leaves scatter, and the chord falls back home. The sparks last longer than the fall. */
+	/** The wood breaks. Leaves flutter off, and splinters rain down, fewer and fewer. */
 	private void soundBurst(Scene scene) {
 		scene.mute();
 		Vec3 at = scene.me().chest();
-		scene.sound(at, Clip.HORN, .15, Clip.HORN.pitch(53));
-		scene.sound(at, Clip.HORN, .12, Clip.HORN.pitch(57));
-		scene.sound(at, Clip.BRANCH, .50, .85);
-		for (int i = 0; i < 3; i++) {
-			double pitch = 1.3 - i * .25;
-			later(scene, scene.t + i * .11, () -> scene.sound(at, Clip.LEAVES, .8, pitch));
+		scene.sound(at, Clip.BRANCH, .9, .9);
+		scene.sound(at, Clip.WOOD_BREAK, .45, 1.1);
+		later(scene, scene.t + .06, () -> scene.sound(around(scene), Clip.LEAVES, 1, 1.1));
+		later(scene, scene.t + .22, () -> scene.sound(around(scene), Clip.LEAF_LITTER, 1, .9));
+		later(scene, scene.t + .45, () -> scene.sound(around(scene), Clip.LEAVES, .8, .8));
+		for (double after = .18; after < FALLING; after += rnd(.06, .16)) {
+			double loud = lerp(1, .4, after / FALLING);
+			later(scene, scene.t + after, () -> soundSplinter(scene, loud));
 		}
-		for (int i = 0; i < HOME.length; i++) {
-			int note = HOME[i];
-			later(scene, scene.t + i * .075, () -> {
-				scene.sound(at, Clip.VIBRAPHONE, .26, Clip.VIBRAPHONE.pitch(note));
-				scene.sound(at, Clip.GLOCKENSPIEL, .24, Clip.GLOCKENSPIEL.pitch(note + 24));
-			});
+	}
+
+	private static void soundSplinter(Scene scene, double loud) {
+		double which = rnd(0, 3);
+		Vec3 at = around(scene);
+		if (which < 1) {
+			scene.sound(at, Clip.STEM, .5 * loud, rnd(1.2, 1.7));
+		} else if (which < 2) {
+			scene.sound(at, Clip.WOOD_CLICK, .35 * loud, rnd(1.2, 1.7));
+		} else {
+			scene.sound(at, Clip.BAMBOO, .9 * loud, rnd(1.2, 1.7));
 		}
-		later(scene, scene.t + HOME.length * .075, () -> {
-			scene.sound(at, Clip.BASS, .40, Clip.BASS.pitch(41));
-			scene.sound(at, Clip.GUITAR, .50, Clip.GUITAR.pitch(53));
-		});
+	}
+
+	/** Somewhere on the ground near the player. */
+	private static Vec3 around(Scene scene) {
+		return scene.me().floor().add(rnd(-2, 2), 0, rnd(-2, 2));
 	}
 
 	/** At this second of the shell, if it has not been cut short by then. */

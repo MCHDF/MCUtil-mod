@@ -6,6 +6,7 @@ import io.github.mchdf.mcutil.client.fx.Body;
 import io.github.mchdf.mcutil.client.fx.Burst;
 import io.github.mchdf.mcutil.client.fx.Draw;
 import io.github.mchdf.mcutil.client.fx.Effect;
+import io.github.mchdf.mcutil.client.fx.Maths;
 import io.github.mchdf.mcutil.client.fx.Post;
 import io.github.mchdf.mcutil.client.fx.Scene;
 import io.github.mchdf.mcutil.client.sound.Clip;
@@ -16,16 +17,6 @@ import net.minecraft.world.phys.Vec3;
 final class HeartBlow implements Effect {
 	/** A blade reaches no farther; what is hit beyond that was shot. */
 	private static final double BLADE = 5;
-
-	// The more cells are full, the higher: D, F, A and C over chords of D minor, and D major with all five. The last three
-	// take turns while the heart stays full.
-	private static final int[] TUNE = {62, 65, 69, 72, 74, 78, 69};
-	private static final int[][] CHORDS = {{57, 62, 65}, {60, 65, 69}, {65, 69, 74}, {67, 72, 76}, {62, 66, 69}, {66, 69, 74}, {57, 62, 66}};
-	private static final int FULL = 4;
-	/** What says that the heart has just become full. */
-	private static final int[] HORNS = {62, 66, 69};
-	private static final int[] RUN = {62, 66, 69, 74, 78};
-	private static int turn;
 
 	private final List<Integer> mobs;
 	private final int cells;
@@ -57,37 +48,20 @@ final class HeartBlow implements Effect {
 		return false;
 	}
 
-	/** On top of the plugin's heartbeat: the blow itself, and its note over a chord. */
+	/**
+	 * In place of the plugin's heartbeat: a deep beat and a fist into flesh, with a squelch, harder with every cell. When the
+	 * last of them has just become full, the heart swells and its sinews tighten.
+	 */
 	private void soundBlow(Scene scene, Vec3 at) {
-		int step = Math.clamp(cells, 1, FULL + 1) - 1;
-		if (step == FULL && !ready) {
-			step += turn++ % (TUNE.length - FULL);
-		}
-		int note = TUNE[step];
-		scene.sound(at, Clip.CRIT, .28, .9 + .05 * cells);
-		scene.sound(at, Clip.VIBRAPHONE, .45, Clip.VIBRAPHONE.pitch(note));
-		scene.sound(at, Clip.GLOCKENSPIEL, .50, Clip.GLOCKENSPIEL.pitch(note + 24));
+		scene.sound(at, Clip.LUB, .50 + .07 * cells, .95);
+		scene.sound(at, Clip.FLESH_HIT, .40 + .04 * cells, Maths.rnd(.65, .75));
+		scene.sound(at, Clip.KNOCK, .28 + .05 * cells, Maths.rnd(.58, .65));
+		scene.sound(at, Clip.SQUISH, .65, Maths.rnd(.7, .82));
 		if (ready) {
-			soundReady(scene, at);
-			return;
+			scene.sound(at, Clip.RAVAGER_BITE, .35, .6);
+			scene.sound(at, Clip.LEATHER, 1, .5);
+			scene.sound(at, Clip.LEASH, .9, .55);
 		}
-		int[] chord = CHORDS[step];
-		for (int i = 0; i < chord.length; i++) {
-			int string = chord[i];
-			scene.cue(i * .018, () -> scene.sound(at, Clip.HARP, .36, Clip.HARP.pitch(string)));
-		}
-	}
-
-	private void soundReady(Scene scene, Vec3 at) {
-		scene.sound(at, Clip.BELL, .85, Clip.BELL.pitch(50));
-		for (int horn : HORNS) {
-			scene.sound(at, Clip.HORN, .20, Clip.HORN.pitch(horn));
-		}
-		for (int i = 0; i < RUN.length; i++) {
-			int string = RUN[i];
-			scene.cue(.03 + i * .04, () -> scene.sound(at, Clip.HARP, .42, Clip.HARP.pitch(string)));
-		}
-		scene.cue(.2, () -> scene.sound(at, Clip.SHIMMER, .7, 1));
 	}
 
 	@Override

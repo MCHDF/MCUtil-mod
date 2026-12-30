@@ -21,7 +21,6 @@ import io.github.mchdf.mcutil.client.gui.View;
 import io.github.mchdf.mcutil.client.pixel.PixelFont;
 import io.github.mchdf.mcutil.client.pixel.Pixels;
 import io.github.mchdf.mcutil.client.sound.Clip;
-import io.github.mchdf.mcutil.client.sound.Sounds;
 import io.github.mchdf.mcutil.client.sound.Voice;
 import io.github.mchdf.mcutil.net.Wire;
 import java.util.ArrayList;
@@ -52,27 +51,19 @@ final class ChainHook implements Marked {
 	private static final int PULL_TEXT = 0xFFFF8A86;
 	private static final int FLY_TEXT = 0xFFFFD9C8;
 
-	// The sound is in G minor. It waits on the D below; the chain runs out up to F sharp, the bite is a chord of E flat, and only
-	// what is landed brings it home to G.
-	/** Two beats of the bass while they aim, at a wall and at a mob. */
-	private static final int[] AT_WALL = {38, 45};
-	private static final int[] AT_MOB = {38, 39};
-	private static final double BEAT = .6;
-	/** After so many beats it only plucks half as often. */
-	private static final int PATIENCE = 8;
-	private static final int[] RUN_OUT = {55, 57, 60, 62, 67, 69, 72, 74, 78};
-	private static final int[] REEL_IN = {43, 45, 46, 48, 50, 53, 55, 57, 58, 60, 62, 65};
-	private static final int[] BITE = {58, 63};
-	private static final int[] HOME = {67, 70};
-	/** A horn blows a short note and, so many seconds later at its own pitch, a long one. */
-	private static final double LONG_NOTE = .55;
-	/** After so many seconds the horns of the bite are between the two. */
-	private static final double BETWEEN = .33;
-	/** The server says that something has landed a tick after the pull. */
-	private static final double TICK = .05;
-	/** Seconds for each note while the chain runs out and is reeled in, about. */
-	private static final double OUT_STEP = .045;
-	private static final double IN_STEP = .055;
+	/** So many seconds after the bite the chain is taut. */
+	private static final double TAUT = .05;
+	/** Seconds from one swing of the chain to the next while they aim. After so many it swings only half as often. */
+	private static final double SWING = .75;
+	private static final int PATIENCE = 6;
+	/** A mob the line meets clicks at most this often. */
+	private static final double CLICK = .25;
+	/** Seconds from link to link as the chain runs out and as the winch takes it in, and the most of them. */
+	private static final double OUT_STEP = .028;
+	private static final double IN_STEP = .05;
+	private static final int MOST_LINKS = 16;
+	/** At its own pitch the crank is loudest after so many seconds. */
+	private static final double CRANKING = .47;
 
 	private final int cast;
 	private @Nullable Aim aim;
@@ -93,14 +84,16 @@ final class ChainHook implements Marked {
 	private boolean stopped;
 	/** Whether nothing more of it may be heard. */
 	private boolean silent;
-	/** Whether the chain has been drawn taut. */
+	/** Whether the chain has been taken in hand. */
 	private boolean drawn;
-	private int beats;
-	/** When the bass plucks next while they aim. */
-	private double beat = BEAT;
-	/** What the line met last: a mob, or -1. */
+	private int swings;
+	/** When the chain swings next while they aim. */
+	private double swing = SWING;
+	/** What the line met last: a mob, or -1, and when it last clicked. */
 	private int met = -1;
-	private @Nullable Voice wind;
+	private double clicked = -CLICK;
+	/** What is heard only until the hook bites, or until what it pulls has arrived. */
+	private final List<Voice> running = new ArrayList<>();
 
 	private ChainHook(int cast) {
 		this.cast = cast;
@@ -208,122 +201,160 @@ final class ChainHook implements Marked {
 	// ---- what it sounds like ----
 
 	/**
-	 * Only for the one who aims: the chain is drawn taut, a bass waits, more softly after a while, now and then the links
-	 * stir, and one of them clicks for each mob the line meets.
+	 * Only for the one who aims: the chain slips from the belt and is drawn tight, then swings lightly to and fro before
+	 * them, less often after a while. A link clicks for each mob the line meets.
 	 */
 	private void soundAim(Scene scene) {
-		if (!drawn && scene.own()) {
-			drawn = true;
-			scene.sound(scene.me().chest(), Clip.CRANK, .5, 1);
-		}
 		int mob = aim == null ? -1 : aim.mob();
-		if (scene.own() && aim != null) {
-			if (mob >= 0 && mob != met) {
-				Sounds.inside(Clip.LINK, .25, 1.5);
+		if (scene.own()) {
+			if (!drawn) {
+				drawn = true;
+				scene.sound(hanging(scene, 0), Clip.CHAIN, .5, .75);
+				running.add(scene.sound(hanging(scene, 0), Clip.CRANK, .7, .85));
 			}
-			if (scene.t >= beat) {
-				beat = scene.t + (beats < PATIENCE ? BEAT : 2 * BEAT);
-				double loud = Math.max(.5, 1 - beats * .06);
-				int note = (mob >= 0 ? AT_MOB : AT_WALL)[beats % 2];
-				Sounds.inside(Clip.BASS, .40 * loud, Clip.BASS.pitch(note));
-				if (beats++ % 4 == 1) {
-					Sounds.inside(Clip.CHAIN, .7 * loud, .8);
-				}
+			if (mob >= 0 && mob != met && scene.t > clicked + CLICK) {
+				clicked = scene.t;
+				scene.sound(hanging(scene, 0), Clip.LANTERN, .5, Maths.rnd(1.15, 1.3));
+			}
+			if (scene.t >= swing) {
+				swing = scene.t + (swings < PATIENCE ? 1 : 2) * SWING * Maths.rnd(.8, 1.2);
+				soundSwing(scene, swings++ % 2 == 0 ? -.35 : .35, swings <= PATIENCE ? 1 : .6);
 			}
 		}
 		met = mob;
 	}
 
-	/** On top of the plugin's trident: it is shot off, and link after link runs out, faster and higher, until the hook is there. */
+	/** Three links stir where the chain turns, and the rest of it drags after them. */
+	private void soundSwing(Scene scene, double aside, double loud) {
+		scene.sound(hanging(scene, aside), Clip.CHAINMAIL, .6 * loud, Maths.rnd(.7, .8));
+		double second = 0;
+		for (int i = 0; i < 3; i++) {
+			double volume = (.45 - .1 * i) * loud;
+			later(scene, second, () -> {
+				if (!thrown) {
+					scene.sound(hanging(scene, aside), Clip.LINK, volume, Maths.rnd(.8, .92));
+				}
+			});
+			second += Maths.rnd(.05, .13);
+		}
+	}
+
+	/** Below the hand that holds the chain, so far aside. */
+	private static Vec3 hanging(Scene scene, double aside) {
+		return scene.me().before(-.3 + aside, -.6, -.7);
+	}
+
+	/**
+	 * On top of the plugin's trident: the coil jerks loose, and link after link rattles out of the hand, close upon each
+	 * other and along the whole chain, for exactly as long as the hook flies.
+	 */
 	private void soundThrow(Scene scene) {
+		rest();
 		Vec3 hand = scene.me().chest();
-		scene.sound(hand, Clip.CROSSBOW, .5, .8);
-		scene.sound(hand, Clip.BASS, .6, Clip.BASS.pitch(38));
-		int links = links(flight, OUT_STEP, RUN_OUT);
+		scene.sound(hand, Clip.CHAIN, .7, .75);
+		scene.sound(hand, Clip.CAST, .45, .6);
+		running.add(scene.sound(hand, Clip.CRANK, .9, clamp(CRANKING / flight, .9, 1.9)));
+		int links = links(flight, OUT_STEP);
 		for (int i = 0; i < links; i++) {
-			double u = (double) i / links;
-			int note = RUN_OUT[RUN_OUT.length - links + i];
-			later(scene, flight * Math.pow(u, .75), () -> {
+			double u = (i + Maths.rnd(0, .5)) / links;
+			Vec3 from = i % 2 == 0 ? hand : mix(hand, target, u);
+			later(scene, flight * u, () -> {
 				if (!caught) {
-					scene.sound(hand, Clip.BANJO, .35, Clip.BANJO.pitch(note));
-					scene.sound(mix(hand, target, u), Clip.LINK_STEP, .8, lerp(1, 1.9, u));
+					scene.sound(from, Clip.LINK, Maths.rnd(.6, .9), Maths.rnd(.97, 1.13));
+				}
+			});
+		}
+		later(scene, flight, () -> {
+			if (!caught) {
+				rest();
+			}
+		});
+	}
+
+	/**
+	 * On top of the plugin's chain: the hook drives into stone, of which crumbs fall, or through armour into flesh. Then the
+	 * chain is taut with a jerk at the hand.
+	 */
+	private void soundBite(Scene scene) {
+		rest();
+		if (landed) {
+			return;
+		}
+		if (mob < 0) {
+			scene.sound(target, Clip.IRON_HIT, .45, .7);
+			scene.sound(target, Clip.TRIDENT_GROUND, 1, .75);
+			later(scene, .06, () -> scene.sound(target, Clip.DRIPSTONE, .9, Maths.rnd(.7, .8)));
+			later(scene, .17, () -> scene.sound(target, Clip.GRAVEL, .35, Maths.rnd(.85, .95)));
+		} else {
+			scene.sound(target, Clip.PIERCE, 1, .75);
+			scene.sound(target, Clip.KNOCK, .7, .7);
+			scene.sound(target, Clip.TRIDENT_GROUND, .4, .85);
+		}
+		later(scene, TAUT, () -> {
+			scene.sound(scene.me().chest(), Clip.SPAWNER, .7, .6);
+			scene.sound(scene.me().chest(), Clip.STRONG_HIT, .45, .6);
+		});
+		// A boss is not pulled.
+		if (move > 0) {
+			later(scene, CATCH, () -> soundPull(scene));
+		}
+	}
+
+	/**
+	 * A winch hauls for as long as the pull takes. Its pawl falls once for each part of the way, so it is as slow at both
+	 * ends as what it pulls. A mob is dragged over the ground; the player flies, and air rushes past.
+	 */
+	private void soundPull(Scene scene) {
+		Vec3 hand = scene.me().chest();
+		Vec3 winch = mob < 0 ? mix(hand, target, .5) : hand;
+		running.add(scene.sound(winch, Clip.CRANK, .9, clamp(CRANKING / move, .6, 1.5)));
+		running.add(scene.sound(winch, Clip.GRIND, .3, .55));
+		if (mob < 0) {
+			running.add(scene.sound(target, Clip.RIPTIDE, .6, .7).glide(1.1, move));
+		}
+		int links = links(move, IN_STEP);
+		for (int i = 0; i < links; i++) {
+			// When so much of the way is done: ease, the other way round.
+			double when = .5 - Math.sin(Math.asin(1 - 2.0 * i / links) / 3);
+			boolean drag = i % 3 == 0;
+			later(scene, move * when, () -> {
+				scene.sound(scene.me().chest(), Clip.SPAWNER, Maths.rnd(.35, .45), Maths.rnd(.68, .76));
+				Body body = drag && mob >= 0 ? scene.body(mob) : null;
+				if (body != null) {
+					scene.sound(body.floor(), Clip.GRAVEL, .5, Maths.rnd(.65, .75));
 				}
 			});
 		}
 	}
 
-	/** On top of the plugin's chain: the iron rings where the hook holds, and the horns blow one short chord. */
-	private void soundBite(Scene scene) {
-		if (landed) {
-			return;
-		}
-		Vec3 hand = scene.me().chest();
-		scene.sound(target, Clip.ANVIL, .40, Clip.ANVIL.pitch(79));
-		scene.sound(target, mob < 0 ? Clip.CLANK : Clip.KNOCK, .6, .8);
-		scene.sound(hand, Clip.BASS, .65, Clip.BASS.pitch(39));
-		scene.sound(hand, Clip.GUITAR, .7, Clip.GUITAR.pitch(51));
-		scene.sound(hand, Clip.GUITAR, .6, Clip.GUITAR.pitch(58));
-		for (int note : BITE) {
-			Voice horn = scene.sound(hand, Clip.HORN, .45, Clip.HORN.pitch(note));
-			later(scene, BETWEEN, horn::hush);
-		}
-		// A boss is not pulled.
-		if (move > 0) {
-			soundPull(scene, hand);
-		}
-	}
-
 	/**
-	 * Air rushes, and the chain is reeled in with a run as long as the pull, a note for each part of the way. The horns start
-	 * on the way, so that their long note is there with whatever lands.
+	 * On top of the plugin's chain: whatever was pulled slams down, or against the wall, in its iron, and the slack chain
+	 * drops in a heap. If nothing was, only the chain falls.
 	 */
-	private void soundPull(Scene scene, Vec3 hand) {
-		later(scene, CATCH, () -> {
-			if (mob < 0) {
-				wind = scene.sound(target, Clip.RIPTIDE, .65, .8).glide(1.4, move);
-			} else {
-				scene.sound(target, Clip.FLAP, .30, 1.3);
-			}
-		});
-		for (int note : HOME) {
-			double pitch = Clip.HORN.pitch(note);
-			later(scene, CATCH + move + TICK - LONG_NOTE / pitch, () -> scene.sound(hand, Clip.HORN, .50, pitch));
-		}
-		int links = links(move, IN_STEP, REEL_IN);
-		for (int i = 0; i < links; i++) {
-			// When so much of the way is done: ease, the other way round.
-			double when = .5 - Math.sin(Math.asin(1 - 2.0 * i / links) / 3);
-			int note = REEL_IN[REEL_IN.length - links + i];
-			double pitch = lerp(.8, 1.6, (double) i / links);
-			later(scene, CATCH + move * when, () -> {
-				scene.sound(hand, Clip.GUITAR, .7, Clip.GUITAR.pitch(note));
-				scene.sound(hand, Clip.LINK_STEP, .6, pitch);
-			});
-		}
-	}
-
-	/** Whatever was pulled is there with a blow, under the long note of the horns. If nothing was, the chain just comes off. */
 	private void soundEnd(Scene scene) {
+		rest();
 		Vec3 hand = scene.me().chest();
+		scene.sound(hand, Clip.CHAINMAIL, 1, .55);
 		if (!landed) {
-			scene.sound(hand, Clip.CHAIN, .8, .7);
-			scene.sound(hand, Clip.GUITAR, .4, Clip.GUITAR.pitch(43));
+			scene.sound(hand, Clip.CHAIN, .7, .65);
 			return;
 		}
-		if (wind != null) {
-			wind.fade();
-		}
+		scene.sound(hand, Clip.COINS, .8, .6);
 		Body body = mob < 0 ? null : scene.body(mob);
 		if (body != null) {
-			scene.sound(body.floor(), Clip.SMASH, .40, .93);
+			scene.sound(body.floor(), Clip.RAVAGER_STEP, .7, .6);
+			scene.sound(body.floor(), Clip.IRON_HIT, .3, .6);
+			scene.sound(body.floor(), Clip.BASALT, .6, .7);
 		} else {
-			scene.sound(scene.me().floor(), Clip.HOOF, .40, .8);
-			scene.sound(scene.me().floor(), Clip.CLANK, .6, 1);
+			scene.sound(scene.me().floor(), Clip.RAVAGER_STEP, .6, .8);
+			scene.sound(scene.me().chest(), Clip.IRON_HIT, .35, .75);
 		}
-		scene.sound(hand, Clip.BASS, .65, Clip.BASS.pitch(43));
-		scene.sound(hand, Clip.BANJO, .4, Clip.BANJO.pitch(67));
-		scene.sound(hand, Clip.GUITAR, .7, Clip.GUITAR.pitch(55));
-		scene.sound(hand, Clip.GUITAR, .7, Clip.GUITAR.pitch(62));
+	}
+
+	/** Lets go of what is only heard while the chain runs. */
+	private void rest() {
+		running.forEach(Voice::fade);
+		running.clear();
 	}
 
 	/** After so many seconds, if it is still going on then. */
@@ -335,9 +366,9 @@ final class ChainHook implements Marked {
 		});
 	}
 
-	/** How many of these notes fit into so many seconds. */
-	private static int links(double seconds, double step, int[] notes) {
-		return Math.clamp(Math.round(seconds / step), 2, notes.length);
+	/** How many links go by in so many seconds. */
+	private static int links(double seconds, double step) {
+		return Math.clamp(Math.round(seconds / step), 2, MOST_LINKS);
 	}
 
 	@Override

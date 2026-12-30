@@ -28,7 +28,9 @@ import io.github.mchdf.mcutil.net.Wire;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.Minecraft;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.Nullable;
 
 /**
  * 돌진 뿔: held to gather, let go to charge. The horns of a ram made of light close around the player, then carry them
@@ -67,28 +69,19 @@ final class ChargeHorn implements Marked {
 	private static final int TEXT = 0xFFFFD66B;
 	private static final int SHADOW = 0xFF150B0F;
 
-	// The sound is in D. The plugin's goat horn calls on G during the dash and holds a chord of D major from .6 s on, so the
-	// gathering grows on A with its seventh, the dash is on G, and the landing on D.
-	/** A roll that gets faster until the horns have closed, and what the harp plays on it. */
-	private static final double[] ROLL = {.30, .54, .74, .89, 1.0};
-	private static final int[] RISING = {57, 61, 64, 67, 69};
-	/** When a hoof scrapes the ground; the last ones only if the key stays down for long. */
-	private static final double[] PAWS = {0, .42, .80, 2.4, 4, 5.8};
-	/** So many of them come while the horns are closing. */
-	private static final int CLOSING = 3;
-	/** At this pitch the charge hums on C sharp, which leads to D. */
-	private static final double CHARGED = 1.5;
-	/** The gallop, and the bass under it, which climbs to the D. */
-	private static final double[] GALLOP = {0, .13, .23, .31, .37};
-	private static final int[] STEPS = {43, 43, 45, 47, 49};
-	private static final int[] CHORD = {59, 62, 67};
-	/** One note for each mob struck. */
-	private static final int[] BLOWS = {59, 62, 67, 71, 74};
-	/** So many mobs at most are heard at a time. */
-	private static final int VOICES = 3;
-	/** The horns at the end: one short note after the other, then all of them together. */
-	private static final int[] FANFARE = {62, 66, 69};
-	private static final int[] LANDING = {57, 62, 69, 74};
+	/** When the beast paws the ground while the horns are closing. */
+	private static final double[] PAWS = {0, .42, .80};
+	/** How deep the snort is, and how long it takes then to its loudest moment. */
+	private static final double DEEP = .75;
+	private static final double SNORTING = .74;
+	/** Its steps after the leap that begins the dash, closer and closer. With the last one it leaves the ground until it lands. */
+	private static final double[] STEPS = {.12, .22, .30};
+	/** After this it runs out of breath, so that there is little but wind before the landing. */
+	private static final double ROAR = .25;
+	/** Mobs that are struck more quickly after each other than this are not heard one by one. */
+	private static final double APART = .07;
+	/** Stones fall for so long after the landing. */
+	private static final double FALLING = .8;
 
 	/** How far the horns have closed, 0 to 1. */
 	private double gathered;
@@ -98,12 +91,14 @@ final class ChargeHorn implements Marked {
 	/** How much of the dash is over, 0 to 1. */
 	private double dash;
 	private boolean stopped;
-	private List<Integer> struck = List.of();
+	private final List<Integer> struck = new ArrayList<>();
 	private boolean gatheringHeard;
 	private boolean dashHeard;
-	private int blowsHeard;
-	/** Those of the dash, whose long notes must not reach into the landing. */
-	private final List<Voice> horns = new ArrayList<>();
+	/** When the beast breathes again while it waits with its horns closed, and when a blow was last heard. */
+	private double breathAt = GATHERING + .7;
+	private double blowAt = -1;
+	/** The wind in the player's own ears during the dash. */
+	private @Nullable Voice wind;
 
 	static void hear(Wire.RelicFx message) {
 		ChargeHorn horn = Effects.find(ChargeHorn.class, message.who());
@@ -114,6 +109,7 @@ final class ChargeHorn implements Marked {
 				}
 			}
 			case "dash" -> {
+				Sounds.instead(SoundEvents.GOAT_HORN_SOUND_VARIANTS.getFirst().value());
 				if (horn == null || horn.dashing) {
 					horn = Effects.start(new ChargeHorn(), message.who());
 				}
@@ -122,7 +118,7 @@ final class ChargeHorn implements Marked {
 			}
 			case "hit" -> {
 				if (horn != null) {
-					horn.struck = message.mobs();
+					horn.struck.addAll(message.mobs());
 				}
 			}
 			case "end" -> {
@@ -144,21 +140,24 @@ final class ChargeHorn implements Marked {
 	@Override
 	public boolean step(Scene scene, double dt) {
 		Body me = scene.me();
+		if (dashing && !dashHeard) {
+			dashHeard = true;
+			soundDash(scene);
+		}
 		if (!struck.isEmpty()) {
 			strike(scene);
 		}
 		if (stopped || scene.gone()) {
 			stopped = true;
 			scene.mute();
+			if (wind != null) {
+				wind.fade();
+			}
 			return false;
 		}
 		if (!dashing) {
 			gather(scene, me, dt);
 			return true;
-		}
-		if (!dashHeard) {
-			dashHeard = true;
-			soundDash(scene);
 		}
 		if (dash == 0) {
 			scene.shake(.5);
@@ -186,6 +185,10 @@ final class ChargeHorn implements Marked {
 		if (gathered == 0) {
 			scene.call("charge_horn", GOLD);
 		}
+		if (scene.t > breathAt) {
+			breathAt = scene.t + rnd(1.1, 1.6);
+			soundWaiting(scene);
+		}
 		gathered = Math.min(1, gathered + dt / GATHERING);
 		scene.fov = lerp(scene.fov, 62, Math.min(1, dt * 6));
 		if (chance(60, dt)) {
@@ -195,13 +198,10 @@ final class ChargeHorn implements Marked {
 	}
 
 	private void strike(Scene scene) {
-		int voices = 0;
 		for (int id : struck) {
 			Body mob = scene.body(id);
 			if (mob != null) {
-				if (voices < VOICES && blowsHeard < BLOWS.length) {
-					soundBlow(scene, mob.chest(), voices++ * .05);
-				}
+				soundBlow(scene, mob.chest());
 				Vec3 away = mob.feet().subtract(scene.me().feet());
 				double side = away.x * -ahead.z + away.z * ahead.x > 0 ? 1 : -1;
 				Blows.strike(scene, mob, GOLD, Maths.unit(new Vec3(ahead.x - ahead.z * side * .7, 0, ahead.z + ahead.x * side * .7)));
@@ -209,103 +209,108 @@ final class ChargeHorn implements Marked {
 				scene.shake(.9);
 			}
 		}
-		struck = List.of();
+		struck.clear();
 	}
 
 	// ---- what it sounds like ----
 
 	/**
-	 * The ram paws the ground and snorts, and a deep horn swells. All that grows ends in the moment the horns have closed;
-	 * a small chime tells the player so. If the key stays down, the horn dies away and there is a scrape now and then.
+	 * A heavy beast paws the ground, harder every time, draws breath and snorts, loudest in the moment the horns have closed:
+	 * then it stamps, and for the player themself the horns knock together, bone on bone.
 	 */
 	private void soundGathering(Scene scene) {
-		double loud = scene.own() ? 1 : .5;
-		double swell = Clip.BELL_SWELL.pitch(93);
-		scene.sound(scene.me().chest(), Clip.HORN_DEEP, .36 * loud, Clip.HORN_DEEP.pitch(45));
-		scene.sound(scene.me().chest(), Clip.HORN, .14 * loud, Clip.HORN.pitch(57));
-		whileGathering(scene, .45, () -> scene.sound(scene.me().chest(), Clip.HORN, .16 * loud, Clip.HORN.pitch(64)));
-		whileGathering(scene, .06, () -> scene.sound(scene.me().eye(), Clip.SNORT, .24 * loud, .8));
-		whileGathering(scene, GATHERING - Clip.CHARGING / CHARGED, () -> scene.sound(scene.me().chest(), Clip.CHARGE, .24 * loud, CHARGED));
-		whileGathering(scene, GATHERING - Clip.SWELLING / swell, () -> scene.sound(scene.me().chest(), Clip.BELL_SWELL, .5 * loud, swell));
-		for (int i = 0; i < ROLL.length; i++) {
-			int note = RISING[i];
-			double grown = ROLL[i] * loud;
-			whileGathering(scene, ROLL[i], () -> {
-				scene.sound(scene.me().chest(), Clip.BASS, .42 * grown, Clip.BASS.pitch(45));
-				scene.sound(scene.me().chest(), Clip.HARP, .38 * grown, Clip.HARP.pitch(note));
-			});
-		}
+		double loud = loud(scene);
 		for (int i = 0; i < PAWS.length; i++) {
-			double hard = (i < CLOSING ? .28 + .05 * i : .16) * loud;
-			double pitch = .8 + .05 * (i % CLOSING);
-			whileGathering(scene, PAWS[i], () -> scene.sound(scene.me().floor(), Clip.HOOF, hard, pitch));
-			whileGathering(scene, PAWS[i] + .06, () -> scene.sound(scene.me().floor(), Clip.SAND, hard * 1.2, pitch));
+			double hard = .6 + .15 * i;
+			whileGathering(scene, i == 0 ? 0 : PAWS[i] + rnd(-.04, .04), () -> soundPaw(scene, hard));
 		}
-		if (scene.own()) {
-			whileGathering(scene, GATHERING, () -> {
-				Sounds.inside(Clip.CHIME, .5, Clip.CHIME.pitch(88));
-				Sounds.inside(Clip.GLOCKENSPIEL, .4, Clip.GLOCKENSPIEL.pitch(88));
-			});
-			whileGathering(scene, GATHERING + .07, () -> Sounds.inside(Clip.GLOCKENSPIEL, .5, Clip.GLOCKENSPIEL.pitch(93)));
-		}
-	}
-
-	/** Whatever has grown breaks off. Horns pile up on the plugin's own, over a gallop that gets faster and a rush of air. */
-	private void soundDash(Scene scene) {
-		scene.mute();
-		Vec3 halfway = add(scene.me().chest(), ahead, length / 2);
-		scene.sound(halfway, Clip.RIPTIDE, .32, 1.335);
-		scene.sound(halfway, Clip.FLAP, .34, 1.1);
-		for (int i = 0; i < CHORD.length; i++) {
-			int note = CHORD[i];
-			whileDashing(scene, i * .04, () -> horns.add(scene.sound(halfway, Clip.HORN, .22, Clip.HORN.pitch(note))));
-		}
-		for (int i = 0; i < GALLOP.length; i++) {
-			int note = STEPS[i];
-			double u = i / (GALLOP.length - 1.0);
-			whileDashing(scene, GALLOP[i], () -> {
-				scene.sound(scene.me().floor(), Clip.HOOF, lerp(.24, .38, u), lerp(.9, 1.2, u));
-				scene.sound(scene.me().floor(), Clip.BASS, lerp(.26, .34, u), Clip.BASS.pitch(note));
-			});
-		}
-	}
-
-	/** A heavy blow, and bone and metal on the next note of the chord. */
-	private void soundBlow(Scene scene, Vec3 at, double after) {
-		int note = BLOWS[blowsHeard++];
-		whileDashing(scene, after, () -> {
-			scene.sound(at, Clip.KNOCK, .52, .8);
-			scene.sound(at, Clip.CRIT, .28, 1);
-			scene.sound(at, Clip.VIBRAPHONE, .36, Clip.VIBRAPHONE.pitch(note));
-			scene.sound(at, Clip.XYLOPHONE, .8, Clip.XYLOPHONE.pitch(note + 24));
+		whileGathering(scene, .08, () -> scene.sound(scene.me().eye(), Clip.HORSE_BREATH, .9 * loud, .62));
+		whileGathering(scene, GATHERING - SNORTING, () -> scene.sound(scene.me().eye(), Clip.SNORT, .65 * loud, DEEP));
+		whileGathering(scene, GATHERING, () -> {
+			scene.sound(scene.me().floor(), Clip.RAVAGER_STEP, .6 * loud, .7);
+			if (scene.own()) {
+				Sounds.inside(Clip.BONE, .9, .6);
+			}
 		});
+		whileGathering(scene, GATHERING + .03, () -> scene.sound(scene.me().floor(), Clip.GRAVEL, .5 * loud, .8));
+	}
+
+	/** It breathes heavily for as long as the key stays down, and paws the ground now and then. */
+	private void soundWaiting(Scene scene) {
+		scene.sound(scene.me().eye(), Clip.HORSE_BREATH, rnd(.7, .9) * loud(scene), rnd(.56, .66));
+		if (rnd(0, 1) < .35) {
+			whileGathering(scene, scene.t + rnd(.4, .7), () -> soundPaw(scene, .6));
+		}
+	}
+
+	/** A hoof comes down and scrapes back over the ground. */
+	private void soundPaw(Scene scene, double hard) {
+		double loud = hard * loud(scene);
+		scene.sound(scene.me().floor(), Clip.DRIPSTONE, loud, rnd(.64, .76));
+		whileGathering(scene, scene.t + .04, () -> scene.sound(scene.me().floor(), Clip.GRAVEL, loud, rnd(.60, .70)));
 	}
 
 	/**
-	 * Hooves, a bell and a low D just before the plugin's mace, over it an open chord on the harp. Its third comes with
-	 * the long note of the plugin's horn, and then the other horns answer.
+	 * Its breath breaks off: it roars briefly, leaps off so that the earth flies, and gallops. In the player's own ears the wind
+	 * rises until they land.
+	 */
+	private void soundDash(Scene scene) {
+		scene.mute();
+		Vec3 floor = scene.me().floor();
+		Voice roar = scene.sound(scene.me().eye(), Clip.HOGLIN, .45, .85);
+		scene.later(ROAR, roar::fade);
+		scene.sound(floor, Clip.RAVAGER_STEP, .6, .6);
+		scene.sound(floor, Clip.GRAVEL, .8, .75);
+		scene.sound(scene.me().chest(), Clip.SMASH_AIR, .4, .9);
+		if (scene.own()) {
+			wind = Sounds.inside(Clip.INHALE, 1, Clip.INHALING / DASH);
+		}
+		whileDashing(scene, .10, () -> scene.sound(scene.me().floor(), Clip.HOOF, .45, 1.25));
+		for (int i = 0; i < STEPS.length; i++) {
+			double hard = .35 + .08 * i;
+			whileDashing(scene, STEPS[i], () -> scene.sound(scene.me().floor(), Clip.RAVAGER_STEP, hard, rnd(.78, .92)));
+		}
+	}
+
+	/** Its skull meets a body, and something in there breaks. */
+	private void soundBlow(Scene scene, Vec3 at) {
+		if (scene.t - blowAt < APART) {
+			return;
+		}
+		blowAt = scene.t;
+		scene.sound(at, Clip.RAM, .8, rnd(.65, .75));
+		scene.sound(at, Clip.KNOCK, .4, rnd(.70, .80));
+		scene.sound(at, Clip.HORN_BREAK, .38, rnd(.83, .97));
+	}
+
+	/**
+	 * All its weight comes down and the ground cracks, just before the plugin's mace. Stones and dust fall, fewer and fewer, and
+	 * it blows once more.
 	 */
 	private void soundLanding(Scene scene) {
-		horns.forEach(Voice::fade);
-		Vec3 at = scene.me().chest();
-		scene.sound(at, Clip.HOOF, .42, .6);
-		scene.sound(at, Clip.SAND, .5, .7);
-		scene.sound(at, Clip.BASS, .45, Clip.BASS.pitch(38));
-		scene.sound(at, Clip.BASS, .28, Clip.BASS.pitch(50));
-		scene.sound(at, Clip.BELL, .95, Clip.BELL.pitch(50.2));
-		for (int i = 0; i < LANDING.length; i++) {
-			int note = LANDING[i];
-			scene.cue(i * .03, () -> scene.sound(at, Clip.HARP, .36, Clip.HARP.pitch(note)));
+		Vec3 at = add(scene.me().floor(), ahead, 1.2);
+		scene.sound(at, Clip.RAVAGER_STEP, .75, .5);
+		scene.sound(at, Clip.KNOCK, .75, .5);
+		scene.sound(at, Clip.CRACK, .4, .65);
+		scene.sound(at, Clip.BASALT, 1, .6);
+		scene.cue(.12, () -> scene.sound(at, Clip.SAND, .7, .6));
+		scene.cue(.20, () -> scene.sound(at, Clip.BRUSHED, 1, .7));
+		for (double after = .18; after < FALLING; after += rnd(.07, .17)) {
+			double u = after / FALLING;
+			Vec3 there = at.add(rnd(-2, 2), 0, rnd(-2, 2));
+			scene.cue(after, () -> scene.sound(there, stone(), lerp(1, .4, u), rnd(.8, 1.3)));
 		}
-		scene.cue(.19, () -> {
-			scene.sound(at, Clip.HARP, .40, Clip.HARP.pitch(78));
-			scene.sound(at, Clip.GLOCKENSPIEL, .42, Clip.GLOCKENSPIEL.pitch(90));
-		});
-		double together = Clip.CALLING / Clip.HORN.pitch(FANFARE[0]);
-		for (int note : FANFARE) {
-			double pitch = Clip.HORN.pitch(note);
-			scene.cue(together - Clip.CALLING / pitch, () -> scene.sound(at, Clip.HORN, .22, pitch));
-		}
+		scene.cue(.6, () -> scene.sound(scene.me().eye(), Clip.HORSE_BREATH, 1, .62));
+	}
+
+	private static Clip stone() {
+		double which = rnd(0, 3);
+		return which < 1 ? Clip.DRIPSTONE : which < 2 ? Clip.ROCK : Clip.GRAVEL;
+	}
+
+	/** Somebody else's gathering is not to be heard as loud as one's own. */
+	private static double loud(Scene scene) {
+		return scene.own() ? 1 : .5;
 	}
 
 	/** At this second of the gathering, if it still goes on by then. */

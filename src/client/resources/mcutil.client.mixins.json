@@ -24,6 +24,7 @@
 		"MouseHandlerMixin",
 		"MultiPlayerGameModeMixin",
 		"OverlayMessageAccessor",
+		"SoundManagerMixin",
 		"SpecialModelWrapperMixin",
 		"ThrownTridentRendererMixin",
 		"ToastManagerMixin",
