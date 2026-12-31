@@ -1,0 +1,64 @@
+#!/usr/bin/env python3
+"""Films a boss's appearance in the running game (tools/play), in the room of tools/boss-room.
+
+    tools/boss-film sand_king                     from the doorway, as build/dev/films/sand_king.mp4
+    tools/boss-film sand_king side                from the side: door, side, back or near
+    tools/boss-film sand_king door --rate 10 --sheet     only a sheet of pictures, one a half second
+"""
+import argparse, pathlib, shutil, subprocess, time
+
+root = pathlib.Path(__file__).resolve().parent.parent
+shots, films = root / 'build/dev/shots', root / 'build/dev/films'
+# Name of the mob, its size as in the plugin, what it holds, the helper in EntranceFilms, and how long the scene is.
+BOSSES = {
+    'sand_king': ('husk', 1.4, None, 'sandKing', 7.3),
+    'black_knight': ('wither_skeleton', 1.4, 'netherite_sword', 'blackKnight', 7.4),
+    'pale_tree': ('creaking', 1.6, None, 'paleTree', 6.8),
+}
+VIEWS = {'door': '109.5 -60 117.6 180 2', 'side': '101.8 -60 114.5 -132 2', 'back': '116.5 -60 102 40 4', 'near': '111.5 -60 113 157 -8'}
+
+a = argparse.ArgumentParser()
+a.add_argument('boss', choices=BOSSES)
+a.add_argument('view', nargs='?', default='door', choices=VIEWS)
+a.add_argument('--rate', type=int, default=20)
+a.add_argument('--after', type=float, default=1.2, help='seconds after the boss stands ready')
+a.add_argument('--over', action='store_true', help='then let the room become itself again')
+a.add_argument('--sheet', action='store_true')
+a.add_argument('--scale', type=int, default=1)
+a = a.parse_args()
+
+
+def do(*lines):
+    done = subprocess.run([root / 'tools/play', 'do', *lines], capture_output=True, text=True)
+    if done.returncode or 'FAILED' in done.stdout:
+        raise SystemExit(done.stdout + done.stderr)
+    return done.stdout
+
+
+mob, scale, held, helper, seconds = BOSSES[a.boss]
+hand = f',equipment:{{mainhand:{{id:"minecraft:{held}"}}}}' if held else ''
+name = f'{a.boss}-{a.view}'
+for old in shots.glob(f'{name}-*.png'):
+    old.unlink()
+length = seconds + a.after
+# The game's own particles go by its ticks, which run on in real time: they are slowed down as much as the filming is.
+do('thaw', 'cmd tick rate 20', 'call io.github.mchdf.mcutil.dev.EntranceFilms#over', 'cmd kill @e[type=!player]', 'wait 2600', f'cmd tp @s {VIEWS[a.view]}',
+   f'cmd summon {mob} 109.5 -60 109.5 {{NoAI:1b,Silent:1b,Rotation:[0f,0f],attributes:[{{id:"minecraft:scale",base:{scale}}}]{hand}}}', 'wait 900',
+   f'cmd tick rate {max(1, round(110 / a.rate))}', 'wait 300')
+began = time.time()
+do('freeze', f'call io.github.mchdf.mcutil.dev.EntranceFilms#{helper}', f'film {name} {length} {a.rate}')
+if a.over:
+    do('call io.github.mchdf.mcutil.dev.EntranceFilms#over', f'film {name}-over 2.6 {a.rate}')
+do('cmd tick rate 20', 'thaw')
+took = time.time() - began
+print(f'{length * a.rate / took:.1f} pictures a second, so ticks should run at {20 * length / took:.1f}')
+films.mkdir(exist_ok=True)
+if a.sheet:
+    step = max(1, a.rate // 2)
+    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-start_number', '0', '-i', shots / f'{name}-%03d.png', '-vf',
+                    f"select='not(mod(n,{step}))',scale=640:-1,tile=4x5", '-frames:v', '1', '-fps_mode', 'vfr', films / f'{name}.png'], check=True)
+    print(films / f'{name}.png')
+else:
+    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-framerate', str(a.rate), '-i', shots / f'{name}-%03d.png', '-c:v', 'libx264', '-pix_fmt', 'yuv420p',
+                    '-crf', '20', films / f'{name}.mp4'], check=True)
+    print(films / f'{name}.mp4')

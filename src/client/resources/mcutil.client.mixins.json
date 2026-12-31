@@ -21,6 +21,7 @@
 		"KeyboardInputMixin",
 		"LivingEntityRendererMixin",
 		"MinecraftMixin",
+		"ModelFeatureRendererMixin",
 		"MouseHandlerMixin",
 		"MultiPlayerGameModeMixin",
 		"OverlayMessageAccessor",

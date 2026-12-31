@@ -1,6 +1,7 @@
 package io.github.mchdf.mcutil.client.boss;
 
 import io.github.mchdf.mcutil.client.Session;
+import io.github.mchdf.mcutil.client.entrance.Entrances;
 import io.github.mchdf.mcutil.client.gui.Canvas;
 import io.github.mchdf.mcutil.client.gui.Hud;
 import io.github.mchdf.mcutil.client.gui.View;
@@ -67,7 +68,8 @@ public final class BossHud {
 		if (bar != null && bar.isFor(boss)) {
 			bar.show(boss, now());
 		} else if (!BossBar.dead(boss)) {
-			bar = new BossBar(boss, now());
+			// It comes up when the boss has made its appearance.
+			bar = new BossBar(boss, Math.max(now(), Entrances.barAt() * 1000));
 		}
 		painted = 0;
 	}
@@ -77,7 +79,7 @@ public final class BossHud {
 		if (bar != null && bar.over(now)) {
 			bar = null;
 		}
-		if (bar == null) {
+		if (bar == null || !bar.begun(now)) {
 			return;
 		}
 		if (Math.abs(now - painted) >= FRAME) {
