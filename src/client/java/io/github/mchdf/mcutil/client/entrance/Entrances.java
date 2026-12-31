@@ -67,6 +67,12 @@ public final class Entrances {
 		return barAt;
 	}
 
+	/** How many seconds the scene of a boss is written for, 0 if it has none. */
+	public static double seconds(String id) {
+		Supplier<Entrance> scene = ALL.get(id);
+		return scene == null ? 0 : scene.get().length;
+	}
+
 	private static void hear(Wire.Entrance said) {
 		Supplier<Entrance> scene = said.id() == null ? null : ALL.get(said.id());
 		if (said.id() == null) {

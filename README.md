@@ -48,6 +48,7 @@
   - `hud`, `map`, `info`, `boss`, `gear`, `shop`: 화면별 코드
   - `fx`: 효과를 그리는 엔진 ([docs/effects.md](docs/effects.md))
   - `relic`: 유물 ([docs/relics.md](docs/relics.md))
+  - `entrance`: 보스 등장 장면 ([docs/entrances.md](docs/entrances.md))
 - `src/dev`: 개발용 도구. 빌드 결과물에는 들어가지 않습니다.
 
 `net/Wire.java`는 플러그인의 `mod/Wire.java`와 `package` 줄만 빼고 똑같아야 합니다. 한쪽을 고치면 다른 쪽도 함께 고칩니다.

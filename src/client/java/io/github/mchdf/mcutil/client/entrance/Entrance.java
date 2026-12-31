@@ -4,12 +4,14 @@ import io.github.mchdf.mcutil.client.Session;
 import io.github.mchdf.mcutil.client.fx.Body;
 import io.github.mchdf.mcutil.client.fx.Draw;
 import io.github.mchdf.mcutil.client.fx.Effect;
+import io.github.mchdf.mcutil.client.fx.Light;
 import io.github.mchdf.mcutil.client.fx.Limbs;
 import io.github.mchdf.mcutil.client.fx.Maths;
 import io.github.mchdf.mcutil.client.fx.Post;
 import io.github.mchdf.mcutil.client.fx.Scene;
 import io.github.mchdf.mcutil.client.gui.Hud;
 import io.github.mchdf.mcutil.net.Wire;
+import java.util.Arrays;
 import java.util.function.Consumer;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
@@ -127,26 +129,40 @@ abstract class Entrance implements Effect {
 	 */
 	final void stand(Scene scene, double x, double y, double z, double turn) {
 		put(place.at(x, 0, z), (float) (place.yaw - turn / Maths.RAD));
-		Body body = scene.body(boss());
-		if (y != 0 && body != null) {
-			scene.tumble(body, new Vec3(0, y, 0), UPRIGHT, 1);
+		if (y != 0) {
+			for (int id : bodies) {
+				Body one = scene.body(id);
+				if (one != null) {
+					scene.tumble(one, new Vec3(0, y, 0), UPRIGHT, 1);
+				}
+			}
 		}
 	}
 
 	private void put(Vec3 at, float yaw) {
 		for (int id : bodies) {
 			if (level.getEntity(id) instanceof Entity entity) {
-				entity.setPos(at);
+				if (entity.getVehicle() == null) {
+					entity.setPos(at);
+				}
 				entity.setYRot(yaw);
 				entity.setXRot(0);
 				entity.setYHeadRot(yaw);
 				entity.setYBodyRot(yaw);
+				if (entity.getVehicle() != null) {
+					entity.getVehicle().positionRider(entity);
+				}
 				entity.setOldPosAndRot();
 				if (entity instanceof LivingEntity living) {
 					living.yHeadRotO = living.yBodyRotO = yaw;
 				}
 			}
 		}
+	}
+
+	/** Whoever came along with the boss: a rider, for one. */
+	final int[] others() {
+		return Arrays.copyOfRange(bodies, 1, bodies.length);
 	}
 
 	/** Not a trace of the boss, until the next step. */
@@ -163,7 +179,12 @@ abstract class Entrance implements Effect {
 	}
 
 	final void move(Scene scene, double walked, double stride, Consumer<LivingEntityRenderState> more, Consumer<Limbs> limbs) {
-		scene.pose(boss(), state -> {
+		move(scene, boss(), walked, stride, more, limbs);
+	}
+
+	/** The same for one of the {@link #others}. */
+	final void move(Scene scene, int id, double walked, double stride, Consumer<LivingEntityRenderState> more, Consumer<Limbs> limbs) {
+		scene.pose(id, state -> {
 			state.walkAnimationPos = (float) (walked / STEP * Math.PI / .6662 / Math.max(.5, state.scale));
 			state.walkAnimationSpeed = (float) stride;
 			state.yRot = state.xRot = 0;
@@ -171,6 +192,23 @@ abstract class Entrance implements Effect {
 			state.lightCoords = LightCoordsUtil.max(state.lightCoords, LightCoordsUtil.getLightCoords(level, place.inside(state.x, state.y, state.z)));
 			more.accept(state);
 		}, limbs);
+	}
+
+	/**
+	 * Lets one see the boss however dark the room is: a light before it that falls on nothing much but the boss, and its
+	 * outline in the same colour.
+	 */
+	final void shine(Scene scene, Draw d, Light c, double lamp, double rim) {
+		Body body = scene.body(boss());
+		if (body == null || t >= length + after) {
+			return;
+		}
+		if (lamp > 0) {
+			d.lamp(body.feet().add(place.way(0, body.height() * .8, 1.9)), 3.6, c.times(lamp));
+		}
+		if (rim > 0) {
+			d.aura(boss(), c.fade(rim), 0, .15);
+		}
 	}
 
 	/** Crumbs of a block, flying {@code spread} blocks a second into all directions and {@code drift} on top of that. */

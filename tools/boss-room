@@ -2,6 +2,7 @@
 # tools/play do world; tools/play do < tools/boss-room
 cmd gamerule send_command_feedback false
 cmd gamemode adventure
+cmd gamerule spawn_mobs false
 cmd time set midnight
 cmd tp @s 109.5 -60 117 180 0
 cmd kill @e[type=!player]
@@ -18,9 +19,12 @@ cmd clone 101 -53 101 117 -53 101 101 -53 105
 cmd clone 101 -53 101 117 -53 101 101 -53 109
 cmd clone 101 -53 101 117 -53 101 101 -53 113
 cmd clone 101 -53 101 117 -53 101 101 -53 117
-# Once more, because the game takes no notice of the first light in walls that new.
+# Once more, because the game takes no notice of the first light in walls that new, and leaves the sky's light in the room.
 wait 2500
-cmd fill 100 -53 100 118 -53 118 stone_bricks
+cmd fill 100 -60 100 118 -53 109 stone_bricks
+cmd fill 100 -60 110 118 -53 118 stone_bricks
+wait 900
+cmd fill 100 -60 100 118 -54 118 air
 wait 600
 cmd setblock 101 -53 101 sea_lantern
 cmd setblock 105 -53 101 sea_lantern

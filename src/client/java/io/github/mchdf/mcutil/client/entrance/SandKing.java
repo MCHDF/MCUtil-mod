@@ -33,8 +33,8 @@ final class SandKing extends Entrance {
 	private static final BlockState CARVED = Blocks.CHISELED_SANDSTONE.defaultBlockState();
 	private static final BlockState GOLD = Blocks.GOLD_BLOCK.defaultBlockState();
 	private static final BlockState BLACK = Blocks.CONCRETE.pick(DyeColor.BLACK).defaultBlockState();
-	private static final Light DUST = Light.of(0xE2C68C, .55);
-	private static final Light HAZE = Light.of(0xC9A566, .42);
+	private static final Light DUST = Light.of(0xE2C68C, .15);
+	private static final Light HAZE = Light.of(0xC9A566, .13);
 	private static final Light EYES = Light.of(0xFFC24A, 4);
 
 	private static final double RISE = .7;
@@ -99,7 +99,7 @@ final class SandKing extends Entrance {
 			if (step != steps && t < HALT) {
 				steps = step;
 				Vec3 foot = place.at(step % 2 == 0 ? .25 : -.25, .05, -far + walked + .3);
-				s.burst(foot, 9, Burst.of(DUST).kind(Burst.Kind.SMOKE).speed(1.6).up(.5).life(.9).size(.34).drag(3).gravity(0).dark(.55));
+				s.burst(foot, 9, Burst.of(DUST).kind(Burst.Kind.SMOKE).speed(1.6).up(.5).life(.9).size(.34).drag(3).gravity(0).dark(.8));
 				crumbs(SAND, foot, 7, .2, 1.4, new Vec3(0, 1.2, 0));
 				s.sound(foot, Clip.SAND, .55, rnd(.55, .7));
 				s.sound(foot, Clip.GOLEM_STEP, .30, rnd(.6, .7));
@@ -132,8 +132,8 @@ final class SandKing extends Entrance {
 			limbs.to("left_arm", .12 - swing * stride * .9, 0, -.10, free);
 			limbs.to("right_arm", -.92, -.72, 0, crossed);
 			limbs.to("left_arm", -1.05, .72, 0, crossed);
-			limbs.to("right_arm", -2.75, 0, .30, up);
-			limbs.to("left_arm", -2.75, 0, -.30, up);
+			limbs.to("right_arm", -2.9, 0, -.28, up);
+			limbs.to("left_arm", -2.9, 0, .28, up);
 			limbs.to("right_arm", -.75, .15, 0, down);
 			limbs.to("left_arm", -.75, -.15, 0, down);
 			limbs.turn("head", .42 * head - .30 * up + .38 * down, 0, 0);
@@ -180,7 +180,7 @@ final class SandKing extends Entrance {
 		if (during(RISE, RISEN)) {
 			for (int i = Maths.count(38, dt); i > 0; i--) {
 				Vec3 rim = place.at(rnd(-1.4, 1.4), .1, coffin() + rnd(.3, 1.1));
-				s.burst(rim, 1, Burst.of(DUST).kind(Burst.Kind.SMOKE).speed(.8).up(1.1).life(1.1).size(.42).drag(2).gravity(0).dark(.6));
+				s.burst(rim, 1, Burst.of(DUST).kind(Burst.Kind.SMOKE).speed(.8).up(1.1).life(1.1).size(.42).drag(2).gravity(0).dark(.8));
 				crumbs(SAND, rim, 2, .3, 1.2, new Vec3(0, 2.2, 0));
 			}
 			if (Maths.chance(9, dt)) {
@@ -195,11 +195,11 @@ final class SandKing extends Entrance {
 		s.sound(at, Clip.ROCK, .9, .5);
 		s.cue(.12, () -> s.sound(at, Clip.POT, .6, .5));
 		s.shake(.5);
-		s.wave(at, 4.5, HAZE.times(2)).life(.7).bend(.03);
+		s.wave(at, 4.5, EYES.times(.10)).life(.7).bend(.03);
 		for (double z = -1.3; z <= 1.4; z += .45) {
 			Vec3 p = place.at(0, .15, coffin() + 2.4 + z);
 			crumbs(CARVED, p, 14, .7, 2.4, new Vec3(0, 2, 0));
-			s.burst(p, 9, Burst.of(DUST).kind(Burst.Kind.SMOKE).speed(3.2).up(.5).from(.4).life(1.5).size(.6).drag(3).gravity(0).dark(.6));
+			s.burst(p, 9, Burst.of(DUST).kind(Burst.Kind.SMOKE).speed(3.2).up(.5).from(.4).life(1.5).size(.6).drag(3).gravity(0).dark(.8));
 		}
 	}
 
@@ -210,11 +210,11 @@ final class SandKing extends Entrance {
 		s.cue(.1, () -> s.sound(at, Clip.SAND, .9, .5));
 		s.cue(.35, () -> s.sound(at, Clip.GRAVEL, .5, .6));
 		s.shake(.9);
-		s.wave(at, 11, EYES.times(.35)).life(.9).bend(.05).crack(3.2);
+		s.wave(at, 11, EYES.times(.16)).life(.9).bend(.05).crack(3.2);
 		for (int i = 0; i < 64; i++) {
 			double h = i / 64.0 * Maths.TAU;
 			Vec3 way = new Vec3(Math.cos(h), .10, Math.sin(h));
-			s.burst(at.add(way.x * .8, .2, way.z * .8), 2, Burst.of(DUST, HAZE).kind(Burst.Kind.SMOKE).towards(way, .12).speed(rnd(7, 12)).life(1.5).size(.7).drag(1.8).gravity(0).dark(.55));
+			s.burst(at.add(way.x * .8, .2, way.z * .8), 2, Burst.of(DUST, HAZE).kind(Burst.Kind.SMOKE).towards(way, .12).speed(rnd(7, 12)).life(1.5).size(.7).drag(1.8).gravity(0).dark(.8));
 		}
 		crumbs(SAND, at, 60, .8, 5, new Vec3(0, 3, 0));
 	}
@@ -233,12 +233,13 @@ final class SandKing extends Entrance {
 			}
 			d.glow(at, 2.6, EYES.times(.12).fade(glow), 0);
 		}
+		shine(s, d, EYES, .055 * ramp(t, DOWN, WALK) * (1 - ramp(t, length, length + 1.5)), 0);
 		eyes(s, d);
 		// Haze that creeps along the floor.
 		for (int i = 0; i < 16; i++) {
 			double life = (t * .22 + hash(i * 1.9)) % 1;
 			Vec3 at = place.at(lerp(place.left, place.rightWall, (hash(i * 2.3) + t * .035) % 1), .35 + hash(i) * .5, lerp(place.back, place.front, hash(i * 4.1)));
-			d.smoke(at, 1.7, HAZE.fade(.20 * k * Math.sin(life * Math.PI)), .45, .4, i * 3.3);
+			d.smoke(at, 1.7, HAZE.fade(.5 * k * Math.sin(life * Math.PI)), .45, .4, i * 3.3);
 		}
 	}
 
@@ -251,9 +252,9 @@ final class SandKing extends Entrance {
 		double big = body.height() / 1.95;
 		double nod = t < WALK ? 1 - way(DOWN + .15, WALK) : 0;
 		for (int i = -1; i <= 1; i += 2) {
-			Vec3 eye = body.feet().add(place.way(i * .125 * big, (1.68 - nod * .08) * big, .27 * big));
-			d.glow(eye, .10 + .04 * ease(k), EYES.fade(k), 1);
-			d.glow(eye, .32, EYES.times(.25).fade(k), 0);
+			Vec3 eye = body.feet().add(place.way(i * .125 * big, (1.755 - nod * .09) * big, .27 * big));
+			d.glow(eye, .06 + .03 * ease(k), EYES.fade(k), 1);
+			d.glow(eye, .22, EYES.times(.18).fade(k), 0);
 		}
 	}
 

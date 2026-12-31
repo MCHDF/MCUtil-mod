@@ -37,8 +37,11 @@ final class BlackKnight extends Entrance {
 	private static final BlockState PATH = Blocks.CONCRETE.pick(DyeColor.GRAY).defaultBlockState();
 	private static final BlockState DARK = Blocks.CONCRETE.pick(DyeColor.BLACK).defaultBlockState();
 	private static final BlockState BARS = Blocks.IRON_BARS.defaultBlockState().setValue(BlockStateProperties.EAST, true).setValue(BlockStateProperties.WEST, true);
+	private static final BlockState BEAM = Blocks.POLISHED_BLACKSTONE.defaultBlockState();
 	private static final BlockState FIRE = Blocks.SOUL_FIRE.defaultBlockState();
 	private static final BlockState COALS = Blocks.SOUL_SOIL.defaultBlockState();
+	private static final BlockState CLOTH = Blocks.WOOL.pick(DyeColor.RED).defaultBlockState();
+	private static final BlockState SHADE = Blocks.WOOL.pick(DyeColor.BLACK).defaultBlockState();
 	private static final Light SOUL = Light.of(0x4FE6EA, 2.6);
 	private static final Light PALE = Light.of(0xB8FBFF, 4);
 	private static final Light SPARKS = Light.of(0xFFB45A, 4);
@@ -189,7 +192,7 @@ final class BlackKnight extends Entrance {
 		s.sound(at, Clip.EXPLOSION, .3, .5);
 		s.cue(.08, () -> s.sound(at, Clip.FLAME, .6, .5));
 		s.shake(.9);
-		s.wave(at, 11, SOUL.times(.8)).life(.9).bend(.05).crack(3.4);
+		s.wave(at, 11, SOUL.times(.32)).life(.9).bend(.05).crack(3.4);
 		s.burst(at, 70, Burst.of(SOUL, PALE).speed(7).up(2).life(.9).size(.05).gravity(7));
 		for (int i = 0; i < 52; i++) {
 			double h = i / 52.0 * Maths.TAU;
@@ -201,8 +204,8 @@ final class BlackKnight extends Entrance {
 	@Override
 	public void draw(Scene s, Draw d, Post post) {
 		double dusk = ramp(t, .1, 1.1) * (1 - ramp(t, STRIKE, length + after));
-		post.tint(.55, .64, .80, dusk * .85);
-		post.vignette(Light.rgb(.004, .010, .018), dusk * .55);
+		post.tint(.74, .84, 1.0, dusk * .8);
+		post.vignette(Light.rgb(.004, .010, .018), dusk * .35);
 		double flare = 1 + 1.6 * ramp(t, STRIKE, STRIKE + .05) * (1 - ramp(t, STRIKE + .1, STRIKE + .9));
 		double end = 1 - ramp(t, length, length + after);
 		for (int i = 0; i < FIRES; i++) {
@@ -214,11 +217,13 @@ final class BlackKnight extends Entrance {
 			for (int side = -1; side <= 1; side += 2) {
 				Vec3 fire = place.at(side < 0 ? place.left + .8 : place.rightWall - .8, 1.9, fireZ(i));
 				double waver = .85 + .3 * noise(t * 7 + i * 5 + side);
-				d.lamp(fire, 6.5, SOUL.times(.55 * k * waver * flare * burst));
+				d.lamp(fire, 8, SOUL.times(.50 * k * waver * flare * burst));
 				d.glow(fire, 1.3 * burst, SOUL.times(.22).fade(k * waver), 0);
 			}
 		}
 		gateLight(d);
+		double seen = ramp(t, WALK - .1, WALK + .8) * (1 - ramp(t, length, length + 1.6));
+		shine(s, d, SOUL, .55 * seen, .022 * seen);
 		eyes(s, d);
 	}
 
@@ -255,6 +260,7 @@ final class BlackKnight extends Entrance {
 	@Override
 	void build(Things things, double t, double there) {
 		gate(things, t, there);
+		banners(things, t, there);
 		for (int i = 0; i < FIRES; i++) {
 			double k = ease(ramp(t, lit(i) - .65, lit(i) - .05)) * there;
 			if (k <= 0) {
@@ -269,6 +275,26 @@ final class BlackKnight extends Entrance {
 				if (t > lit(i)) {
 					double high = ease(ramp(t, lit(i), lit(i) + .2)) * (1.05 + .10 * Math.sin(t * 9 + i * 3 + side));
 					things.bright(FIRE, new Matrix4d(m).translate(0, 1.45, 0), .85, high, .85);
+				}
+			}
+		}
+	}
+
+	/** Torn red cloths with a black stripe, falling open between the pillars of both side walls one after another. */
+	private void banners(Things things, double t, double there) {
+		for (int i = 0; i < FIRES - 1; i++) {
+			double k = ease(ramp(t, lit(i) + .2, lit(i) + .75)) * there;
+			if (k <= 0) {
+				continue;
+			}
+			double z = (fireZ(i) + fireZ(i + 1)) / 2;
+			for (int side = -1; side <= 1; side += 2) {
+				Matrix4d m = place.frame(side < 0 ? place.left + .09 : place.rightWall - .09, 6.3, z).rotateY(-side * Math.PI / 2)
+						.rotateX(.03 + .02 * Math.sin(t * 1.3 + i * 2 + side));
+				things.block(BEAM, new Matrix4d(m).translate(0, 0, .03), 1.9, .14, .16);
+				for (int strip = -2; strip <= 2; strip++) {
+					double long_ = (3.5 - Math.abs(strip) * .28 - hash(i * 5 + strip * 2.3 + side) * .5) * k;
+					things.block(strip == 0 ? SHADE : CLOTH, new Matrix4d(m).translate(strip * .32, -long_, 0), .32, long_, .05);
 				}
 			}
 		}

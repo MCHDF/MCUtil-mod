@@ -1,10 +1,13 @@
 package io.github.mchdf.mcutil.dev;
 
 import io.github.mchdf.mcutil.client.Session;
+import io.github.mchdf.mcutil.client.entrance.Entrances;
 import io.github.mchdf.mcutil.client.gui.Hud;
 import io.github.mchdf.mcutil.net.Wire;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.stream.StreamSupport;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.Entity;
@@ -15,29 +18,32 @@ import net.minecraft.world.entity.Mob;
  * mob, the boss, as {@code tools/boss-film} puts it there.
  */
 final class EntranceFilms {
+	private static final Map<String, String> NAMES = Map.ofEntries(Map.entry("bog_archer", "늪의 사수"), Map.entry("sand_king", "모래 무덤 왕"),
+			Map.entry("slime_lord", "끈적 군주"), Map.entry("gale_caster", "회오리 술사"), Map.entry("swamp_witch", "늪지 마녀"),
+			Map.entry("frost_hunter", "서리 사냥꾼"), Map.entry("raid_chief", "약탈단 두목"), Map.entry("fang_priest", "송곳니 대사제"),
+			Map.entry("bastion_champion", "성채 투사"), Map.entry("flame_watcher", "화염 감시자"), Map.entry("black_knight", "검은 성의 기사"),
+			Map.entry("pale_tree", "창백한 고목"), Map.entry("deep_warden", "심연의 파수꾼"));
+	private static final List<String> ABYSS = List.of("black_knight", "pale_tree", "deep_warden");
+
 	private EntranceFilms() {
 	}
 
-	private static String play(String id, String name, double seconds, boolean abyss) {
+	/** Plays the scene of a boss, by its id. */
+	static String play(String id) {
 		List<Integer> bodies = StreamSupport.stream(Minecraft.getInstance().level.entitiesForRendering().spliterator(), false)
-				.filter(entity -> entity instanceof Mob).map(Entity::getId).toList();
+				.filter(entity -> entity instanceof Mob && Math.hypot(entity.getX() - 109.5, entity.getZ() - 109.5) < .8 && entity.getY() > -61 && entity.getY() < -52)
+				.sorted(Comparator.comparing(Entity::isPassenger)).map(Entity::getId).toList();
+		boolean abyss = ABYSS.contains(id);
 		Session.accept(new Wire.Boss(null, null, null, 0, 0, 0, 0, List.of(), false, false, false, -1, -1, 0, List.of(), false));
-		Session.accept(new Wire.Entrance(id, bodies, 0, seconds, 109.5, -60, 109.5, 0, 1, 99, -61, 99, 21, 9));
-		Session.accept(new Wire.Boss(id, name, "INTRO", 600, 600, 1, abyss ? 4 : 2, abyss ? List.of(.75, .5, .25) : List.of(.5), false, false, false,
+		Session.accept(new Wire.Entrance(id, bodies, 0, Entrances.seconds(id), 109.5, -60, 109.5, 0, 1, 99, -61, 99, 21, 9));
+		Session.accept(new Wire.Boss(id, NAMES.get(id), "INTRO", 600, 600, 1, abyss ? 4 : 2, abyss ? List.of(.75, .5, .25) : List.of(.5), false, false, false,
 				-1, 0, 0, List.of(), false));
 		return String.format(Locale.ROOT, "playing from %.3f", Hud.now());
 	}
 
-	static String sandKing() {
-		return play("sand_king", "모래 무덤 왕", 7.3, false);
-	}
-
-	static String blackKnight() {
-		return play("black_knight", "검은 성의 기사", 7.4, true);
-	}
-
-	static String paleTree() {
-		return play("pale_tree", "창백한 고목", 6.8, true);
+	/** How long that scene is. */
+	static String seconds(String id) {
+		return "seconds " + Entrances.seconds(id);
 	}
 
 	/** The boss is dead and the room becomes itself again. */

@@ -30,12 +30,11 @@ final class PaleTree extends Entrance {
 	private static final BlockState MOSS = Blocks.PALE_MOSS_BLOCK.defaultBlockState();
 	private static final BlockState WOOD = Blocks.PALE_OAK_WOOD.defaultBlockState();
 	private static final BlockState LOG = Blocks.PALE_OAK_LOG.defaultBlockState();
-	private static final BlockState BARE = Blocks.STRIPPED_PALE_OAK_WOOD.defaultBlockState();
 	private static final BlockState LEAVES = Blocks.PALE_OAK_LEAVES.defaultBlockState();
 	private static final BlockState HANGING = Blocks.PALE_HANGING_MOSS.defaultBlockState();
 	private static final BlockState FLOWER = Blocks.OPEN_EYEBLOSSOM.defaultBlockState();
 	private static final Light EYES = Light.of(0xFF8A1F, 4.5);
-	private static final Light MIST = Light.of(0xAEB4B0, .42);
+	private static final Light MIST = Light.of(0xAEB4B0, .12);
 	private static final Light NIGHT = Light.rgb(.004, .004, .005);
 
 	/** When it is dark, and where it stands from then on: right, ahead, turned, and how it holds itself. */
@@ -67,12 +66,16 @@ final class PaleTree extends Entrance {
 		terrain.turn(cell -> {
 			double vein = Math.abs(noise(cell.x() * .32 + 20) + noise(cell.z() * .32 + 60) - 1 + (cell.n() - .5) * .12);
 			if (cell.floor()) {
-				return vein < .075 ? WOOD : cell.n() < .93 ? MOSS : BARE;
+				return vein < .075 ? WOOD : MOSS;
 			}
 			if (cell.ceiling()) {
 				return cell.n() < .6 ? MOSS : WOOD;
 			}
-			return cell.row() < 1 + cell.n() * 2.2 || cell.row() > 6 - cell.n() * 1.5 ? MOSS : cell.n() < .8 ? WOOD : BARE;
+			// Trunk beside trunk, overgrown from below and above.
+			double along = Math.round(cell.z() < place.back || cell.z() > place.front ? cell.x() + 60 : cell.z() + 20 * Math.signum(cell.x()));
+			double trunk = hash(along * 1.73);
+			boolean moss = cell.row() < 1 + cell.n() * 2 || cell.row() > 6 - cell.n() * 1.6;
+			return moss || trunk < .42 ? MOSS : LOG;
 		}, cell -> {
 			double edge = Math.min(Math.min(cell.x() - place.left, place.rightWall - cell.x()), Math.min(cell.z() - place.back, place.front - cell.z()));
 			return (cell.floor() ? Math.max(0, edge) * .17 : cell.ceiling() ? .5 + Math.max(0, edge) * .12 : cell.row() * .12) + cell.other(1) * .45;
@@ -127,7 +130,7 @@ final class PaleTree extends Entrance {
 		s.cue(.16, () -> s.sound(at, Clip.CREAKING_TWITCH, .45 + i * .12, rnd(.65, .8)));
 		s.later(.12, () -> {
 			crumbs(WOOD, at, 14, .5, 1.6, new Vec3(0, -.5, 0));
-			s.burst(place.at(stops[i].x, .3, stops[i].z), 8, Burst.of(MIST).kind(Burst.Kind.SMOKE).speed(1.2).life(1.4).size(.7).drag(2).gravity(0).dark(.35));
+			s.burst(place.at(stops[i].x, .3, stops[i].z), 8, Burst.of(MIST).kind(Burst.Kind.SMOKE).speed(1.2).life(1.4).size(.7).drag(2).gravity(0).dark(.75));
 		});
 	}
 
@@ -186,13 +189,13 @@ final class PaleTree extends Entrance {
 		s.sound(place.at(0, 3, 0), Clip.CREAKING, .9, .5);
 		s.cue(.12, () -> s.sound(at, Clip.LEAVES, .9, .5));
 		s.shake(.8);
-		s.wave(at, 11, EYES.times(.28)).life(.9).bend(.045).crack(3.6);
+		s.wave(at, 11, EYES.times(.15)).life(.9).bend(.045).crack(3.6);
 		crumbs(LEAVES, place.at(0, 2.6, 0), 70, .7, 4.5, new Vec3(0, 1.5, 0));
 		crumbs(WOOD, place.at(0, 1.5, 0), 30, .6, 4, new Vec3(0, 2, 0));
 		for (int i = 0; i < 48; i++) {
 			double h = i / 48.0 * Maths.TAU;
 			Vec3 way = new Vec3(Math.cos(h), .10, Math.sin(h));
-			s.burst(at.add(way.x * .7, .2, way.z * .7), 2, Burst.of(MIST).kind(Burst.Kind.SMOKE).towards(way, .12).speed(rnd(6, 10)).life(1.5).size(.75).drag(2).gravity(0).dark(.4));
+			s.burst(at.add(way.x * .7, .2, way.z * .7), 2, Burst.of(MIST).kind(Burst.Kind.SMOKE).towards(way, .12).speed(rnd(6, 10)).life(1.5).size(.75).drag(2).gravity(0).dark(.75));
 		}
 		s.burst(place.at(0, 3, .4), 40, Burst.of(EYES).speed(5).life(.9).size(.04).gravity(3));
 	}
@@ -210,15 +213,18 @@ final class PaleTree extends Entrance {
 	public void draw(Scene s, Draw d, Post post) {
 		double k = ramp(t, .2, 1.6) * (1 - ramp(t, BURST + .3, length + after));
 		double flicker = noise(t * 13) > .72 && t > 1.2 && t < stops[3].when ? .25 : 0;
-		post.grey(k * .55);
-		post.tint(.66, .68, .72, k * (.75 + flicker));
-		post.vignette(NIGHT, k * .6);
+		post.grey(k * .30);
+		post.tint(1.30, 1.33, 1.42, k * .8 * (1 - flicker * 3));
+		post.tint(.62, .64, .70, k * flicker * 3);
+		post.vignette(NIGHT, k * .26);
 		post.flash(NIGHT, night() * .97);
 		for (int i = 0; i < 22; i++) {
 			double life = (t * .16 + hash(i * 1.3)) % 1;
 			Vec3 at = place.at(lerp(place.left, place.rightWall, hash(i * 2.9)), .4 + hash(i) * .6, lerp(place.back, place.front, (hash(i * 3.7) + t * .02) % 1));
-			d.smoke(at, 1.9, MIST.fade(.24 * k * Math.sin(life * Math.PI)), .45, .3, i * 4.1);
+			d.smoke(at, 1.9, MIST.fade(.6 * k * Math.sin(life * Math.PI)), .45, .3, i * 4.1);
 		}
+		double seen = t < stops[0].when ? 0 : 1 - ramp(t, length, length + 1.6);
+		shine(s, d, MIST, 2.4 * seen, 0);
 		eyes(s, d);
 	}
 
@@ -231,7 +237,7 @@ final class PaleTree extends Entrance {
 		double k = (1 - ramp(t, length - .2, length + .7)) * (.75 + .25 * noise(t * 9)) * (1 + 1.2 * ramp(t, BURST - .05, BURST) * (1 - ramp(t, BURST, BURST + .5)));
 		double big = body.height() / 2.7;
 		Vec3 at = body.feet().add(0, 2.25 * big, 0).add(body.ahead().scale(.42 * big));
-		d.glow(at, .9 * big, EYES.times(.10).fade(k), 0);
+		d.glow(at, .55 * big, EYES.times(.08).fade(k), 0);
 		d.lamp(at, 5, EYES.times(.22 * k));
 	}
 
@@ -288,7 +294,7 @@ final class PaleTree extends Entrance {
 			if (i > 1 && grown >= 1) {
 				double out = ease(ramp(k, i / (double) parts, 1));
 				Matrix4d branch = new Matrix4d(at).rotateY(hash(seed + i * 5.9) * 6.28).rotateZ(.95 + hash(seed + i) * .4);
-				things.block(BARE, branch, .20, (1.0 + hash(seed * 1.9 + i)) * out, .20);
+				things.block(WOOD, branch, .20, (1.0 + hash(seed * 1.9 + i)) * out, .20);
 			}
 		}
 		double leaves = ramp(k, .8, 1);
