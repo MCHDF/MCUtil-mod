@@ -30,6 +30,9 @@ final class PaleTree extends Entrance {
 	private static final BlockState MOSS = Blocks.PALE_MOSS_BLOCK.defaultBlockState();
 	private static final BlockState WOOD = Blocks.PALE_OAK_WOOD.defaultBlockState();
 	private static final BlockState LOG = Blocks.PALE_OAK_LOG.defaultBlockState();
+	private static final BlockState ASH = Blocks.DEAD_FIRE_CORAL_BLOCK.defaultBlockState();
+	private static final BlockState DUST = Blocks.DEAD_BRAIN_CORAL_BLOCK.defaultBlockState();
+	private static final BlockState STONE = Blocks.ANDESITE.defaultBlockState();
 	private static final BlockState LEAVES = Blocks.PALE_OAK_LEAVES.defaultBlockState();
 	private static final BlockState HANGING = Blocks.PALE_HANGING_MOSS.defaultBlockState();
 	private static final BlockState FLOWER = Blocks.OPEN_EYEBLOSSOM.defaultBlockState();
@@ -66,7 +69,9 @@ final class PaleTree extends Entrance {
 		terrain.turn(cell -> {
 			double vein = Math.abs(noise(cell.x() * .32 + 20) + noise(cell.z() * .32 + 60) - 1 + (cell.n() - .5) * .12);
 			if (cell.floor()) {
-				return vein < .075 ? WOOD : MOSS;
+				// No moss out in the room: there it is what hurts, once a heart has been broken.
+				double edge = Math.min(Math.min(cell.x() - place.left, place.rightWall - cell.x()), Math.min(cell.z() - place.back, place.front - cell.z()));
+				return vein < .075 ? WOOD : edge + cell.other(4) < 2.2 ? MOSS : cell.n() < .6 ? ASH : cell.n() < .85 ? DUST : STONE;
 			}
 			if (cell.ceiling()) {
 				return cell.n() < .6 ? MOSS : WOOD;

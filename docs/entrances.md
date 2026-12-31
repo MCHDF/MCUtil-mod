@@ -29,6 +29,7 @@ Everything here is shown by the mod alone. The plugin decides which way, how lon
 | 모래 무덤 왕 | `sand_king` | 7.3 | out of the ground in a coffin; the lid falls, the king walks out |
 | 검은 성의 기사 | `black_knight` | 7.4 | through a gate that opens in the far wall, dragging its sword |
 | 창백한 고목 | `pale_tree` | 6.8 | nearer each time the lights go out |
+| 심연의 파수꾼 | `deep_warden` | 8.0 | digs itself out of the floor to the beat of a heart, takes two steps and roars |
 
 Without the message a boss stands there from the start, as before.
 
@@ -54,6 +55,9 @@ final class SandKing extends Entrance {
 - **Terrain** only turns whole solid blocks into whole solid blocks without light, that are neither slippery, slow nor
   bouncy (no ice, slime, honey, soul sand, mud, magma): the server knows nothing of it, and nobody may stumble. Another
   block throws at once. Lamps stay. No red and no lime on the floor: in those colours the plugin marks danger and safety.
+  Nor may the floor out in the room be made of what the fight itself lays there to hurt (`puddle` and `tempBlock` in the
+  plugin's `Boss…`): sand for the king, black powder for the knight, pale moss for the tree, sculk for the warden, moss for
+  the archer, slime for the witch, blue ice for the hunter. Along the walls it may.
 - **Things** cannot be touched either. What stays during the fight stands along the walls, in the corners or hangs from
   the ceiling. Whatever is in the way of the players has to be gone when the boss stands ready. `there` goes from 1 to 0
   when the room turns back: multiply sizes and heights with it.

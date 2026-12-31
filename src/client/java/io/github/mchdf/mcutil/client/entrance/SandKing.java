@@ -64,7 +64,8 @@ final class SandKing extends Entrance {
 			double patch = noise(cell.x() * .45 + 40) * .5 + noise(cell.z() * .45 + 90) * .5 + (cell.n() - .5) * .35;
 			if (cell.floor()) {
 				double edge = Math.min(Math.min(cell.x() - place.left, place.rightWall - cell.x()), Math.min(cell.z() - place.back, place.front - cell.z()));
-				return Math.abs(cell.x()) < 1.6 && edge > 1 ? cell.n() < .82 ? CUT : SMOOTH : edge < 1.4 || patch > .56 ? SAND : cell.n() < .5 ? SMOOTH : STONE;
+				// Sand only at the edge: out in the room it is what the king's storms leave behind, and that hurts.
+				return Math.abs(cell.x()) < 1.6 && edge > 1 ? cell.n() < .82 ? CUT : SMOOTH : edge < 1.4 ? SAND : patch > .5 ? STONE : SMOOTH;
 			}
 			if (cell.ceiling()) {
 				return cell.n() < .75 ? STONE : CUT;

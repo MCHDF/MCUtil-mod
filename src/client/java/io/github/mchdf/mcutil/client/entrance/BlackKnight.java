@@ -32,7 +32,9 @@ final class BlackKnight extends Entrance {
 	private static final BlockState SMOOTH = Blocks.POLISHED_BLACKSTONE.defaultBlockState();
 	private static final BlockState CARVED = Blocks.CHISELED_POLISHED_BLACKSTONE.defaultBlockState();
 	private static final BlockState TILES = Blocks.DEEPSLATE_TILES.defaultBlockState();
-	private static final BlockState BROKEN = Blocks.CRACKED_DEEPSLATE_TILES.defaultBlockState();
+	/** Light enough that the black trail of its charge can be seen on them. */
+	private static final BlockState FLAG = Blocks.POLISHED_DEEPSLATE.defaultBlockState();
+	private static final BlockState WORN = Blocks.COBBLED_DEEPSLATE.defaultBlockState();
 	private static final BlockState PILLAR = Blocks.POLISHED_BASALT.defaultBlockState();
 	private static final BlockState PATH = Blocks.CONCRETE.pick(DyeColor.GRAY).defaultBlockState();
 	private static final BlockState DARK = Blocks.CONCRETE.pick(DyeColor.BLACK).defaultBlockState();
@@ -67,7 +69,7 @@ final class BlackKnight extends Entrance {
 	void terrain() {
 		terrain.turn(cell -> {
 			if (cell.floor()) {
-				return Math.abs(cell.x()) < 1.1 ? PATH : Math.abs(cell.x()) < 2.1 ? SMOOTH : noise(cell.x() * .6 + 30) + noise(cell.z() * .6 + 70) + cell.n() * .5 > 1.6 ? BROKEN : TILES;
+				return Math.abs(cell.x()) < 1.1 ? PATH : Math.abs(cell.x()) < 2.1 ? SMOOTH : noise(cell.x() * .6 + 30) + noise(cell.z() * .6 + 70) + cell.n() * .5 > 1.6 ? WORN : FLAG;
 			}
 			if (cell.ceiling()) {
 				return TILES;
