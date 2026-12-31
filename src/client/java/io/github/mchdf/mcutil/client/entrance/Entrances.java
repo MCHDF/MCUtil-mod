@@ -32,6 +32,7 @@ public final class Entrances {
 		ALL.put("sand_king", SandKing::new);
 		ALL.put("gale_caster", GaleCaster::new);
 		ALL.put("frost_hunter", FrostHunter::new);
+		ALL.put("flame_watcher", FlameWatcher::new);
 		ALL.put("black_knight", BlackKnight::new);
 		ALL.put("pale_tree", PaleTree::new);
 	}

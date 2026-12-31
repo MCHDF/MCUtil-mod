@@ -27,6 +27,11 @@ public final class Poses {
 		WANTED.put(entity, new Wish(state, limbs));
 	}
 
+	/** Whether an effect moves this mob as it wants just now. */
+	public static boolean wanted(int entity) {
+		return WANTED.containsKey(entity);
+	}
+
 	/** Notes how a mob about to be drawn moves. */
 	public static void note(int entity, LivingEntityRenderState state) {
 		Wish wish = WANTED.get(entity);
