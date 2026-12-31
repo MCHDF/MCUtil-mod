@@ -79,7 +79,7 @@ void main() {
     } else {
         c = picture(s);
     }
-    c += texture(Bloom, mix(s, v, inside)).rgb * .62;
+    c += texture(Bloom, mix(s, v, inside)).rgb * .62 * Away.y;
     c = c * hole + extra;
 
     float g = dot(c, vec3(.25, .6, .15)), edge = length(z * vec2(.72, 1.05));
@@ -102,6 +102,7 @@ void main() {
     c = mix(c, c * Tint.rgb, Tint.a);
     c = mix(c, Vignette.rgb, smoothstep(.28, .95, edge) * Vignette.a);
     c = mix(c, Flash.rgb, Flash.a);
+    c *= 1. - Away.z * smoothstep(.45, 1.05, edge);
     c *= 1. - tunnel * smoothstep(.20, .60, edge);
     fragColor = vec4(toScreen(c) + (hash(v * 917. + Time) - .5) / 255., 1.);
 }

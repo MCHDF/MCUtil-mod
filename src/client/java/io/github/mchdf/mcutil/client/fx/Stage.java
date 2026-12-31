@@ -80,10 +80,10 @@ public final class Stage {
 	private final float[] cues = new float[8];
 	private double time;
 	// Only while a shader pack draws the world. Its depth, as it is and so that something can be compared with it.
-	private Targets.@Nullable Target packDepth;
-	private Targets.@Nullable Target depth;
-	private Targets.@Nullable Target far;
-	private Targets.@Nullable Target farDepth;
+	private @Nullable Target packDepth;
+	private @Nullable Target depth;
+	private @Nullable Target far;
+	private @Nullable Target farDepth;
 
 	private Stage() {
 	}
@@ -388,10 +388,10 @@ public final class Stage {
 	private void keepDepth(RenderTarget main) {
 		if (depth == null || depth.texture().getWidth(0) != main.width || depth.texture().getHeight(0) != main.height) {
 			rest();
-			packDepth = Targets.Target.of("stage's shader pack's depth", GpuFormat.D32_FLOAT, main.width, main.height);
-			depth = Targets.Target.of("stage depth", GpuFormat.D32_FLOAT, main.width, main.height);
-			far = Targets.Target.of("beyond", GpuFormat.RGBA8_UNORM, main.width, main.height);
-			farDepth = Targets.Target.of("beyond depth", GpuFormat.D32_FLOAT, main.width, main.height);
+			packDepth = Target.of("stage's shader pack's depth", GpuFormat.D32_FLOAT, main.width, main.height);
+			depth = Target.of("stage depth", GpuFormat.D32_FLOAT, main.width, main.height);
+			far = Target.of("beyond", GpuFormat.RGBA8_UNORM, main.width, main.height);
+			farDepth = Target.of("beyond depth", GpuFormat.D32_FLOAT, main.width, main.height);
 		}
 		RenderSystem.getDevice().createCommandEncoder().copyTextureToTexture(main.getDepthTexture(), packDepth.texture(), 0, 0, 0, 0, 0, main.width, main.height);
 	}
@@ -422,7 +422,7 @@ public final class Stage {
 	}
 
 	private void rest() {
-		for (Targets.Target target : new Targets.Target[] {packDepth, depth, far, farDepth}) {
+		for (Target target : new Target[] {packDepth, depth, far, farDepth}) {
 			if (target != null) {
 				target.close();
 			}

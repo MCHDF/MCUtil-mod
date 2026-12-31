@@ -36,6 +36,7 @@ public final class Post {
 	double ice;
 	double chroma;
 	double slow;
+	double edges;
 	boolean kept;
 	boolean rushing;
 	double cut;
@@ -51,7 +52,7 @@ public final class Post {
 		scans.clear();
 		scanLight = tearLight = tint = vignette = flash = hand = shine = Light.NONE;
 		hole = tear = OFF;
-		grey = speed = rewind = veins = ice = chroma = slow = cut = 0;
+		grey = speed = rewind = veins = ice = chroma = slow = edges = cut = 0;
 		kept = rushing = false;
 	}
 
@@ -181,6 +182,11 @@ public final class Post {
 	/** Lets the picture swim as under water. */
 	public void slow(double k) {
 		slow = more(slow, k * .6);
+	}
+
+	/** Darkens the picture towards its edges, {@code k} of it in the corners. */
+	public void edges(double k) {
+		edges = more(edges, k);
 	}
 
 	/** Says that the player is being carried along quickly; with 흔들림 제거 the edges of the picture close in meanwhile. */

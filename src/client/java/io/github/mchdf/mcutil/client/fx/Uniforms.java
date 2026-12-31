@@ -33,13 +33,14 @@ final class Uniforms {
 		ring.rotate();
 	}
 
-	void write(Frame frame, int width, int height, double time, double tunnel) {
+	/** @param realm whether the picture is put together by a {@link Realm}, with the bloom in it already */
+	void write(Frame frame, int width, int height, double time, double tunnel, boolean realm) {
 		try (GpuBufferSlice.MappedView view = ring.currentBuffer().map(false, true)) {
-			write(view.data(), frame, width, height, time, tunnel);
+			write(view.data(), frame, width, height, time, tunnel, realm);
 		}
 	}
 
-	private static void write(ByteBuffer to, Frame frame, int width, int height, double time, double tunnel) {
+	private static void write(ByteBuffer to, Frame frame, int width, int height, double time, double tunnel, boolean realm) {
 		Sight sight = frame.sight;
 		Post post = frame.post;
 		Std140Builder out = Std140Builder.intoBuffer(to);
@@ -73,7 +74,7 @@ final class Uniforms {
 		put(out, post.flash);
 		out.putVec4((float) post.grey, (float) post.speed, (float) post.rewind, (float) post.veins);
 		out.putVec4((float) post.ice, (float) post.chroma, (float) post.slow, (float) tunnel);
-		out.putVec4((float) post.holeAway, 0, 0, 0);
+		out.putVec4((float) post.holeAway, realm ? 0 : 1, (float) post.edges, 0);
 	}
 
 	private static void three(Std140Builder out, List<float[]> rows) {

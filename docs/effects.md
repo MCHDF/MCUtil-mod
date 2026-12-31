@@ -239,5 +239,13 @@ have broken open (`entrances.md`). It needs no light of its own, so it takes par
 over the finished picture instead, against the copied depth (`Stage.late`). What does not move is put down once and kept
 (`inkAnew`, `holesAnew`); it is made on the processor, and a room has some two thousand sides.
 
+`Realm` is a whole other place that is to be seen where a room is (`Effects.realm`), for as long as the effect goes on that it
+belongs to; there is one at most, and 공허의 여왕 has it (`queen.md`). It is painted into a picture of its own before the game
+draws anything, and that is laid under the world with its depth: whoever stands in the room stands before it or behind its
+pillars, and the walls of the room, a hair's breadth behind it, are hidden by it. Its light joins that of the effects at the end,
+so that both bloom together, and then the realm puts the picture together itself in place of `merge`. In the light of such a
+place nobody is lit by the lamps of the world, nor do the edges of the picture grow dark with it (`Realm.shines`). Under a
+shader pack nothing of it is laid under the world, only over the finished picture, wherever nothing stands before it.
+
 `Uniforms` and `include/frame.glsl` list the same fields in the same order; change both. No texture is read while it is drawn
 into, and depths are compared in the shader, with the projection's own numbers, so that both Vulkan and OpenGL can do it.
