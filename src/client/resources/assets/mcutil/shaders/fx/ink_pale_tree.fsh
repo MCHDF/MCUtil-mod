@@ -79,8 +79,8 @@ Ink onFloor(vec2 p) {
             // Early wood is lost in the dark, a few years stand out.
             float strong = step(.60, tone), there = step(.18 + .16 * (1. - strong), part + m * .5);
             float on = line(d, min(PIXEL * (strong > .5 ? 2.1 : 1.1), .55 / y.y)) * there;
-            lay(ink, on, (strong > .5 ? BONE : SILVER * (.72 + .8 * tone)) * (.80 + .36 * hash(floor(p / PIXEL) + 3.)), 1.);
-            shine(ink, on * (strong > .5 ? .075 : .03) * (1. + 7. * fresh), ACCENT);
+            lay(ink, on, (strong > .5 ? BONE * .84 : SILVER * (.62 + .7 * tone)) * (.80 + .36 * hash(floor(p / PIXEL) + 3.)), 1.);
+            shine(ink, on * (strong > .5 ? .05 : .02) * (1. + 7. * fresh), ACCENT);
                     } else {
             // Scales of bark.
             float s = fract(r * 2.4 + noise(vec2(atan(p.x, -p.y) * 9., 3.)) * 2.);

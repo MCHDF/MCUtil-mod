@@ -96,7 +96,7 @@ final class PaleTree extends Entrance {
 			return (cell.floor() ? Math.max(0, edge) * .17 : cell.ceiling() ? .5 + Math.max(0, edge) * .12 : cell.row() * .12) + cell.other(1) * .45;
 		});
 		// Cracks run through the bark from the corner where it is going to stand first.
-		inlay = new Inlay("pale_tree", terrain, .6, 9, stops[0].x, stops[0].z);
+		inlay = new Inlay("pale_tree", terrain, .5, 13, stops[0].x, stops[0].z);
 		forest = new PaleForest(place);
 		breach = new Breach("pale_tree", PaleForest.LOOK, terrain, place);
 		breach.cut(2.9, this::stays, this::goes);
@@ -119,7 +119,7 @@ final class PaleTree extends Entrance {
 		}
 		double trunk = trunk(face.cell());
 		double n = hash(face.u() * 2.3 + face.side() * 9.7);
-		return face.v() < (trunk < .42 ? 1 + 1.2 * n : 1.2 + 4.4 * n * n * n * n);
+		return face.v() < (trunk < .42 ? 1 + 1.2 * n : 1.2 + 3.6 * n * n * n * n);
 	}
 
 	/** Most of it goes while nobody can see anything, the last of it when the tree turns out to be none. */

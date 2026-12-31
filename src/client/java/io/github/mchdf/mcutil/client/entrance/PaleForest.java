@@ -32,7 +32,7 @@ import org.jspecify.annotations.Nullable;
  */
 final class PaleForest {
 	/** The light of the moon, which stands low behind the boss. */
-	static final Look LOOK = Look.of(new Vec3(.205, .42, -.90), 0xE6EADB, .46, 0x707B7A, 0x3A4140);
+	static final Look LOOK = Look.of(new Vec3(.33, .36, -.87), 0xE6EADB, .46, 0x707B7A, 0x3A4140);
 
 	private static final BlockState WOOD = Blocks.PALE_OAK_WOOD.defaultBlockState();
 	private static final BlockState LOG = Blocks.PALE_OAK_LOG.defaultBlockState();
@@ -52,7 +52,7 @@ final class PaleForest {
 	/** Trunks: where, how thick, how high. */
 	private static final double[][] GIANTS = {{-16.8, -12.5, 3.0, 46}, {19.5, -15.5, 3.2, 48}, {-20.5, 6, 2.7, 44}, {20.5, 5, 2.9, 46}, {-10.5, -32, 3.0, 46}, {-15.5, 21.5, 2.8, 45},
 			{14.5, 22, 2.7, 46}, {31, -30, 2.6, 44}};
-	private static final double[][] CROOKED = {{5.2, -25, 13}, {-17.5, -23, 9}, {17, -24, 11}, {-14, 13, 9}, {14.5, 13.5, 10}, {1.5, 18.5, 9}, {-26, -4, 12}, {27, -5, 11}, {-3, -17.5, 7}, {-25, 16, 10},
+	private static final double[][] CROOKED = {{8.2, -24, 13}, {-17.5, -23, 9}, {25, -20, 11}, {-14, 13, 9}, {14.5, 13.5, 10}, {1.5, 18.5, 9}, {-26, -4, 12}, {27, -5, 11}, {-3, -17.5, 7}, {-25, 16, 10},
 			{25, 15, 9}};
 	private static final double[][] MIDDLE = {{-24, -40}, {-9, -50}, {40, -34}, {-40, -14}, {-41, 12}, {42, 9}, {32, 34}, {-28, 38}, {4, 46}};
 
@@ -133,7 +133,7 @@ final class PaleForest {
 		all.add(faded(fallen), grid(0, 0, 0, 1));
 		// Finer blocks for the thin ones.
 		for (int i = 0; i < CROOKED.length; i++) {
-			all.add(faded(crooked(CROOKED[i][2] * 2, i * 7 + 3, i > 0)), new Matrix4d().translate(x(CROOKED[i][0]), 0, z(CROOKED[i][1])).scale(.5));
+			all.add(faded(crooked(CROOKED[i][2] * 2, i * 7 + 6, i > 0)), new Matrix4d().translate(x(CROOKED[i][0]), 0, z(CROOKED[i][1])).scale(.5));
 		}
 		// Larger blocks farther away, and only three different trees, turned and turned again.
 		Mesh[] far = new Mesh[3];
@@ -148,7 +148,7 @@ final class PaleForest {
 		for (int i = 0; i < 12; i++) {
 			double a = (i + hash(i * 5.1) * .6) / 12 * TAU;
 			double r = 58 + 22 * hash(i * 2.9);
-			if (a > 2.62 && a < 3.20) {
+			if (a > 2.5 && a < 3.05) {
 				// Nothing large before the moon.
 				continue;
 			}
@@ -204,7 +204,7 @@ final class PaleForest {
 
 	/** Bark, with moss creeping up it from the ground. */
 	private static Voxels.Fill bark(double seed) {
-		return (x, y, z) -> y < 5 * noise(x * .45 + z * .38 + seed) - .5 || hash(x * 3.17 + y * 7.31 + z * 5.77 + seed) < .02 ? MOSS : WOOD;
+		return (x, y, z) -> y < 5 * noise(x * .45 + z * .38 + seed) - .5 ? MOSS : WOOD;
 	}
 
 	/** Upright and in ridges, which spread at the foot. */
@@ -281,8 +281,11 @@ final class PaleForest {
 	/** A long split in the bark towards the room, with resin standing deep in it. */
 	private static void resin(Voxels to, double x, double z, double wide, int seed) {
 		double yaw = Math.atan2(-x, -z);
-		for (int y = 4; y < 11; y++) {
-			double side = (noise(y * .35 + seed) - .5) * 2;
+		for (int y = 4; y < 13; y++) {
+			double side = (noise(y * .8 + seed) - .5) * 4.4;
+			if (hash(y * 3.7 + seed) < .25) {
+				continue;
+			}
 			// From outside to the first bark that is met: that comes off.
 			for (double far = wide * 2.4; far > 0; far -= .3) {
 				int bx = (int) Math.round(x + Math.sin(yaw) * far + Math.cos(yaw) * side);
@@ -444,7 +447,7 @@ final class PaleForest {
 		one.box(-1, 12, 0, 1, 15, 2, wood);
 		one.limb(-1, 15, 1, -3.4, 19, .4, .62, .58, wood).limb(-2.4, 17, .6, -5, 18, 1.6, .58, .55, wood).limb(1, 15, 1, 2.6, 20, .8, .62, .58, wood).limb(1.8, 17.5, .8, 4.4, 19, -.6, .58, .55, wood);
 		one.set(-1, 14, 2, RESIN).set(1, 14, 2, RESIN).set(0, 13, 2, null);
-		return one.shine(RESIN, 1.15).mesh();
+		return faded(one).shine(RESIN, 1.15).mesh();
 	}
 
 	private static Mesh eyes() {

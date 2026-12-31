@@ -3,7 +3,7 @@
 // A forest without end in a pale night: a moon far too large hangs low behind the trees, torn clouds above, and row after row
 // of trunks that are only shadows in the mist.
 
-const vec3 MOON = vec3(.2050, .3090, -.9287);
+const vec3 MOON = vec3(.3311, .2504, -.9097);
 
 float toMoon(vec3 way) {
     return acos(clamp(dot(way, MOON), -1., 1.));
@@ -12,9 +12,9 @@ float toMoon(vec3 way) {
 // The mist itself: what everything far away turns into.
 vec3 mist(vec3 way) {
     float up = way.y, near = exp(-toMoon(way) * 1.9);
-    vec3 c = mix(vec3(.480, .520, .515), vec3(.175, .195, .215), smoothstep(-.02, .90, up));
-    c = mix(c, vec3(.385, .412, .402), smoothstep(.02, -.30, up));
-    return c + vec3(.34, .35, .32) * near * near + vec3(.10, .105, .10) * near;
+    vec3 c = mix(vec3(.545, .585, .578), vec3(.235, .260, .280), smoothstep(-.02, .90, up));
+    c = mix(c, vec3(.440, .470, .460), smoothstep(.02, -.30, up));
+    return c + vec3(.29, .30, .27) * near * near + vec3(.10, .105, .10) * near;
 }
 
 // How much of the direction one row of trees hides: `many` of them all round, `high` where they are lost in the mist.
@@ -88,7 +88,10 @@ vec4 air(vec3 way, float far, vec3 at) {
     float low = max(at.y, -1.), top = max(Eye.y, -1.), high = 2.4, dy = low - top;
     float lies = abs(dy) < .05 ? exp(-low / high) : high * (exp(-top / high) - exp(-low / high)) / dy;
     float drift = cloud(vec3(at.x * .13 + T * .07, at.y * .22, at.z * .13 - T * .04));
-    float k = max(0., far - 9.) * .0125 + far * .050 * lies * (.45 + 1.1 * drift);
+    float k = max(0., far - 9.) * .0125 + max(0., far - 5.) * .055 * lies * (.45 + 1.1 * drift);
+    // None of it comes in over the stumps of the walls.
+    vec2 past = max(Room.xy - at.xz, at.xz - Room.zw);
+    k *= smoothstep(.9, 5., max(max(past.x, past.y), at.y - State.x));
     // And what is high up is lost in it.
     float above = smoothstep(15., 46., at.y + (drift - .5) * 9.);
     return vec4(mist(way) * mix(1., .97, above), 1. - exp(-k) * (1. - above));
