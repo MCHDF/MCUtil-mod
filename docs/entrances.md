@@ -29,6 +29,9 @@ Everything here is shown by the mod alone. The plugin decides which way, how lon
 | Boss | id | Seconds | It comes |
 |---|---|---|---|
 | 모래 무덤 왕 | `sand_king` | 7.3 | out of the ground in a coffin; the lid falls, the king walks out |
+| 회오리 술사 | `gale_caster` | 6.5 | out of a whirlwind that has torn blocks out of the walls; it leaps and lands in a blast of wind |
+| 서리 사냥꾼 | `frost_hunter` | 7.3 | frozen in a block of ice that a blizzard leaves behind; it bursts, the hunter walks out and looses one arrow |
+| 화염 감시자 | `flame_watcher` | 6.8 | put together out of its rods, which shoot out of the corners one by one; its eyes open, everything stops, and the flames burst |
 | 검은 성의 기사 | `black_knight` | 7.4 | through a gate that opens in the far wall, dragging its sword |
 | 창백한 고목 | `pale_tree` | 6.8 | nearer each time the lights go out |
 | 심연의 파수꾼 | `deep_warden` | 8.0 | digs itself out of the floor to the beat of a heart, takes two steps and roars |
