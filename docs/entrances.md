@@ -87,6 +87,56 @@ final class SandKing extends Entrance {
   scales, no chords. `Clip` has the names.
 - It ends in a gesture of its own (a slam, a strike, a scream) about half a second before `length`.
 
+## Lines in floor, walls and ceiling
+
+From the bosses of the middle zone on, a light runs through the room and leaves lines behind: splendid ones on the floor, a
+few on the walls and the ceiling. A scene makes them in `terrain()`:
+
+```java
+inlay = new Inlay("gale_caster", terrain, BURST - .05, 11, 0, 0); // when it sets out, how many blocks a second, from where
+```
+
+What they look like is the boss's own `shaders/fx/ink_<boss>.fsh`: `Ink inlay(vec2 p, int side)` says for every place, in
+pixels as large as those of the blocks, which metal is let in there and what shines by itself. `include/inlay.glsl` has
+everything for it: `inset` for a line in its groove, `lay`, `shine`, shapes (`ring`, `star`, `ngon`, `box`, `seg`), `fold`
+for whatever repeats round the middle, `runes`, `edge` and `corner` for borders along the walls. A new boss's name goes into
+`Pipelines.INKED`.
+
+- The light starts where and when the scene has a reason for it: the burst of the whirlwind carves the rose into the floor,
+  the fires of the castle come out of the gate together with it.
+- `cues` hands eight numbers to the shaders in every picture. The last two mean the same everywhere: a wave of light that
+  runs through the lines, how far it has come and how strong it is. Use it for the strike at the end.
+- Lines stay for the whole fight and must not outshine it: no red and no lime on the floor here either, and after the
+  scene nothing on the floor glows much more than .3 over a large area. What the fight lays on the floor covers them by
+  itself, because lines lie only on what the scene has made of the room.
+
+## Walls that come apart
+
+In the deepest zone a room does not end at its walls: at the moment that suits the boss they come apart and show a space that
+has been hidden behind them. `BlackKnight` is the example.
+
+```java
+breach = new Breach("black_knight", LOOK, terrain, place);
+breach.cut(3.3, this::stays, piece -> STRIKE + …); // slabs so many blocks wide; what never goes; when each one goes
+breach.flight(BlackKnight::fall);                  // where a slab is so many seconds after it broke loose
+breach.scenery(this::castle);                      // what is built out there, once, away from the game's own thread
+```
+
+- The world's blocks stay, unseen. Nobody can walk out, the room's light does not change, and there is nothing to put
+  back. So the lowest row always stays, and the frames of the doorways; let a jagged rest of one to three blocks stand, or
+  people run against nothing. Close to a hole there is a faint glimmer in the air (`pane` in `inlay.glsl`).
+- `Stage` paints what lies beyond before the game draws its blocks and then lays a lid without colour over the hole, so
+  that everything in the room stands before it. Whoever is outside sees the room whole.
+- `Voxels` is a grid of blocks that are nowhere in the world: `box`, `limb`, `set`, `shine`, `dye`. `Scenery.add` puts it
+  anywhere, in any size; `lamp` lights it up once and for all. Far things are built in blocks two or three metres large.
+  Some 25,000 sides in all are fine.
+- `far` draws what moves out there, with `stage.blocks`.
+- `include/beyond_<boss>.glsl` has the sky (`sky`) and the mist (`air`) of that space. The names go into `Pipelines.OPENED`.
+- A room that was lit by its ceiling keeps that light. Make the space brighter than seems right: it is behind a HUD and a
+  bar, and things in it should stand dark against a lighter sky.
+- When the room turns back the slabs fly home by themselves.
+- With a shader pack all this is drawn over its finished picture (`Stage.late`).
+
 ## Looking at it
 
 ```

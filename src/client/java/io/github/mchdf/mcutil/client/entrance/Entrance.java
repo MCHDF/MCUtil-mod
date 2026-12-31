@@ -1,6 +1,7 @@
 package io.github.mchdf.mcutil.client.entrance;
 
 import io.github.mchdf.mcutil.client.Session;
+import io.github.mchdf.mcutil.client.Settings;
 import io.github.mchdf.mcutil.client.fx.Body;
 import io.github.mchdf.mcutil.client.fx.Draw;
 import io.github.mchdf.mcutil.client.fx.Effect;
@@ -9,7 +10,9 @@ import io.github.mchdf.mcutil.client.fx.Limbs;
 import io.github.mchdf.mcutil.client.fx.Maths;
 import io.github.mchdf.mcutil.client.fx.Post;
 import io.github.mchdf.mcutil.client.fx.Scene;
+import io.github.mchdf.mcutil.client.fx.Stage;
 import io.github.mchdf.mcutil.client.gui.Hud;
+import io.github.mchdf.mcutil.client.sound.Clip;
 import io.github.mchdf.mcutil.net.Wire;
 import java.util.Arrays;
 import java.util.function.Consumer;
@@ -24,6 +27,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
+import org.jspecify.annotations.Nullable;
 
 /**
  * How one boss makes its appearance: what the room turns into, and how the boss gets to where the fight begins. Everything is
@@ -46,6 +50,9 @@ abstract class Entrance implements Effect {
 	final double after;
 	Place place;
 	Terrain terrain;
+	/** Lines let into the room, and walls that come apart; a scene that wants them makes them in {@link #terrain}. */
+	@Nullable Inlay inlay;
+	@Nullable Breach breach;
 	/** Whether it is the boss's stronger form; its body may not be known yet when the scene begins. */
 	boolean awakened;
 	private int[] bodies;
@@ -92,6 +99,30 @@ abstract class Entrance implements Effect {
 	 * the room becomes itself again.
 	 */
 	void build(Things things, double t, double there) {
+	}
+
+	/** What moves in the space behind the walls, in every picture from when they come apart; {@code t} and {@code there} as in {@link #build}. */
+	void far(Stage stage, double t, double there) {
+	}
+
+	/** Eight numbers for the shaders of this boss, such as how strongly its heart beats just now. */
+	void cues(double[] cues, double t) {
+	}
+
+	/** A slab of wall or ceiling breaks loose: dust, crumbs and the sound of it. */
+	void broke(Scene scene, Breach.Piece piece) {
+		Vec3 at = place.at(piece.middle.x, piece.middle.y, piece.middle.z);
+		scene.sound(at, piece.n < .5 ? Clip.ROCK : Clip.BASALT, Maths.rnd(.45, .65), Maths.rnd(.45, .6));
+		if (piece.faces.size() > 9) {
+			scene.sound(at, Clip.HEAVY_CORE, .35, Maths.rnd(.5, .6));
+		}
+		scene.shake(.12);
+		for (Face face : piece.faces) {
+			if (face.cell().other(12) < .5) {
+				Vec3 spot = place.at(face.cell().x() + face.out().x * .7, face.cell().y() + face.out().y * .7, face.cell().z() + face.out().z * .7);
+				crumbs(terrain.into(face.cell()), spot, 3, .4, 1.2, place.way(face.out().x, face.out().y, face.out().z));
+			}
+		}
 	}
 
 	// ---- what it can use ----
@@ -253,6 +284,24 @@ abstract class Entrance implements Effect {
 
 	// ---- for Entrances ----
 
+	/** Lines, holes and what is to be seen through them. */
+	final void stage(Stage stage, double there) {
+		double t = time();
+		double[] cues = new double[8];
+		cues(cues, t);
+		stage.room(place.left, place.back, place.rightWall, place.front, place.top);
+		stage.moment(t, there, breach == null ? 0 : breach.open(t), Settings.calm(), cues);
+		if (inlay != null) {
+			inlay.draw(stage, breach, t);
+		}
+		if (breach != null) {
+			breach.draw(stage, t, there);
+			if (breach.open(t) > 0) {
+				far(stage, t, there);
+			}
+		}
+	}
+
 	@Override
 	public final boolean step(Scene scene, double dt) {
 		before = t;
@@ -263,6 +312,9 @@ abstract class Entrance implements Effect {
 		}
 		if (t < length && fighting()) {
 			t = length;
+		}
+		if (breach != null) {
+			breach.broken(before, t).forEach(piece -> broke(scene, piece));
 		}
 		if (t < length) {
 			play(scene, (t - before));

@@ -11,9 +11,12 @@ import io.github.mchdf.mcutil.client.fx.Body;
 import io.github.mchdf.mcutil.client.fx.Burst;
 import io.github.mchdf.mcutil.client.fx.Draw;
 import io.github.mchdf.mcutil.client.fx.Light;
+import io.github.mchdf.mcutil.client.fx.Look;
 import io.github.mchdf.mcutil.client.fx.Maths;
 import io.github.mchdf.mcutil.client.fx.Post;
 import io.github.mchdf.mcutil.client.fx.Scene;
+import io.github.mchdf.mcutil.client.fx.Scenery;
+import io.github.mchdf.mcutil.client.fx.Voxels;
 import io.github.mchdf.mcutil.client.sound.Clip;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.level.block.Blocks;
@@ -24,7 +27,8 @@ import org.joml.Matrix4d;
 
 /**
  * 검은 성의 기사: the room turns into the hall of a black castle. Soul fires light up one after another towards the party, a
- * portcullis goes up in the far wall, and out of the darkness behind it the knight walks, dragging its sword.
+ * portcullis goes up in the far wall, and out of the darkness behind it the knight walks, dragging its sword. The blow it
+ * strikes at the end brings down walls and roof: the hall stands high up in the ruins of its castle, under a black sun.
  */
 final class BlackKnight extends Entrance {
 	private static final BlockState BRICKS = Blocks.POLISHED_BLACKSTONE_BRICKS.defaultBlockState();
@@ -59,6 +63,11 @@ final class BlackKnight extends Entrance {
 	private static final int HIGH = 5;
 	private static final int FIRES = 4;
 
+	/** The light of the black sun, which stands behind the gate. */
+	private static final Look LOOK = Look.of(new Vec3(0, .40, -.92), 0x9FE4EC, .55, 0x8496A2, 0x323E48);
+	private static final BlockState PANES = Blocks.PRISMARINE.defaultBlockState();
+	private static final int GLASS = 0x8CD8FF;
+
 	private int steps;
 
 	BlackKnight() {
@@ -79,6 +88,218 @@ final class BlackKnight extends Entrance {
 			int k = Math.floorMod((int) Math.round(along), 4);
 			return k == 2 ? PILLAR : cell.row() == 0 ? SMOOTH : cell.n() < .22 ? CRACKED : BRICKS;
 		}, cell -> (cell.z() - place.back) / 8.5 + Math.abs(cell.x()) * .03 + cell.other(1) * .3 + (cell.wall() ? cell.row() * .05 : cell.ceiling() ? .3 : 0));
+		// The lines come out of the gate towards the party, as the fires do.
+		inlay = new Inlay("black_knight", terrain, .7, 8.5, 0, place.back + 1);
+		breach = new Breach("black_knight", LOOK, terrain, place);
+		breach.cut(3.3, this::stays, piece -> STRIKE + .05 + piece.middle.distanceTo(new Vec3(0, 0, 1.5)) / 21 + piece.n * .3);
+		breach.flight(BlackKnight::fall);
+		breach.scenery(this::castle);
+	}
+
+	/** What the blow leaves standing: the gate and the stumps of the pillars, with a jagged rest of the wall between them. */
+	private boolean stays(Face face) {
+		if (!face.wall()) {
+			return false;
+		}
+		if (face.side() == Face.BACK && Math.abs(face.u()) < WIDE + 1.6) {
+			return face.v() < HIGH + 1.3 - Math.max(0, Math.abs(face.u()) - WIDE) * .4;
+		}
+		double seed = face.side() * 17.3;
+		boolean pillar = Math.floorMod((int) Math.round(face.u()), 4) == 2;
+		return face.v() < (pillar ? 1.4 + hash(face.u() * 3.1 + seed) * 4.4 : 1 + 1.5 * noise(face.u() * .8 + seed));
+	}
+
+	/** Walls lean over outwards and go down, the roof is thrown up; a few slabs stay in the air under the sun. */
+	private static void fall(Breach.Piece piece, double u, Breach.Pose pose) {
+		double v = Math.max(0, u - .12);
+		double jolt = ease(ramp(u, 0, .16)) * .22;
+		if (piece.other(3) < (piece.ceiling() ? .3 : .12)) {
+			double far = 1 - Math.exp(-v * .9);
+			Vec3 way = piece.ceiling() ? new Vec3(piece.middle.x * .9, 9 + piece.other(4) * 9, piece.middle.z * .9 - 4) : piece.out.scale(-(5 + piece.other(4) * 8)).add(0, 2 + piece.other(5) * 4, 0);
+			pose.go(way, far);
+			pose.go(piece.out, -jolt);
+			pose.y += Math.sin(u * .45 + piece.n * 9) * .3 * Math.min(1, v);
+			double spin = far * 1.1 + u * .025;
+			pose.turnX = (piece.other(6) - .5) * 2.6 * spin;
+			pose.turnY = (piece.other(7) - .5) * 1.8 * spin;
+			pose.turnZ = (piece.other(8) - .5) * 2.6 * spin;
+			return;
+		}
+		pose.go(piece.out, -jolt);
+		if (piece.ceiling()) {
+			pose.y += (7 + piece.other(4) * 5) * v - 1.2 * v * v;
+			pose.x += piece.middle.x * .35 * v;
+			pose.z += piece.middle.z * .35 * v;
+		} else {
+			pose.go(piece.out, -(1.2 + piece.other(4) * 2.2) * v);
+			pose.y += (.4 + piece.other(5)) * v - 6.5 * v * v;
+		}
+		double lean = piece.ceiling() ? v * (1 + piece.other(9)) : v * (.7 + piece.other(9) * .9);
+		pose.turnX = piece.ceiling() ? (piece.other(6) - .5) * 3 * lean : -piece.out.z * lean;
+		pose.turnZ = piece.ceiling() ? (piece.other(8) - .5) * 3 * lean : piece.out.x * lean;
+		pose.turnY = (piece.other(7) - .5) * lean * .6;
+		pose.gone = ramp(v, piece.ceiling() ? 1.5 : 1.7, 2.9);
+	}
+
+	// ---- the castle ----
+
+	private static BlockState stone(int x, int y, int z) {
+		double n = hash(x * 3.17 + y * 7.31 + z * 5.77);
+		return n < .14 ? CRACKED : n < .2 ? WORN : BRICKS;
+	}
+
+	private static BlockState slate(int x, int y, int z) {
+		return hash(x * 3.17 + y * 7.31 + z * 5.77) < .2 ? WORN : TILES;
+	}
+
+	/** Puts what is built with whole numbers onto the blocks of the room. */
+	private static Matrix4d onGrid(double x, double y, double z, double size) {
+		return new Matrix4d().translate(x - .5, y, z - .5).scale(size);
+	}
+
+	private void castle(Scenery all) {
+		int right = (int) Math.round(place.rightWall + 1);
+		int left = (int) Math.round(place.left - 1);
+		int back = (int) Math.round(place.back - 1);
+		int front = (int) Math.round(place.front + 1);
+		// The floor of a hall far wider than the room has been, broken off all round; this is only where the pillars stand.
+		Voxels floor = new Voxels();
+		floor.box(left - 17, -4, back - 26, right + 17, -1, front + 22, (x, y, z) -> {
+			if (x > left && x < right && z > back && z < front) {
+				return null;
+			}
+			double out = Math.max(Math.max(left - x, x - right), Math.max((back - z) * .62, (z - front) * .75));
+			double edge = 11 + 5 * noise(x * .31 + z * .17 + 40) - 4.5 * noise(x * .11 - z * .27 + 9);
+			boolean hole = noise(x * .35 + 7) * noise(z * .35 + 90) > .42;
+			return out > edge + y * 1.6 || hole ? null : y < -1 ? slate(x, y, z) : (Math.floorMod(x, 4) == 2 || Math.floorMod(z, 4) == 2) ? SMOOTH : hash(x * 1.3 + z * 7.7) < .2 ? WORN : FLAG;
+		});
+		all.add(floor, onGrid(0, 0, 0, 1));
+		// Two rows of pillars on either side, the arches between them mostly fallen.
+		Voxels nave = new Voxels();
+		for (int side = -1; side <= 1; side += 2) {
+			for (int row = 0; row < 2; row++) {
+				int x = side < 0 ? left - 5 - row * 9 : right + 5 + row * 9;
+				double before = 0;
+				for (int i = -4; i <= 4; i++) {
+					int z = i * 7;
+					double n = hash(i * 4.7 + side * 9.1 + row * 3.3);
+					int high = n < .25 ? 4 + (int) (n * 20) : 14 + row * 5 + (int) (hash(n * 77) * 5);
+					pillar(nave, x, z, high, n);
+					if (before > 12 && high > 12) {
+						arch(nave, x, z - 7, z, 11 + row * 5, n > .55);
+					}
+					before = high;
+					if (row == 0 && high > 12) {
+						// A bowl of fire, as inside.
+						nave.box(x - side * 2, 6, z, x - side * 2, 6, z, CARVED).set(x - side * 2, 7, z, COALS).set(x - side * 2, 8, z, FIRE);
+						all.lamp(new Vec3(x - side * 2.5, 8.6, z), 0x46DDE4, .9, 9);
+					}
+				}
+			}
+		}
+		all.add(nave, onGrid(0, 0, 0, 1));
+		// The way from the gate to the keep, a bridge with a piece missing.
+		Voxels bridge = new Voxels();
+		bridge.box(-3, -3, back - 58, 3, 0, back - 1, (x, y, z) -> {
+			int far = back - z;
+			boolean gap = far > 27 + 2 * noise(x * .9) && far < 35 - 2 * noise(x * .7 + 5);
+			if (gap || y == 0 && Math.abs(x) < 3 || y < -1 && Math.abs(x) > 2 - (y + 1)) {
+				return null;
+			}
+			return y == 0 ? Math.floorMod(z, 3) == 0 ? CARVED : null : y == -1 && Math.abs(x) < 2 ? PATH : stone(x, y, z);
+		});
+		all.add(bridge, onGrid(0, 0, 0, 1));
+		// The keep itself, right under the sun, which stands between its two towers.
+		all.add(keep(), onGrid(-34, -52, back - 100, 2));
+		// Towers all round, some of them broken off.
+		double[][] towers = {{-52, -58, 5, 40}, {57, -50, 5, 46}, {-66, -12, 6, 37}, {62, 10, 5, 41}, {-44, 42, 5, 34}, {40, 52, 6, 45}, {-10, 68, 5, 36}, {92, -36, 7, 55}, {-98, 24, 7, 50}, {-86, -86, 7, 58}};
+		for (int i = 0; i < towers.length; i++) {
+			double[] one = towers[i];
+			all.add(tower(one[2], (int) one[3], i), onGrid(one[0], -52, one[1], 2));
+		}
+	}
+
+	/** Eight-sided, on a foot; broken ones end in a jagged top. */
+	private static void pillar(Voxels to, int x, int z, int high, double n) {
+		to.box(x - 2, 0, z - 2, x + 2, 0, z + 2, SMOOTH).box(x - 2, 1, z - 2, x + 2, 1, z + 2, (px, y, pz) -> Math.abs(px - x) + Math.abs(pz - z) < 4 ? CARVED : null);
+		to.box(x - 1, 2, z - 1, x + 1, high, z + 1, (px, y, pz) -> y > high - 3 * hash(px * 2.3 + pz * 5.1 + n * 31) ? null : Math.abs(px - x) + Math.abs(pz - z) == 2 ? y % 6 == 0 ? CARVED : BRICKS : PILLAR);
+		if (high > 12) {
+			to.box(x - 2, high - 3, z - 2, x + 2, high - 3, z + 2, SMOOTH);
+		}
+	}
+
+	/** A pointed arch along z, whole or with its keystone gone. */
+	private static void arch(Voxels to, int x, int z0, int z1, int y, boolean whole) {
+		double middle = (z0 + z1) / 2.0;
+		double wide = (z1 - z0) / 2.0;
+		to.box(x - 1, y - 6, z0 + 1, x + 1, y + 3, z1 - 1, (px, py, pz) -> {
+			double u = Math.abs(pz - middle) / wide;
+			double under = y - 6 + 6.5 * Math.sqrt(Math.max(0, 1 - Math.pow(u, 1.5)));
+			return py < under || !whole && u < .45 + .2 * hash(px * 3 + py * 7) || Math.abs(px - x) == 1 && py > y + 1 ? null : stone(px, py, pz);
+		});
+	}
+
+	/** The front of a cathedral of blocks two metres large, 34 of them wide, low in the middle and with a tower on either side. */
+	private static Voxels keep() {
+		Voxels keep = new Voxels();
+		keep.box(6, 0, 0, 28, 35, 12, (x, y, z) -> {
+			double gable = 35 - Math.abs(x - 17) * .8;
+			if (y > gable || z < 12 && x > 6 && x < 28 && y < gable - 1) {
+				return null;
+			}
+			double r = Math.hypot(x - 17, y - 27.5);
+			boolean window = z == 12 && (r < 4.6 && r > 1.4 && Math.abs(Math.sin(Math.atan2(y - 27.5, x - 17) * 4)) > .35 || x % 3 != 1 && y > 12 && y < 20 && Math.abs(x - 17) > 1);
+			return window ? PANES : z == 12 && (x + 1) % 6 == 0 ? PILLAR : y % 11 == 0 || r < 5.6 ? SMOOTH : stone(x, y, z);
+		});
+		for (int side : new int[] {0, 1}) {
+			int x0 = side == 0 ? -3 : 28;
+			int top = side == 0 ? 52 : 45;
+			keep.box(x0, 0, 3, x0 + 9, top, 13, (x, y, z) -> {
+				boolean inside = x > x0 && x < x0 + 9 && z > 3 && z < 13;
+				if (inside || y > top - 7 * hash(x * 3.3 + z * 1.9 + side) * side) {
+					return null;
+				}
+				boolean slit = z == 13 && (x - x0 == 3 || x - x0 == 6) && y % 12 > 3 && y % 12 < 10 && y > 20;
+				return slit ? hash(y / 12 + side * 3 + x) < .75 ? PANES : DARK : (x == x0 || x == x0 + 9) && z == 13 ? PILLAR : y % 12 == 0 ? SMOOTH : stone(x, y, z);
+			});
+			if (side == 0) {
+				for (int y = 0; y <= 20; y++) {
+					double r = 6.5 * (1 - y / 20.5);
+					keep.box(x0 - 2, top + y, 1, x0 + 11, top + y, 15, (x, py, z) -> Math.max(Math.abs(x - x0 - 4.5), Math.abs(z - 8)) <= r ? TILES : null);
+				}
+			}
+		}
+		return keep.shine(PANES, 1.6).dye(PANES, GLASS);
+	}
+
+	private static Voxels tower(double wide, int high, int n) {
+		Voxels tower = new Voxels();
+		boolean broken = hash(n * 7.7) < .45;
+		int r = (int) Math.ceil(wide) + 2;
+		tower.box(-r, 0, -r, r, high + 4, r, (x, y, z) -> {
+			double d = Math.hypot(x, z);
+			double flare = y > high - 5 ? 1.1 : 0;
+			if (d > wide + flare || d < wide + flare - 1.3) {
+				return null;
+			}
+			if (broken && y > high - 9 * noise(Math.atan2(z, x) * 1.6 + n * 5 + 20)) {
+				return null;
+			}
+			if (y > high) {
+				return y < high + 3 && Math.sin(Math.atan2(z, x) * 8) > 0 ? SMOOTH : null;
+			}
+			int floor = y / 9;
+			boolean window = y % 9 > 3 && y % 9 < 7 && Math.abs(Math.sin(Math.atan2(z, x) * 2 + floor)) < .22 && hash(floor * 3.1 + n + Math.signum(x) + 2 * Math.signum(z)) < .6 && y > 16;
+			return window ? PANES : y % 9 == 0 || y == high - 5 ? SMOOTH : stone(x, y, z);
+		});
+		return tower.shine(PANES, 1.6).dye(PANES, GLASS);
+	}
+
+	/** The blow runs through the lines before the walls go. */
+	@Override
+	void cues(double[] cues, double t) {
+		cues[6] = Math.max(0, t - STRIKE) * 20;
+		cues[7] = ramp(t, STRIKE, STRIKE + .04) * (1 - ramp(t, STRIKE + .3, STRIKE + 1.6)) * 1.3;
 	}
 
 	/** When the pair of fires number {@code i} lights up, the first being the one next to the gate. */
@@ -285,7 +506,8 @@ final class BlackKnight extends Entrance {
 	/** Torn red cloths with a black stripe, falling open between the pillars of both side walls one after another. */
 	private void banners(Things things, double t, double there) {
 		for (int i = 0; i < FIRES - 1; i++) {
-			double k = ease(ramp(t, lit(i) + .2, lit(i) + .75)) * there;
+			// They burn away with the wall they hang on.
+			double k = ease(ramp(t, lit(i) + .2, lit(i) + .75)) * (1 - ramp(t, STRIKE + .1, STRIKE + .5)) * there;
 			if (k <= 0) {
 				continue;
 			}

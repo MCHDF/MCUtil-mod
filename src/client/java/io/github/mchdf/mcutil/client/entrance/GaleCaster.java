@@ -85,6 +85,8 @@ final class GaleCaster extends Entrance {
 
 	@Override
 	void terrain() {
+		// Its wind cuts the rose into the floor when it bursts.
+		inlay = new Inlay("gale_caster", terrain, BURST - .05, 11, 0, 0);
 		List<Torn> loose = new ArrayList<>();
 		terrain.turn(cell -> {
 			double edge = Math.min(Math.min(cell.x() - place.left, place.rightWall - cell.x()), Math.min(cell.z() - place.back, place.front - cell.z()));
@@ -119,6 +121,13 @@ final class GaleCaster extends Entrance {
 			double goes = Math.max(lerp(LANDED, TIGHT - .55, i / (double) TORN), blown(one.z) + .7);
 			torn.add(new Torn(one.block, one.x, one.y, one.z, one.outX, one.outZ, goes, BURST + .42 + hash(i * 3.7) * .3, i));
 		}
+	}
+
+	/** The blast at the end runs through the lines once more. */
+	@Override
+	void cues(double[] cues, double t) {
+		cues[6] = Math.max(0, t - BLAST) * 13;
+		cues[7] = ramp(t, BLAST, BLAST + .05) * (1 - ramp(t, BLAST + .3, BLAST + 1.8));
 	}
 
 	/** The draught turns the room from the doorway to the back, unlike any other. */

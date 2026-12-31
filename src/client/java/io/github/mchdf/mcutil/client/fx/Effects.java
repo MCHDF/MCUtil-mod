@@ -58,6 +58,7 @@ public final class Effects {
 	public static void init() {
 		Pipelines.init();
 		LevelRenderEvents.END_MAIN.register(Effects::drawWorld);
+		LevelRenderEvents.END_MAIN.register(context -> Stage.worldDrawn());
 		Hud.add(Effects::drawMarks);
 		Hud.hide(VanillaHudElements.CROSSHAIR, () -> PLAYING.stream().anyMatch(one -> marked(one) && !((Marked) one.effect).crosshair()));
 		Session.onLeave(Effects::clear);
@@ -66,6 +67,7 @@ public final class Effects {
 			if (client.getResourceManager() instanceof ReloadableResourceManager resources) {
 				resources.registerReloadListener((ResourceManagerReloadListener) manager -> {
 					RENDERER.reload();
+					Stage.reload();
 					Pictures.forget();
 					Shape.forget();
 				});
