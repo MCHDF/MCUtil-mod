@@ -59,14 +59,16 @@ final class SandKing extends Entrance {
   block throws at once. Lamps stay. No red and no lime on the floor: in those colours the plugin marks danger and safety.
   Nor may the floor out in the room be made of what the fight itself lays there to hurt (`puddle` and `tempBlock` in the
   plugin's `Boss…`): sand for the king, black powder for the knight, pale moss for the tree, sculk for the warden, moss for
-  the archer, slime for the witch, blue ice for the hunter. Along the walls it may.
+  the archer, slime for the witch, blue ice for the hunter, orange glass and gilded blackstone for the champion. Along the
+  walls it may.
 - **Things** cannot be touched either. What stays during the fight stands along the walls, in the corners or hangs from
   the ceiling. Whatever is in the way of the players has to be gone when the boss stands ready. `there` goes from 1 to 0
   when the room turns back: multiply sizes and heights with it.
 - **The boss**: call `stand` in every step (`y` below 0 is under the floor) and `move` for its steps and limbs, or `gone`
   while it is not to be seen. At `length` it stands at 0, 0, 0 with no turn, in a pose that goes over into the game's own.
   Limbs go by the names in the game's models (`HuskModel` and so on); `limbs.to(name, x, y, z, k)` with `k` from 0 to 1
-  goes over from the game's pose to that one.
+  goes over from the game's pose to that one. `bend` bows somebody with legs from the hips, and `stand` can lean the boss
+  about its feet, riders and all. The bodies that ride on it are `others()`: they follow it and take limbs of their own.
 - **Light**: rooms are dim. `shine` lights the boss from the front, so that it can be seen; do not darken the room with
   `post.tint` below about .75 or `post.vignette` above .35 for long. Smoke adds light: .12 to .17 for bright dust with
   `.dark(.8)`, or it burns out to white. Waves on the floor: `EYES.times(.16)` and thereabouts.

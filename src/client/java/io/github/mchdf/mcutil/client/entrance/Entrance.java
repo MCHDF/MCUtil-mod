@@ -23,6 +23,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Quaternionf;
+import org.joml.Vector3f;
 
 /**
  * How one boss makes its appearance: what the room turns into, and how the boss gets to where the fight begins. Everything is
@@ -34,7 +35,6 @@ import org.joml.Quaternionf;
  * is somewhere else, and has to be back at the end.
  */
 abstract class Entrance implements Effect {
-	private static final Quaternionf UPRIGHT = new Quaternionf();
 	/** So many seconds the picture may lag behind the server before it jumps after it. */
 	private static final double LAG = .3;
 	/** From one footfall of somebody of ordinary size to the next, in blocks. */
@@ -110,6 +110,11 @@ abstract class Entrance implements Effect {
 
 	/** How far between two moments something is that sets itself going, keeps its pace and comes to a stop: for walking. */
 	final double glide(double from, double to) {
+		return glide(t, from, to);
+	}
+
+	/** The same at another moment. */
+	static double glide(double t, double from, double to) {
 		double soft = .16;
 		double u = Maths.ramp(t, from, to);
 		double v = 1 / (1 - soft);
@@ -128,13 +133,28 @@ abstract class Entrance implements Effect {
 	 * of the direction to the doorway, in radians.
 	 */
 	final void stand(Scene scene, double x, double y, double z, double turn) {
+		stand(scene, x, y, z, turn, 0);
+	}
+
+	/** The same, and leaning over towards the doorway by {@code lean} radians, about its feet and with whoever rides on it. */
+	final void stand(Scene scene, double x, double y, double z, double turn, double lean) {
+		if (t > length) {
+			// It is the server's again.
+			return;
+		}
 		put(place.at(x, 0, z), (float) (place.yaw - turn / Maths.RAD));
-		if (y != 0) {
-			for (int id : bodies) {
-				Body one = scene.body(id);
-				if (one != null) {
-					scene.tumble(one, new Vec3(0, y, 0), UPRIGHT, 1);
-				}
+		Body mount = scene.body(boss());
+		if (y == 0 && lean == 0 || mount == null) {
+			return;
+		}
+		Vec3 side = place.way(1, 0, 0);
+		Quaternionf over = new Quaternionf().rotationAxis((float) lean, (float) side.x, 0, (float) side.z);
+		for (int id : bodies) {
+			Body one = scene.body(id);
+			if (one != null) {
+				Vec3 middle = one.feet().subtract(mount.feet()).add(0, one.height() / 2, 0);
+				Vector3f leant = over.transform(middle.toVector3f());
+				scene.tumble(one, new Vec3(leant.x - middle.x, leant.y - middle.y + y, leant.z - middle.z), over, 1);
 			}
 		}
 	}
@@ -184,6 +204,9 @@ abstract class Entrance implements Effect {
 
 	/** The same for one of the {@link #others}. */
 	final void move(Scene scene, int id, double walked, double stride, Consumer<LivingEntityRenderState> more, Consumer<Limbs> limbs) {
+		if (t > length) {
+			return;
+		}
 		scene.pose(id, state -> {
 			state.walkAnimationPos = (float) (walked / STEP * Math.PI / .6662 / Math.max(.5, state.scale));
 			state.walkAnimationSpeed = (float) stride;
@@ -192,6 +215,12 @@ abstract class Entrance implements Effect {
 			state.lightCoords = LightCoordsUtil.max(state.lightCoords, LightCoordsUtil.getLightCoords(level, place.inside(state.x, state.y, state.z)));
 			more.accept(state);
 		}, limbs);
+	}
+
+	/** Bends somebody of human shape forward from the hips, the legs staying as they are; the game turns its models about the neck. */
+	static void bend(Limbs limbs, double a) {
+		limbs.turn("root", a, 0, 0).move("root", 0, 12 * (1 - Math.cos(a)), -12 * Math.sin(a));
+		limbs.turn("right_leg", -a, 0, 0).turn("left_leg", -a, 0, 0);
 	}
 
 	/**
