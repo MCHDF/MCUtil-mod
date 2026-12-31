@@ -3,6 +3,7 @@
 
     tools/boss-film sand_king                     from the doorway, as build/dev/films/sand_king.mp4
     tools/boss-film sand_king side                from the side: door, side, back or near
+    tools/boss-film sand_king --from west         the party came in from the west
     tools/boss-film sand_king door --rate 10 --sheet     only a sheet of pictures, one a half second
 """
 import argparse, pathlib, shutil, subprocess, time
@@ -28,11 +29,15 @@ BOSSES = {
     'pale_tree': ('creaking', SIZE.format(1.6)),
     'deep_warden': ('warden',),
 }
-VIEWS = {'door': '109.5 -60 117.6 180 2', 'side': '101.8 -60 114.5 -132 2', 'back': '116.5 -60 102 40 4', 'near': '111.5 -60 113 157 -8'}
+# Where the camera stands, counted from the middle of the room, if the party came in from the south; and where it looks.
+VIEWS = {'door': (0, 8.1, 180, 2), 'side': (-7.7, 5, -132, 2), 'back': (7, -7.5, 40, 4), 'near': (2, 3.5, 157, -8)}
+SIDES = ('south', 'west', 'north', 'east')
 
 a = argparse.ArgumentParser()
 a.add_argument('boss', choices=BOSSES)
 a.add_argument('view', nargs='?', default='door', choices=VIEWS)
+a.add_argument('--from', dest='side', default='south', choices=SIDES, help='the side the party came in from')
+a.add_argument('--age', type=float, default=0, help='seconds of it that are over when the player comes in')
 a.add_argument('--rate', type=int, default=20)
 a.add_argument('--after', type=float, default=1.2, help='seconds after the boss stands ready')
 a.add_argument('--over', action='store_true', help='then let the room become itself again')
@@ -52,19 +57,22 @@ mob, *given = BOSSES[a.boss]
 given = ','.join(['NoAI:1b', 'Silent:1b', 'PersistenceRequired:1b', 'Rotation:[0f,0f]', *given])
 boss = a.boss.removesuffix('_awakened')
 films_of = 'io.github.mchdf.mcutil.dev.EntranceFilms'
-name = f'{a.boss}-{a.view}'
+name = f'{a.boss}-{a.view}' + ('' if a.side == 'south' else f'-{a.side}') + (f'-{a.age:g}' if a.age else '')
+x, z, yaw, pitch = VIEWS[a.view]
+for _ in range(SIDES.index(a.side)):
+    x, z, yaw = -z, x, yaw + 90
 for old in shots.glob(f'{name}-*.png'):
     old.unlink()
 seconds = float(do(f'call {films_of}#seconds {boss}').split('-> seconds ')[1].split()[0])
 if not seconds:
     raise SystemExit(f'{boss} has no scene in Entrances')
-length = seconds + a.after
+length = seconds - a.age + a.after
 # The game's own particles go by its ticks, which run on in real time: they are slowed down as much as the filming is.
-do('thaw', 'cmd tick rate 20', f'call {films_of}#over', 'cmd kill @e[type=!player]', 'wait 2600', f'cmd tp @s {VIEWS[a.view]}',
-   f'cmd summon {mob} 109.5 -60 109.5 {{{given}}}', 'wait 900',
+do('thaw', 'cmd tick rate 20', f'call {films_of}#over', 'cmd kill @e[type=!player]', 'wait 2600', f'cmd tp @s {109.5 + x} -60 {109.5 + z} {(yaw + 180) % 360 - 180} {pitch}',
+   'cmd kill @e[type=item]', f'cmd summon {mob} 109.5 -60 109.5 {{{given}}}', 'wait 900',
    f'cmd tick rate {max(1, round(110 / a.rate))}', 'wait 300')
 began = time.time()
-do('freeze', f'call {films_of}#play {boss}', f'film {name} {length} {a.rate}')
+do('freeze', f'call {films_of}#play {boss} {a.side} {a.age}', f'film {name} {length} {a.rate}')
 if a.over:
     do(f'call {films_of}#over', f'film {name}-over 2.6 {a.rate}')
 do('cmd tick rate 20', 'thaw')

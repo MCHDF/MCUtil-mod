@@ -10,6 +10,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.stream.StreamSupport;
 import net.minecraft.client.Minecraft;
+import net.minecraft.core.Direction;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Mob;
 
@@ -28,14 +29,19 @@ final class EntranceFilms {
 	private EntranceFilms() {
 	}
 
-	/** Plays the scene of a boss, by its id. */
-	static String play(String id) {
+	/** Plays the scene of a boss: its id, the side the party came in from, and how many seconds of it are over already. */
+	static String play(String what) {
+		String[] words = what.split(" ");
+		String id = words[0];
+		Direction toward = words.length > 1 ? Direction.valueOf(words[1].toUpperCase(Locale.ROOT)) : Direction.SOUTH;
+		double age = words.length > 2 ? Double.parseDouble(words[2]) : 0;
 		List<Integer> bodies = StreamSupport.stream(Minecraft.getInstance().level.entitiesForRendering().spliterator(), false)
 				.filter(entity -> entity instanceof Mob && Math.hypot(entity.getX() - 109.5, entity.getZ() - 109.5) < .8 && entity.getY() > -61 && entity.getY() < -52)
 				.sorted(Comparator.comparing(Entity::isPassenger)).map(Entity::getId).toList();
 		boolean abyss = ABYSS.contains(id);
 		Session.accept(new Wire.Boss(null, null, null, 0, 0, 0, 0, List.of(), false, false, false, -1, -1, 0, List.of(), false));
-		Session.accept(new Wire.Entrance(id, bodies, 0, Entrances.seconds(id), 109.5, -60, 109.5, 0, 1, 99, -61, 99, 21, 9));
+		Session.accept(new Wire.Entrance(id, bodies, age, Entrances.seconds(id), 109.5, -60, 109.5, toward.getStepX(), toward.getStepZ(), 99, -61, 99,
+				21, 9));
 		Session.accept(new Wire.Boss(id, NAMES.get(id), "INTRO", 600, 600, 1, abyss ? 4 : 2, abyss ? List.of(.75, .5, .25) : List.of(.5), false, false, false,
 				-1, 0, 0, List.of(), false));
 		return String.format(Locale.ROOT, "playing from %.3f", Hud.now());
