@@ -177,6 +177,16 @@ void main() {
         float cover = 1. - exp(-deep * a);
         dark = cover * color.a;
         m = cover * (.30 + .75 * n + 1.1 * pow(1. - flat_, 3.)) + glint * b * min(1., deep * 4.) + .9 * exp(-deep * 9.) * (.35 + n);
+    } else if (st == 21) { // soft band, only for 공허의 여왕, as are the next two
+        float e = max(abs(p.x), abs(p.y));
+        m = smoothstep(1., .2, e) * a;
+        dark = color.a * smoothstep(1., .75, e);
+    } else if (st == 22) { // curtain of light
+        float e = 1. - abs(p.y), n = fbm(vec2(p.y * 3.5 + c, Time * .22 + c * 3.)) * .75 + noise(vec2(p.y * 9. + c * 5., Time * .5)) * .25;
+        m = e * e * pow(n, 1.7) * 1.5 * pow(max(0., 1. - p.x), 1.5) * smoothstep(0., .22, p.x) * a;
+    } else if (st == 23) { // square mote
+        float e = max(abs(p.x), abs(p.y));
+        m = step(e, .20) * a + exp(-r * r * 7.) * (1. - min(1., r)) * .34 * b;
     } else { // wash: a colour laid over a surface
         m = 1.;
         dark = color.a;
