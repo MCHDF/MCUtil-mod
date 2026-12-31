@@ -54,6 +54,10 @@ public final class Tumble {
 		if (away == null) {
 			return;
 		}
+		if (away.by.y < -.2) {
+			// Whoever is still in the ground throws no shadow on it.
+			state.shadowPieces.clear();
+		}
 		// The game has already made the mob as large as it is.
 		double k = 1 / state.scale;
 		stack.translate(away.by.x * k, (away.by.y + away.half) * k, away.by.z * k);

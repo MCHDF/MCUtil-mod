@@ -166,6 +166,17 @@ void main() {
         float e = abs(p.y), n = noise(vec2(p.x * a, c));
         dark = color.a * smoothstep(1., .72, e + n * .25);
         m = smoothstep(.35, .0, abs(e - .45 - n * .15)) * .45 * (1. - b);
+    } else if (st == 18) { // water lying flat: a murky, b how much it glimmers, c seed
+        // In the game's own pixels, and thicker the further one looks through it; paler where something stands in it.
+        vec2 w = floor((place.xz + Camera.xz) * 16.) / 16.;
+        float world = texelFetch(WorldDepth, ivec2(gl_FragCoord.xy), 0).r, here = distanceAt(gl_FragCoord.z);
+        float deep = (distanceAt(world) - here) * length(place) / max(here, .01);
+        float flat_ = abs(normalize(place).y), n = fbm(w * .55 + vec2(Time * .16, -Time * .11) + c);
+        float ridge = 1. - abs(2. * fbm(w * .9 + n * 1.6 + vec2(-Time * .13, Time * .19) + c * 1.7) - .94);
+        float glint = pow(clamp(ridge, 0., 1.), 14.) * smoothstep(.36, .62, n);
+        float cover = 1. - exp(-deep * a);
+        dark = cover * color.a;
+        m = cover * (.30 + .75 * n + 1.1 * pow(1. - flat_, 3.)) + glint * b * min(1., deep * 4.) + .9 * exp(-deep * 9.) * (.35 + n);
     } else { // wash: a colour laid over a surface
         m = 1.;
         dark = color.a;

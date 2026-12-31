@@ -6,7 +6,9 @@ import io.github.mchdf.mcutil.client.sound.Voice;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
@@ -210,6 +212,14 @@ public final class Scene {
 	 */
 	public void tumble(Body mob, Vec3 by, Quaternionf turn, double tall) {
 		Tumble.want(mob.id(), by, turn, mob.height() / 2, tall);
+	}
+
+	/**
+	 * Moves a mob as the effect wants until the next step: {@code state} changes what the game goes by, such as its steps, and
+	 * {@code limbs} every part of its model after that. Call it in every step that wants it.
+	 */
+	public void pose(int entity, Consumer<LivingEntityRenderState> state, Consumer<Limbs> limbs) {
+		Poses.want(entity, state, limbs);
 	}
 
 	/** Lets the player see from another place, without their hand, until the next step; call it in every step that wants it. */

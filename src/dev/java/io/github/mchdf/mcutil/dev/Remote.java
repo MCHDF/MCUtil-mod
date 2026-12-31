@@ -157,6 +157,7 @@ public final class Remote implements ClientModInitializer {
 	 * film name 2 12            2 seconds at 12 pictures a second, as name-000.png ...; the HUD clock keeps step
 	 * freeze 1.5 | thaw         stop the HUD clock; with a number, after moving it on by so many seconds
 	 * call a.b.Class#method     call a static method without parameters (your own test helpers in src/dev)
+	 * call a.b.Class#method x   the same with the rest of the line as its one String
 	 * quit
 	 * </pre>
 	 */
@@ -292,12 +293,14 @@ public final class Remote implements ClientModInitializer {
 			}
 			case "thaw" -> thaw(get(Hud::now));
 			case "call" -> {
-				String[] parts = rest.split("#");
-				var method = Class.forName(parts[0]).getDeclaredMethod(parts[1]);
+				String[] call = rest.split(" ", 2);
+				String[] parts = call[0].split("#");
+				Object[] said = call.length < 2 ? new Object[0] : new Object[] {call[1]};
+				var method = Class.forName(parts[0]).getDeclaredMethod(parts[1], said.length == 0 ? new Class<?>[0] : new Class<?>[] {String.class});
 				method.setAccessible(true);
 				return String.valueOf(get(() -> {
 					try {
-						return method.invoke(null);
+						return method.invoke(null, said);
 					} catch (ReflectiveOperationException e) {
 						throw new IllegalStateException(e.getCause() == null ? e : e.getCause());
 					}

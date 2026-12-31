@@ -72,6 +72,7 @@ final class Models {
 
 	private static <S> void draw(ModelFeatureRenderer.Submit<S> part, PoseStack stack, VertexConsumer to) {
 		part.model().setupAnim(part.state());
+		Poses.apply(part.model(), part.state());
 		part.model().renderToBuffer(stack, to, part.lightCoords(), part.overlayCoords(), -1);
 	}
 

@@ -106,6 +106,7 @@ the same things float before that player's face, and `over()` lets the world hid
 | 14 | `BLACK` | | | |
 | 15 | `FRAME` | | | |
 | 16 | `INK` | how ragged | how dry | seed |
+| 18 | `WATER` | how murky, 1.5 for a bog | how much it glimmers | seed; only lying flat |
 
 ## Scene
 
@@ -127,6 +128,7 @@ the same things float before that player's face, and `over()` lets the world hid
 | a mob the view is inside of | `scene.hide(entityId)`, in every step; only its owner misses it, and its aura is still drawn |
 | `m.turn`, `m.tilt`, `m.roll` | `scene.tumble(entityId, turn, tilt, roll)`, in every step; only seen, the mob itself stays as the server has it |
 | a mob that lies on a ceiling or a wall | `scene.tumble(body, by, turn, tall)`: moved by `by`, turned round its middle in the axes of the world, and `tall` times as high; also only seen |
+| a mob that moves as the effect wants | `scene.pose(entityId, state, limbs)`, in every step: `state` changes the game's render state (its steps, its age, what it does), `limbs` the parts of its model after the game has posed them, by the names in the game's model classes; what it holds and wears goes along |
 | `m.dead` | `!body.alive()`: still falling over |
 | `I.hit && !me.swing` | `scene.struck()`: true in the one step in which they raise their weapon |
 | `w.bits.push({ p, v, … })` with a speed of its own | `scene.burst(p, 1, ….speed(0).drift(v)…)` |

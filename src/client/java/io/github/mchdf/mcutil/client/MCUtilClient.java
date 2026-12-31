@@ -1,6 +1,7 @@
 package io.github.mchdf.mcutil.client;
 
 import io.github.mchdf.mcutil.client.boss.BossHud;
+import io.github.mchdf.mcutil.client.entrance.Entrances;
 import io.github.mchdf.mcutil.client.fx.Effects;
 import io.github.mchdf.mcutil.client.gear.GearScreen;
 import io.github.mchdf.mcutil.client.gui.Hud;
@@ -23,6 +24,7 @@ public class MCUtilClient implements ClientModInitializer {
 		Weapons.init();
 		// One line per part of the dungeon; each registers its own layers, keys and message listeners.
 		DungeonHud.init();
+		Entrances.init();
 		BossHud.init();
 		InfoHud.init();
 		GearScreen.listen();

@@ -40,7 +40,7 @@ public final class BossBar {
 	private Painter painter;
 	private Pixels canvas;
 
-	private final double start;
+	private double start;
 	private double last;
 	private double flow;
 	/** The share of health as shown, as the server last said it, and as it still glows. */
@@ -94,6 +94,10 @@ public final class BossBar {
 		advance(now);
 		Wire.Boss before = boss;
 		boss = next;
+		if (!"INTRO".equals(next.state())) {
+			// Whatever it was waiting for, now it is needed.
+			start = Math.min(start, now);
+		}
 		words = Words.of(next, skin.color);
 		moment.bounds = bounds(next);
 		if (dead(next)) {
@@ -125,6 +129,11 @@ public final class BossBar {
 		if (died == NOT_YET) {
 			left = Math.min(left, now);
 		}
+	}
+
+	/** Whether it has begun to unfold. */
+	boolean begun(double now) {
+		return now >= start;
 	}
 
 	/** Whether nothing is left to be seen. */
