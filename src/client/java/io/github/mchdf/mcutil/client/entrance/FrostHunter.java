@@ -53,7 +53,7 @@ final class FrostHunter extends Entrance {
 	private static final Light EYES = Light.of(0x7FDCFF, 5);
 	private static final Light FLAKE = Light.of(0xEAF6FF, 1.6);
 	private static final Light MIST = Light.of(0xBFDDF0, .13);
-	private static final Light BLIND = Light.rgb(.62, .74, .84);
+	private static final Light BLIND = Light.rgb(.36, .48, .60);
 
 	private static final double STORM = .85;
 	private static final double WHITEOUT = 2.2;
@@ -386,9 +386,9 @@ final class FrostHunter extends Entrance {
 		for (int i = 0; i < 26; i++) {
 			double u = (hash(i * 2.1) + t * .55) % 1;
 			Vec3 at = place.at(lerp(place.left, place.rightWall, (hash(i * 4.9) + u * .5) % 1), .5 + hash(i * 3.7) * (place.top - 1.5), lerp(place.back, place.front, u));
-			d.smoke(at, 2.4 + hash(i) * 1.2, Light.of(0xCFE4F2, .16).fade(.9 * k * Math.sin(u * Math.PI)), .15, .85, i * 1.7);
+			d.smoke(at, 2.4 + hash(i) * 1.2, Light.of(0xCFE4F2, .16).times(1 - .45 * thick).fade(.9 * k * Math.sin(u * Math.PI)), .15, .85, i * 1.7);
 		}
-		post.flash(BLIND, .86 * thick);
+		post.flash(BLIND, .78 * thick);
 	}
 
 	/** The light in the cracks of the ice, which flares up at every jerk. */
