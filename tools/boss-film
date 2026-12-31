@@ -4,9 +4,11 @@
     tools/boss-film sand_king                     from the doorway, as build/dev/films/sand_king.mp4
     tools/boss-film sand_king side                from the side: door, side, back or near
     tools/boss-film sand_king --from west         the party came in from the west
+    tools/boss-film sand_king --sound             with what is to be heard there: needs numpy, and the game started with
+                                                  ALSOFT_DRIVERS=null, as without a sound device it plays nothing
     tools/boss-film sand_king door --rate 10 --sheet     only a sheet of pictures, one a half second
 """
-import argparse, pathlib, shutil, subprocess, time
+import argparse, json, math, pathlib, re, shutil, subprocess, time
 
 root = pathlib.Path(__file__).resolve().parent.parent
 shots, films = root / 'build/dev/shots', root / 'build/dev/films'
@@ -42,6 +44,7 @@ a.add_argument('--rate', type=int, default=20)
 a.add_argument('--after', type=float, default=1.2, help='seconds after the boss stands ready')
 a.add_argument('--over', action='store_true', help='then let the room become itself again')
 a.add_argument('--sheet', action='store_true')
+a.add_argument('--sound', action='store_true')
 a.add_argument('--scale', type=int, default=1)
 a = a.parse_args()
 
@@ -71,20 +74,66 @@ length = seconds - a.age + a.after
 do('thaw', 'cmd tick rate 20', f'call {films_of}#over', 'cmd kill @e[type=!player]', 'wait 2600', f'cmd tp @s {109.5 + x} -60 {109.5 + z} {(yaw + 180) % 360 - 180} {pitch}',
    'cmd kill @e[type=item]', f'cmd summon {mob} 109.5 -60 109.5 {{{given}}}', 'wait 900',
    f'cmd tick rate {max(1, round(110 / a.rate))}', 'wait 300')
+if a.sound:
+    do('volume 1', 'heard')
 began = time.time()
-do('freeze', f'call {films_of}#play {boss} {a.side} {a.age}', f'film {name} {length} {a.rate}')
+played = do('freeze', f'call {films_of}#play {boss} {a.side} {a.age}', f'film {name} {length} {a.rate}')
 if a.over:
     do(f'call {films_of}#over', f'film {name}-over 2.6 {a.rate}')
 do('cmd tick rate 20', 'thaw')
 took = time.time() - began
 print(f'{length * a.rate / took:.1f} pictures a second, so ticks should run at {20 * length / took:.1f}')
 films.mkdir(exist_ok=True)
+
+
+def mix(heard, start, wav):
+    """Puts the sounds the game says it played together, by the clock of the film, as they are heard where the camera stands."""
+    import numpy
+    rate = 44100
+    # The other sounds of the game (steps, the mobs' own) are not of the scene; what is summoned is silent anyway.
+    index = max(pathlib.Path('~/.gradle/caches/fabric-loom/assets/indexes').expanduser().glob('*.json'))
+    objects = json.loads(index.read_text())['objects']
+    out = numpy.zeros((int((length + 3) * rate), 2))
+    right = (-math.cos(math.radians(yaw + 180)), -math.sin(math.radians(yaw + 180)))
+    form = re.compile(r'(\S+) (\S+) volume (\S+) pitch (\S+) (?!music|ambient)\S+ (relative )?(\S+) (\S+) (\S+) reach (\S+) clock (\S+)')
+    count = 0
+    for line in heard.splitlines():
+        m = form.search(line)
+        if not m:
+            continue
+        at = float(m[10]) - start
+        volume, pitch, reach = float(m[3]), float(m[4]), float(m[9])
+        entry = objects.get(f'minecraft/sounds/{m[2]}.ogg')
+        if not entry or at < -.05 or at > length:
+            continue
+        ogg = index.parent.parent / 'objects' / entry['hash'][:2] / entry['hash']
+        raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', ogg, '-f', 'f32le', '-ac', '1', '-ar', str(round(rate / pitch)), '-'], capture_output=True, check=True).stdout
+        wave = numpy.frombuffer(raw, 'f4')
+        dx, dy, dz = (float(m[i]) - c for i, c in ((6, 109.5 + x), (7, -58.38), (8, 109.5 + z)))
+        far = math.sqrt(dx * dx + dy * dy + dz * dz)
+        gain = min(volume, 1) if m[5] else min(volume, 1) * max(0, 1 - far / reach)
+        side = 0 if m[5] or far < .5 else (dx * right[0] + dz * right[1]) / far
+        i = max(0, int(at * rate))
+        wave = wave[:len(out) - i]
+        for ear, k in ((0, 1 - side), (1, 1 + side)):
+            out[i:i + len(wave), ear] += wave * gain * math.sqrt(k / 2)
+        count += 1
+    out *= .8 / max(.8, abs(out).max())
+    pcm = (out[:int(length * rate)] * 32767).astype('<i2').tobytes()
+    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 's16le', '-ar', str(rate), '-ac', '2', '-i', '-', wav], input=pcm, check=True)
+    print(f'{count} sounds')
+
+
 if a.sheet:
     step = max(1, a.rate // 2)
     subprocess.run(['ffmpeg', '-v', 'error', '-y', '-start_number', '0', '-i', shots / f'{name}-%03d.png', '-vf',
                     f"select='not(mod(n,{step}))',scale=640:-1,tile=4x5", '-frames:v', '1', '-fps_mode', 'vfr', films / f'{name}.png'], check=True)
     print(films / f'{name}.png')
 else:
-    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-framerate', str(a.rate), '-i', shots / f'{name}-%03d.png', '-c:v', 'libx264', '-pix_fmt', 'yuv420p',
-                    '-crf', '20', films / f'{name}.mp4'], check=True)
+    sound = []
+    if a.sound:
+        mix(do('heard'), float(re.search(r'playing from (\S+)', played)[1]), films / f'{name}.wav')
+        sound = ['-i', films / f'{name}.wav', '-c:a', 'aac', '-b:a', '160k', '-shortest']
+    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-framerate', str(a.rate), '-i', shots / f'{name}-%03d.png', *sound, '-c:v', 'libx264', '-pix_fmt', 'yuv420p',
+                    '-crf', '21', '-movflags', '+faststart', films / f'{name}.mp4'], check=True)
     print(films / f'{name}.mp4')
