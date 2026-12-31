@@ -91,6 +91,8 @@ final class FlameWatcher extends Entrance {
 
 	@Override
 	void terrain() {
+		// The pillar of flame presses its wheel into the ground. The lines stay cold until its flames burst.
+		inlay = new Inlay("flame_watcher", terrain, COLUMN, 17, 0, 0);
 		for (int i = 0; i < 4; i++) {
 			// Crosswise, so that the rods come from another side each time.
 			boolean right = i == 1 || i == 2;
@@ -124,6 +126,21 @@ final class FlameWatcher extends Entrance {
 			double near = Math.hypot(Math.min(cell.x() - place.left, place.rightWall - cell.x()), Math.min(cell.z() - place.back, place.front - cell.z()));
 			return .08 + near / 7 + cell.other(1) * .35 + (cell.wall() ? cell.row() * .05 : cell.ceiling() ? .3 : 0);
 		});
+	}
+
+	/** With its own eyes all those in the room open; with its flames the lines catch fire, and the wheels go on like a clock. */
+	@Override
+	void cues(double[] cues, double t) {
+		double burst = Math.max(0, t - BURST);
+		cues[0] = burst * 22;
+		cues[1] = ramp(t, BURST, BURST + .03) * lerp(1.2, .95, ramp(t, length, length + 1.5));
+		cues[2] = open();
+		// They turn with the rods, stand still when everything does, and then move on by one tick of sixty every other second.
+		double ticks = Math.floor(burst / 2) + ease(ramp(burst % 2, 1.7, 2));
+		cues[3] = t < STOP ? (spun(t) - spun(STOP)) * .25 / Maths.TAU : ticks / 60;
+		cues[4] = open() * lerp(1.3, 1, ramp(t, BURST, length + 1));
+		cues[6] = burst * 22;
+		cues[7] = ramp(t, BURST, BURST + .04) * (1 - ramp(t, BURST + .4, BURST + 1.6));
 	}
 
 	// ---- its parts ----
