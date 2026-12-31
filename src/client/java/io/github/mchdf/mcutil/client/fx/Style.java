@@ -5,5 +5,5 @@ package io.github.mchdf.mcutil.client.fx;
  * numbers {@code a, b, c}; docs/effects.md says what they mean.
  */
 public enum Style {
-	GLOW, ENERGY, LIGHTNING, WAVE, CIRCLE, SHIELD, SMOKE, STREAK, VORTEX, CRACK, SHADOW, AURA, MIST, SWEEP, BLACK, FRAME, INK, WASH
+	GLOW, ENERGY, LIGHTNING, WAVE, CIRCLE, SHIELD, SMOKE, STREAK, VORTEX, CRACK, SHADOW, AURA, MIST, SWEEP, BLACK, FRAME, INK, WASH, WATER
 }

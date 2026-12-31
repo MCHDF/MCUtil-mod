@@ -106,6 +106,7 @@ the same things float before that player's face, and `over()` lets the world hid
 | 14 | `BLACK` | | | |
 | 15 | `FRAME` | | | |
 | 16 | `INK` | how ragged | how dry | seed |
+| 18 | `WATER` | how murky, 1.5 for a bog | how much it glimmers | seed; only lying flat |
 
 ## Scene
 
