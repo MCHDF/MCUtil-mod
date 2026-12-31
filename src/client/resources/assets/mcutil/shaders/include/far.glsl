@@ -1,7 +1,10 @@
 #ifndef MCUTIL_FAR_GLSL
 #define MCUTIL_FAR_GLSL
 
-// Blocks beyond a hole. The including file has a boss's sky and air.
+// Blocks beyond a hole. The including file has a boss's sky and air. If it also defines LIVING, that space has light of its own
+// that moves, and it says how much of that falls on something of this colour, `glow` being how much it shines by itself:
+//
+//     vec3 living(vec3 colour, float glow, vec3 at);
 
 uniform sampler2D Blocks;
 uniform sampler2D Lightmap;
@@ -25,6 +28,9 @@ void main() {
     }
     vec3 light = color.rgb + indoors.x * texture(Lightmap, indoors.yz).rgb;
     vec3 c = texel.rgb * light;
+#ifdef LIVING
+    c += living(texel.rgb, color.a, place) * (1. - min(1., indoors.x));
+#endif
     vec3 way = place - Eye.xyz;
     float far = length(way);
     vec4 mist = air(way / far, far, place);

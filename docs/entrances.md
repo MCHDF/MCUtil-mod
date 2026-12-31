@@ -103,7 +103,8 @@ for whatever repeats round the middle, `runes`, `edge` and `corner` for borders 
 `Pipelines.INKED`.
 
 - The light starts where and when the scene has a reason for it: the burst of the whirlwind carves the rose into the floor,
-  the fires of the castle come out of the gate together with it.
+  the fires of the castle come out of the gate together with it. `runs` lets it go by fits and starts, as with the beats of
+  the warden's heart.
 - `cues` hands eight numbers to the shaders in every picture. The last two mean the same everywhere: a wave of light that
   runs through the lines, how far it has come and how strong it is. Use it for the strike at the end.
 - Lines stay for the whole fight and must not outshine it: no red and no lime on the floor here either, and after the
@@ -127,11 +128,14 @@ breach.scenery(this::castle);                      // what is built out there, o
   people run against nothing. Close to a hole there is a faint glimmer in the air (`pane` in `inlay.glsl`).
 - `Stage` paints what lies beyond before the game draws its blocks and then lays a lid without colour over the hole, so
   that everything in the room stands before it. Whoever is outside sees the room whole.
+- A slab may come loose long before it goes: set its `until`, and it keeps the light and the lines of the room till then. The
+  warden's are pushed apart with every beat, and the roar takes them.
 - `Voxels` is a grid of blocks that are nowhere in the world: `box`, `limb`, `set`, `shine`, `dye`. `Scenery.add` puts it
   anywhere, in any size; `lamp` lights it up once and for all. Far things are built in blocks two or three metres large.
-  Some 25,000 sides in all are fine.
+  Some 25,000 sides in all are fine; `Mesh.seen` leaves out those that show their backs to the whole room.
 - `far` draws what moves out there, with `stage.blocks`.
-- `include/beyond_<boss>.glsl` has the sky (`sky`) and the mist (`air`) of that space. The names go into `Pipelines.OPENED`.
+- `include/beyond_<boss>.glsl` has the sky (`sky`) and the mist (`air`) of that space, and with `#define LIVING` light that
+  runs over what is built there (`living`). The names go into `Pipelines.OPENED`.
 - A room that was lit by its ceiling keeps that light. Make the space brighter than seems right: it is behind a HUD and a
   bar, and things in it should stand dark against a lighter sky.
 - When the room turns back the slabs fly home by themselves.

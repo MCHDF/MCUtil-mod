@@ -1,6 +1,7 @@
 package io.github.mchdf.mcutil.client.entrance;
 
 import io.github.mchdf.mcutil.client.fx.Stage;
+import java.util.function.DoubleUnaryOperator;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -15,6 +16,7 @@ final class Inlay {
 	private final double speed;
 	private final double x;
 	private final double z;
+	private @Nullable DoubleUnaryOperator reached;
 
 	/** @param from when the light sets out from {@code x} and {@code z}, {@code speed} blocks a second */
 	Inlay(String boss, Terrain terrain, double from, double speed, double x, double z) {
@@ -26,8 +28,14 @@ final class Inlay {
 		this.z = z;
 	}
 
+	/** Lets the light run unevenly: {@code reached} says how many blocks it has come at a moment. */
+	Inlay runs(DoubleUnaryOperator reached) {
+		this.reached = reached;
+		return this;
+	}
+
 	void draw(Stage stage, Object owner, @Nullable Breach breach, double t) {
-		stage.motif(boss, from, speed, x, z);
+		stage.motif(boss, reached == null ? from : t - reached.applyAsDouble(t) / speed, speed, x, z);
 		// What the fight has put down since is looked for twenty times a second.
 		long number = t < from ? -1 : (long) (t * 20) * 1000 + (breach == null ? 0 : breach.loose(t));
 		if (!stage.inkAnew(owner, number) || t < from) {

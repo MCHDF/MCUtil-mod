@@ -56,6 +56,8 @@ final class Breach {
 		Vec3 out = Vec3.ZERO;
 		/** When it breaks loose. */
 		double when;
+		/** Until then it keeps the light and the lines of the room, wherever it has moved; {@link #when} unless a scene says otherwise. */
+		double until;
 		private @Nullable CompletableFuture<Mesh> mesh;
 		private Matrix4d home = new Matrix4d();
 
@@ -175,7 +177,7 @@ final class Breach {
 			}
 			piece.middle = sum.scale(1.0 / piece.faces.size());
 			piece.out = piece.faces.getFirst().out();
-			piece.when = when.applyAsDouble(piece);
+			piece.when = piece.until = when.applyAsDouble(piece);
 			if (piece.when < Double.POSITIVE_INFINITY) {
 				pieces.add(piece);
 				piece.faces.forEach(face -> owners.put(face, piece));
@@ -317,10 +319,11 @@ final class Breach {
 			Matrix4d moved = new Matrix4d().translate(piece.middle.x + pose.x * back, piece.middle.y + pose.y * back, piece.middle.z + pose.z * back)
 					.rotateXYZ(pose.turnX * back * wild, pose.turnY * back * wild, pose.turnZ * back * wild)
 					.scale(Maths.lerp(1, pose.size, back)).translate(-piece.middle.x, -piece.middle.y, -piece.middle.z);
-			double indoors = Math.max(1 - Maths.ramp(u, .1, INDOORS), 1 - back);
+			double away = t - piece.until;
+			double indoors = Math.max(1 - Maths.ramp(away, .1, INDOORS), 1 - back);
 			double[] light = piece.faces.getFirst().light();
 			stage.blocks(mesh, new Matrix4d(moved).mul(piece.home), look, indoors, light, pose.gone * back);
-			double fade = (1 - Maths.ramp(u, .4, 2.2)) * (1 - pose.gone) * there;
+			double fade = (1 - Maths.ramp(away, .4, 2.2)) * (1 - pose.gone) * there;
 			if (fade > 0) {
 				for (Face face : piece.faces) {
 					if (!terrain.lamp(face.cell())) {
