@@ -1,6 +1,5 @@
 package io.github.mchdf.mcutil.client.boss;
 
-import io.github.mchdf.mcutil.client.pixel.Image;
 import io.github.mchdf.mcutil.client.pixel.Pixels;
 import io.github.mchdf.mcutil.net.Wire;
 import java.util.List;
@@ -26,18 +25,19 @@ public final class BossBar {
 	/** How long lost health still glows before it drains away, and what share of the bar drains per millisecond. */
 	private static final double GLOW = 420;
 	private static final double DRAIN = .0007;
-	/** A dead boss's bar stays for a moment and then falls apart. */
-	private static final double DEATH_WAIT = 500;
+	/** How long a dead boss's bar takes to fall apart. */
 	private static final double DEATH = 1500;
 	/** A bar that goes without a death fades. */
 	private static final double FADE = 300;
+	/** The whole bar does not flash again so soon after it did, and it does for so long. */
+	private static final double DAZZLE = 600;
+	private static final double FLASH = 70;
 
-	private final Skin skin;
-	private final Image face;
+	private final Look look;
 	private final Moment moment = new Moment();
 	private Wire.Boss boss;
 	private Words words;
-	private Painter painter;
+	private Look.Brush brush;
 	private Pixels canvas;
 
 	private double start;
@@ -48,7 +48,9 @@ public final class BossBar {
 	private double target;
 	private double ghost;
 	private double hit = NEVER;
+	private double flashed = NEVER;
 	private double broke = NEVER;
+	private double woke = NEVER;
 	private double raged = NEVER;
 	private double stunned = NEVER;
 	/** How long this stagger lasts in all. */
@@ -58,12 +60,12 @@ public final class BossBar {
 
 	public BossBar(Wire.Boss boss, double now) {
 		this.boss = boss;
-		skin = Skins.of(boss.id());
-		face = skin.face(boss.awakened()).image();
-		words = Words.of(boss, skin.color);
+		look = Skins.of(boss.id());
 		start = last = now;
 		hp = target = ghost = health(boss);
 		moment.bounds = bounds(boss);
+		moment.awake = awake(boss);
+		words = look.words(boss, moment);
 		if (boss.stunned() > 0) {
 			stunned = now;
 			stun = boss.stunned() * 1000;
@@ -89,6 +91,11 @@ public final class BossBar {
 		return "DYING".equals(boss.state()) || health(boss) <= 0;
 	}
 
+	/** Whether an awakened boss has come to the phase that only it has. */
+	static boolean awake(Wire.Boss boss) {
+		return boss.awakened() && boss.phase() >= boss.phases();
+	}
+
 	/** Takes in what the server says now. */
 	public void show(Wire.Boss next, double now) {
 		advance(now);
@@ -98,12 +105,16 @@ public final class BossBar {
 			// Whatever it was waiting for, now it is needed.
 			start = Math.min(start, now);
 		}
-		words = Words.of(next, skin.color);
 		moment.bounds = bounds(next);
 		if (dead(next)) {
 			died = Math.min(died, now);
 		} else if (next.phase() > before.phase()) {
 			broke = now;
+			if (awake(next) && !moment.awake) {
+				moment.awake = true;
+				moment.before = moment.stagger;
+				woke = now;
+			}
 		}
 		if (next.enraged() && !before.enraged()) {
 			raged = now;
@@ -115,10 +126,16 @@ public final class BossBar {
 		double share = dead(next) ? 0 : health(next);
 		if (share < target - SCRATCH) {
 			ghost = Math.max(ghost, hp);
-			hp = Math.min(hp, share);
-			hit = now;
+			double from = Math.min(hp, share);
 			moment.seed++;
+			moment.hits.removeIf(old -> now - start - old.at() >= Moment.Hit.LASTS);
+			moment.hits.add(new Moment.Hit(now - start, from * Sheet.SPAN, hp * Sheet.SPAN, moment.seed));
+			hp = from;
 			target = share;
+			hit = now;
+			if (now > flashed + DAZZLE) {
+				flashed = now;
+			}
 		} else {
 			target = Math.max(target, share);
 		}
@@ -138,7 +155,7 @@ public final class BossBar {
 
 	/** Whether nothing is left to be seen. */
 	public boolean over(double now) {
-		return now >= died + DEATH_WAIT + DEATH || now >= left + FADE;
+		return now >= died + look.barStays(moment.awake) + DEATH || now >= left + FADE;
 	}
 
 	double alpha(double now) {
@@ -147,16 +164,17 @@ public final class BossBar {
 
 	/** The words go in five steps before the bar falls apart. */
 	public double wordsAlpha(double now) {
-		return Math.min(alpha(now), 1 - Math.clamp(Math.floor((now - died - 300) / 100), 0, 5) / 5);
+		return Math.min(alpha(now), 1 - Math.clamp(Math.floor((now - died - look.wordsStay(moment.awake)) / 100), 0, 5) / 5);
 	}
 
+	/** What is written around the bar as it was last painted. */
 	public Words words() {
 		return words;
 	}
 
 	/** Pixels from the bar's left end to the outermost one of the face, which may lie in the margin. */
 	int faceLeft() {
-		return skin.headX - face.width() / 2 - 3;
+		return look.faceLeft(boss.awakened());
 	}
 
 	private void advance(double now) {
@@ -179,7 +197,7 @@ public final class BossBar {
 	public void paint(Pixels on, double now, boolean calm) {
 		if (on != canvas) {
 			canvas = on;
-			painter = new Painter(new Sheet(on), skin, face);
+			brush = look.brush(new Sheet(on), boss.awakened());
 		}
 		advance(now);
 		double way = 1 - Math.clamp((now - start) / ENTRANCE, 0, 1);
@@ -193,7 +211,7 @@ public final class BossBar {
 		s.groggy = boss.stunned() > 0;
 		s.stagger = s.groggy ? Math.clamp(1 - (now - stunned) / stun, 0, 1) : boss.stagger();
 		s.open = 1 - way * way * way;
-		s.gone = Math.clamp((now - died - DEATH_WAIT) / DEATH, 0, 1);
+		s.gone = Math.clamp((now - died - look.barStays(s.awake)) / DEATH, 0, 1);
 		s.enraged = boss.enraged();
 		s.calm = calm;
 		s.entered = now - start;
@@ -201,6 +219,10 @@ public final class BossBar {
 		s.broke = since(broke, now);
 		s.raged = since(raged, now);
 		s.stunned = since(stunned, now);
-		painter.paint(flow, s);
+		s.woke = since(woke, now);
+		s.dead = died == NOT_YET ? -1 : now - died;
+		s.flash = now < flashed + FLASH;
+		brush.paint(flow, s);
+		words = look.words(boss, s);
 	}
 }

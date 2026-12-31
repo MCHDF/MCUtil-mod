@@ -32,6 +32,6 @@ final class Noise {
 	}
 
 	static int round(double value) {
-		return (int) Math.floor(value + .5);
+		return (int) Math.round(value);
 	}
 }

@@ -10,7 +10,11 @@ import io.github.mchdf.mcutil.net.Wire;
  * ones are two thirds of a GUI pixel to a pixel of the font, so the words have a canvas of their own that is as
  * fine as the screen: {@code zoom} pixels to one of the bar.
  */
-public record Words(String lead, String name, int color, String side, int sideColor, boolean gauge, boolean chance, String traits) {
+public record Words(String lead, String name, String side, boolean gauge, boolean chance, String traits, Hues hues) {
+	/** The colours of the name, of the form and the traits, of the phase, of the two words at the gauge, and of the rim around them all. */
+	public record Hues(int name, int text, int side, int gauge, int chance, int rim) {
+	}
+
 	public static final int WIDTH = Sheet.REACH;
 	public static final int HEIGHT = 64;
 
@@ -23,13 +27,13 @@ public record Words(String lead, String name, int color, String side, int sideCo
 	private static final int AWAKENED = 0xFFFFB3BE;
 
 	static Words of(Wire.Boss boss, int color) {
-		boolean last = boss.awakened() && boss.phase() >= boss.phases();
 		String lead = (boss.awakened() ? "각성한 " : "") + (boss.strong() ? "강한 기운" : "");
-		String phase = last ? "각성 페이즈" : boss.phase() > 1 ? boss.phase() + " 페이즈" : "";
+		String phase = BossBar.awake(boss) ? "각성 페이즈" : boss.phase() > 1 ? boss.phase() + " 페이즈" : "";
 		boolean chance = boss.stunned() > 0;
-		return new Words(lead.strip(), boss.name(), 0xFF000000 | color, boss.enraged() ? "광폭화" : phase,
-				boss.enraged() ? RAGE : boss.awakened() ? AWAKENED : Colors.TEXT, boss.stagger() >= 0, chance,
-				boss.traits() == null || chance ? "" : String.join(" · ", boss.traits()));
+		return new Words(lead.strip(), boss.name(), boss.enraged() ? "광폭화" : phase, boss.stagger() >= 0, chance,
+				boss.traits() == null || chance ? "" : String.join(" · ", boss.traits()),
+				new Hues(0xFF000000 | color, Colors.TEXT, boss.enraged() ? RAGE : boss.awakened() ? AWAKENED : Colors.TEXT,
+						chance ? Colors.GOLD : Colors.SOFT, Colors.GOLD, Colors.INK));
 	}
 
 	/** Draws the words on a canvas {@code zoom} times as large as {@link #WIDTH} by {@link #HEIGHT}. */
@@ -40,27 +44,27 @@ public record Words(String lead, String name, int color, String side, int sideCo
 		PixelFont strong = zoom > 1 ? PixelFont.BOLD : PixelFont.SMALL;
 		int name = LEFT * zoom;
 		if (!lead.isEmpty()) {
-			label(on, plain, lead, name, BESIDE, zoom, small, Colors.TEXT);
+			label(on, plain, lead, name, BESIDE, zoom, small, hues.text);
 			name += plain.width(lead) * small + 3 * zoom;
 		}
-		label(on, PixelFont.BOLD, this.name, name, NAME, zoom, zoom, color);
+		label(on, PixelFont.BOLD, this.name, name, NAME, zoom, zoom, hues.name);
 		int right = Sheet.RIGHT * zoom;
-		label(on, strong, side, right - strong.width(side) * small, BESIDE, zoom, small, sideColor);
+		label(on, strong, side, right - strong.width(side) * small, BESIDE, zoom, small, hues.side);
 		if (gauge) {
-			label(on, plain, "그로기", LEFT * zoom, BELOW, zoom, small, chance ? Colors.GOLD : Colors.SOFT);
+			label(on, plain, "그로기", LEFT * zoom, BELOW, zoom, small, hues.gauge);
 		}
 		if (chance) {
-			label(on, strong, "지금이 기회예요!", (Sheet.LEFT + 115) * zoom, BELOW, zoom, small, Colors.GOLD);
+			label(on, strong, "지금이 기회예요!", (Sheet.LEFT + 115) * zoom, BELOW, zoom, small, hues.chance);
 		}
-		label(on, plain, traits, right - plain.width(traits) * small, BELOW, zoom, small, Colors.TEXT);
+		label(on, plain, traits, right - plain.width(traits) * small, BELOW, zoom, small, hues.text);
 	}
 
 	/** One text with a dark rim as wide as a pixel of the bar. */
-	private static void label(Pixels on, PixelFont font, String text, int x, float line, int zoom, int scale, int color) {
+	private void label(Pixels on, PixelFont font, String text, int x, float line, int zoom, int scale, int color) {
 		int y = Math.round(line * zoom);
 		for (int dy = -zoom; dy <= zoom; dy++) {
 			for (int dx = -zoom; dx <= zoom; dx++) {
-				on.text(font, text, x + dx, y + dy, scale, Colors.INK);
+				on.text(font, text, x + dx, y + dy, scale, hues.rim);
 			}
 		}
 		on.text(font, text, x, y, scale, color);

@@ -1,12 +1,14 @@
 package io.github.mchdf.mcutil.client.boss;
 
+import io.github.mchdf.mcutil.net.Wire;
+
 /**
  * What makes one boss's bar its own: the thing it is made of, how the health in it flows, what flies off it and
  * how it ends. {@link Painter} puts the parts together and adds what all bars have in common.
  *
  * <p>{@code t} is the bar's own time in milliseconds, see {@link Moment#now}.
  */
-abstract class Skin {
+abstract class Skin implements Look {
 	/** Of the boss's name. */
 	int color;
 	/** Three shades of the piece between the face and the trough, light to dark, or null where there is none. */
@@ -26,6 +28,21 @@ abstract class Skin {
 
 	Face face(boolean awakened) {
 		return face;
+	}
+
+	@Override
+	public Brush brush(Sheet on, boolean awakened) {
+		return new Painter(on, this, face(awakened).image());
+	}
+
+	@Override
+	public Words words(Wire.Boss boss, Moment s) {
+		return Words.of(boss, color);
+	}
+
+	@Override
+	public int faceLeft(boolean awakened) {
+		return headX - face(awakened).width() / 2 - 3;
 	}
 
 	/** The thing the bar is made of, around the trough. */

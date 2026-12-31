@@ -58,7 +58,8 @@ final class Sheet {
 		Arrays.fill(argb, 0);
 	}
 
-	private static int index(int x, int y) {
+	/** Where a pixel is in {@link #argb}, -1 outside. */
+	static int index(int x, int y) {
 		return x < -MARGIN || y < 0 || x >= REACH || y >= HEIGHT ? -1 : y * WIDTH + x + MARGIN;
 	}
 

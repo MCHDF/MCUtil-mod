@@ -47,6 +47,11 @@ final class Face {
 		return this;
 	}
 
+	/** How wide the face is on the bar. */
+	int width() {
+		return width * scale;
+	}
+
 	/** The face as large as on the bar; its pixels are either empty or solid. */
 	Image image() {
 		Pixels small = new Pixels(width, height);
