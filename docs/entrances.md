@@ -30,6 +30,7 @@ Everything here is shown by the mod alone. The plugin decides which way, how lon
 | 검은 성의 기사 | `black_knight` | 7.4 | through a gate that opens in the far wall, dragging its sword |
 | 창백한 고목 | `pale_tree` | 6.8 | nearer each time the lights go out |
 | 늪의 사수 | `bog_archer` | 6.8 | under the water of a bog, only the top of its head to be seen; it rises and shoots into the ceiling |
+| 끈적 군주 | `slime_lord` | 6.5 | in dozens of small blobs that melt into one, and then falls flat from the ceiling; the magma cube likewise |
 
 Without the message a boss stands there from the start, as before.
 

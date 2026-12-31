@@ -76,6 +76,21 @@ final class Place {
 		return new Matrix4d().translate(p.x, p.y, p.z).rotateY(Math.atan2(ahead.getStepX(), ahead.getStepZ()));
 	}
 
+	/**
+	 * The same for a thing on a wall: 0 the left one, 1 the right one, 2 the one behind the boss, 3 the one with the doorway;
+	 * {@code along} is from 0 to 1, from the left or from behind. z points into the room.
+	 */
+	Matrix4d wall(int side, double along, double y) {
+		double x = Maths.lerp(left, rightWall, along);
+		double z = Maths.lerp(back, front, along);
+		return switch (side) {
+			case 0 -> frame(left, y, z).rotateY(Math.PI / 2);
+			case 1 -> frame(rightWall, y, z).rotateY(-Math.PI / 2);
+			case 2 -> frame(x, y, back);
+			default -> frame(x, y, front).rotateY(Math.PI);
+		};
+	}
+
 	/** The nearest block inside the room's walls, where the light is that falls on them. */
 	BlockPos inside(double x, double y, double z) {
 		return new BlockPos((int) Maths.clamp(Math.floor(x), low.getX() + 1, high.getX() - 1), (int) Maths.clamp(Math.floor(y), low.getY() + 1, high.getY() - 1),
