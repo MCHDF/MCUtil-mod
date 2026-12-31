@@ -28,6 +28,7 @@ Everything here is shown by the mod alone. The plugin decides which way, how lon
 |---|---|---|---|
 | 모래 무덤 왕 | `sand_king` | 7.3 | out of the ground in a coffin; the lid falls, the king walks out |
 | 회오리 술사 | `gale_caster` | 6.5 | out of a whirlwind that has torn blocks out of the walls; it leaps and lands in a blast of wind |
+| 서리 사냥꾼 | `frost_hunter` | 7.3 | frozen in a block of ice that a blizzard leaves behind; it bursts, the hunter walks out and looses one arrow |
 | 검은 성의 기사 | `black_knight` | 7.4 | through a gate that opens in the far wall, dragging its sword |
 | 창백한 고목 | `pale_tree` | 6.8 | nearer each time the lights go out |
 
