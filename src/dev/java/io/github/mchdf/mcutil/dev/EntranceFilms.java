@@ -13,6 +13,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.core.Direction;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.monster.cubemob.MagmaCube;
 
 /**
  * The bosses' appearances, with the plugin's part played here. They expect the room of {@code tools/boss-room} and in it one
@@ -38,10 +39,11 @@ final class EntranceFilms {
 		List<Integer> bodies = StreamSupport.stream(Minecraft.getInstance().level.entitiesForRendering().spliterator(), false)
 				.filter(entity -> entity instanceof Mob && Math.hypot(entity.getX() - 109.5, entity.getZ() - 109.5) < .8 && entity.getY() > -61 && entity.getY() < -52)
 				.sorted(Comparator.comparing(Entity::isPassenger)).map(Entity::getId).toList();
+		boolean awakened = !bodies.isEmpty() && Minecraft.getInstance().level.getEntity(bodies.getFirst()) instanceof MagmaCube;
 		boolean abyss = ABYSS.contains(id);
 		Session.accept(new Wire.Boss(null, null, null, 0, 0, 0, 0, List.of(), false, false, false, -1, -1, 0, List.of(), false));
-		Session.accept(new Wire.Entrance(id, bodies, age, Entrances.seconds(id), 109.5, -60, 109.5, toward.getStepX(), toward.getStepZ(), 99, -61, 99,
-				21, 9));
+		Session.accept(new Wire.Entrance(id, awakened, bodies, age, Entrances.seconds(id), 109.5, -60, 109.5, toward.getStepX(), toward.getStepZ(),
+				99, -61, 99, 21, 9));
 		Session.accept(new Wire.Boss(id, NAMES.get(id), "INTRO", 600, 600, 1, abyss ? 4 : 2, abyss ? List.of(.75, .5, .25) : List.of(.5), false, false, false,
 				-1, 0, 0, List.of(), false));
 		return String.format(Locale.ROOT, "playing from %.3f", Hud.now());
@@ -54,7 +56,7 @@ final class EntranceFilms {
 
 	/** The boss is dead and the room becomes itself again. */
 	static String over() {
-		Session.accept(new Wire.Entrance(null, List.of(), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0));
+		Session.accept(new Wire.Entrance(null, false, List.of(), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0));
 		return "over";
 	}
 }

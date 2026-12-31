@@ -46,6 +46,8 @@ abstract class Entrance implements Effect {
 	final double after;
 	Place place;
 	Terrain terrain;
+	/** Whether it is the boss's stronger form; its body may not be known yet when the scene begins. */
+	boolean awakened;
 	private int[] bodies;
 	private ClientLevel level;
 	private double pace;
@@ -59,14 +61,15 @@ abstract class Entrance implements Effect {
 		this.after = after;
 	}
 
-	/** Gets it ready to be played from {@code age} seconds on, out of {@code seconds} the server gives it. */
-	final void prepare(ClientLevel level, Place place, int[] bodies, double age, double seconds) {
+	/** Gets it ready to be played from where it is by now, in as many seconds as the server gives it. */
+	final void prepare(ClientLevel level, Place place, Wire.Entrance said) {
 		this.level = level;
 		this.place = place;
-		this.bodies = bodies;
-		pace = length / Math.max(.5, seconds);
-		t = before = age * pace;
-		began = Hud.now() - age;
+		bodies = said.bodies().stream().mapToInt(Integer::intValue).toArray();
+		awakened = said.awakened();
+		pace = length / Math.max(.5, said.seconds());
+		t = before = said.age() * pace;
+		began = Hud.now() - said.age();
 		terrain = new Terrain(level, place);
 		terrain();
 		terrain.step(t, false);

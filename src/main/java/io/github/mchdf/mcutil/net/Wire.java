@@ -133,13 +133,14 @@ public final class Wire {
 
 	/**
 	 * State: a boss makes its appearance, {@code id} null once its fight is over and the room goes back to what it was.
-	 * {@code bodies} are the entities that appear together, the boss itself first. On the server they stand where the
-	 * fight begins from the start, at {@code x y z}; the mod draws them on their way there. That way leads towards the
-	 * doorway the party came in through, and {@code towardX towardZ} is the direction to it, along one axis. {@code age}
-	 * of its {@code seconds} have already passed. The room is a box of {@code size} by {@code height} by {@code size}
-	 * blocks, walls, floor and ceiling included, and {@code roomX roomY roomZ} is its lowest corner.
+	 * {@code bodies} are the entities that appear together, the boss itself first; the mod may hear this before it knows
+	 * them. On the server they stand where the fight begins from the start, at {@code x y z}; the mod draws them on their
+	 * way there. That way leads towards the doorway the party came in through, and {@code towardX towardZ} is the direction
+	 * to it, along one axis. {@code age} of its {@code seconds} have already passed. The room is a box of {@code size} by
+	 * {@code height} by {@code size} blocks, walls, floor and ceiling included, and {@code roomX roomY roomZ} is its lowest
+	 * corner.
 	 */
-	public record Entrance(String id, List<Integer> bodies, double age, double seconds, double x, double y, double z,
+	public record Entrance(String id, boolean awakened, List<Integer> bodies, double age, double seconds, double x, double y, double z,
 			int towardX, int towardZ, int roomX, int roomY, int roomZ, int size, int height) implements Message {
 	}
 

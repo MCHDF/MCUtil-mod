@@ -14,6 +14,7 @@ Everything here is shown by the mod alone. The plugin decides which way, how lon
 - It sends `Wire.Entrance` as a state message to every viewer with the mod when the fight begins, again to whoever comes
   in later (with `age` counted on), and with `id` null when the fight is over, whichever way.
   `age` must not count as news: leave it out of the state's key, as `ModBoss.withoutTime` does for the 그로기.
+- `awakened`: whether it is the stronger form. The scene has to know at once, and the boss itself may come after the message.
 - `bodies`: entity ids, first the boss, then whoever rides on it. `x y z`: the spot where it stands, its feet.
 - `towardX towardZ`: one step in the direction of the doorway the first of the party came in through, (0, 1) for south.
   The boss is turned that way for everybody, players without the mod too: they see it stand there and face them.

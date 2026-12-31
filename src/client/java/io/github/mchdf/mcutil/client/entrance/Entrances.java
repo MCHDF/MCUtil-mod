@@ -96,7 +96,7 @@ public final class Entrances {
 		}
 		Entrance entrance = scene.get();
 		Place place = new Place(said);
-		entrance.prepare(level, place, said.bodies().stream().mapToInt(Integer::intValue).toArray(), said.age(), said.seconds());
+		entrance.prepare(level, place, said);
 		room = new Room(level, entrance, place);
 		if (said.age() < said.seconds()) {
 			barAt = Hud.now() + said.seconds() - said.age() - BAR;

@@ -7,7 +7,6 @@ import static io.github.mchdf.mcutil.client.fx.Maths.noise;
 import static io.github.mchdf.mcutil.client.fx.Maths.ramp;
 import static io.github.mchdf.mcutil.client.fx.Maths.rnd;
 
-import io.github.mchdf.mcutil.client.Session;
 import io.github.mchdf.mcutil.client.fx.Body;
 import io.github.mchdf.mcutil.client.fx.Burst;
 import io.github.mchdf.mcutil.client.fx.Draw;
@@ -16,13 +15,10 @@ import io.github.mchdf.mcutil.client.fx.Maths;
 import io.github.mchdf.mcutil.client.fx.Post;
 import io.github.mchdf.mcutil.client.fx.Scene;
 import io.github.mchdf.mcutil.client.sound.Clip;
-import io.github.mchdf.mcutil.net.Wire;
 import java.util.ArrayList;
 import java.util.List;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.entity.state.SlimeRenderState;
 import net.minecraft.util.LightCoordsUtil;
-import net.minecraft.world.entity.monster.cubemob.MagmaCube;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -85,15 +81,9 @@ final class SlimeLord extends Entrance {
 		return stuff == EMBER;
 	}
 
-	/** The awakened one is a magma cube; who it is may be told before it is there. */
-	private boolean awakened() {
-		Wire.Boss said = Session.get(Wire.Boss.class);
-		return Minecraft.getInstance().level.getEntity(boss()) instanceof MagmaCube || said != null && "slime_lord".equals(said.id()) && said.awakened();
-	}
-
 	@Override
 	void terrain() {
-		stuff = awakened() ? EMBER : SLIME;
+		stuff = awakened ? EMBER : SLIME;
 		gather();
 		BlockState[] floor = hot() ? blocks(Blocks.BLACKSTONE, Blocks.SMOOTH_BASALT, Blocks.POLISHED_BLACKSTONE, Blocks.BASALT)
 				: blocks(Blocks.MOSSY_COBBLESTONE, Blocks.TUFF, Blocks.MOSSY_STONE_BRICKS, Blocks.MOSSY_COBBLESTONE);
