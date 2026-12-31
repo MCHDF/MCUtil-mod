@@ -12,6 +12,10 @@
 //
 // and includes this file first. p is x and z on FLOOR and CEILING, on LEFT and RIGHT z and the height, on BACK and FRONT
 // x and the height. Colours are as on the screen.
+//
+// Whoever wants the light to run otherwise than evenly in all directions also says, before the include,
+//
+//     #define RAGGED(p, side) …       how many blocks later (or, less than 0, sooner) it gets to a place
 
 const int FLOOR = 0, CEILING = 1, LEFT = 2, RIGHT = 3, BACK = 4, FRONT = 5;
 const float TAU = 6.2831853, PIXEL = 1. / 16.;
@@ -33,6 +37,9 @@ layout(location = 0) out vec4 fragColor;
 Ink inlay(vec2 p, int side);
 float line(float d, float wide);
 #define T Eye.w
+#ifndef RAGGED
+#define RAGGED(p, side) (noise((p) * 1.7 + 9.) * .8)
+#endif
 
 // ---- putting it together ----
 
@@ -177,7 +184,7 @@ float wave(float far) {
 
 vec4 draw(vec2 at, int side) {
     vec2 pixel = floor(at / PIXEL), p = (pixel + .5) * PIXEL;
-    float ragged = hash(pixel) * .35 + noise(p * 1.7 + 9.) * .8;
+    float ragged = hash(pixel) * .35 + RAGGED(p, side);
     float far = reach(p, side), past = (T - Front.x) * Front.y - far - ragged;
     if (past < 0.) return vec4(0.);
     Ink ink = inlay(p, side);
