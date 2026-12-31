@@ -4,12 +4,15 @@ import com.google.common.collect.MapMaker;
 import com.mojang.renderpearl.api.pipeline.ColorTargetState;
 import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import io.github.mchdf.mcutil.MCUtil;
+import io.github.mchdf.mcutil.client.ShaderPack;
 import io.github.mchdf.mcutil.client.fx.Light;
 import io.github.mchdf.mcutil.client.gui.Hud;
 import java.util.HashMap;
 import java.util.Map;
 import net.minecraft.client.model.object.projectile.TridentModel;
 import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.item.ItemStackRenderState;
+import net.minecraft.client.renderer.item.TrackingItemStackRenderState;
 import net.minecraft.client.renderer.rendertype.RenderSetup;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.rendertype.TextureTransform;
@@ -23,7 +26,8 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * The light in the tier's colour that runs over a weapon from the third tier up, wherever its model is drawn: in
- * anybody's hand, and on a screen. It takes the place of the game's enchantment glint.
+ * anybody's hand, and on a screen. It takes the place of the game's enchantment glint, which only stays where a
+ * {@link ShaderPack} draws the weapon.
  */
 public final class Shine {
 	private static final int LOWEST = 3;
@@ -50,10 +54,20 @@ public final class Shine {
 	static void init() {
 	}
 
-	/** What runs over this item, or null if it is no weapon or of too low a tier. */
-	public static @Nullable Shine of(ItemStack item) {
-		Weapon weapon = Weapon.of(item);
+	/** What runs over this item when it is drawn from {@code output}, or null if it is no weapon, of too low a tier, or left to a pack. */
+	public static @Nullable Shine of(ItemStack item, ItemStackRenderState output) {
+		Weapon weapon = isLeftToPack(output) ? null : Weapon.of(item);
 		return weapon == null || weapon.tier() < LOWEST ? null : SHINES.computeIfAbsent(weapon, Shine::of);
+	}
+
+	/** Whether the game's glint makes way on this item. */
+	public static boolean replacesGlint(ItemStack item, ItemStackRenderState output) {
+		return Weapon.of(item) != null && !isLeftToPack(output);
+	}
+
+	/** Only items on a screen are tracked; all others are in the world. */
+	private static boolean isLeftToPack(ItemStackRenderState output) {
+		return ShaderPack.inUse() && !(output instanceof TrackingItemStackRenderState);
 	}
 
 	private static Shine of(Weapon weapon) {

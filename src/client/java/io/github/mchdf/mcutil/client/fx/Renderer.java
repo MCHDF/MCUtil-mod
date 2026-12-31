@@ -10,6 +10,7 @@ import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import com.mojang.renderpearl.api.textures.FilterMode;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
 import io.github.mchdf.mcutil.MCUtil;
+import io.github.mchdf.mcutil.client.ShaderPack;
 import java.util.Optional;
 import java.util.OptionalDouble;
 import org.joml.Vector4f;
@@ -20,7 +21,8 @@ import org.jspecify.annotations.Nullable;
  * Brings a {@link Frame} onto the screen in two parts. {@link #world}, once the world is drawn: solid things go into the
  * game's picture, and the world's depth is put aside, because the game clears it for the hand. {@link #finish}, once
  * the hand is drawn: the light goes into a picture of its own, blooms, is laid over the game's, and all of it is bent
- * and coloured on its way back. The HUD comes later and is never touched.
+ * and coloured on its way back. The HUD comes later and is never touched. Where a {@link ShaderPack} draws the world, the
+ * solid things wait for the second part too: its picture is only finished in between.
  */
 final class Renderer {
 	/** Seconds without an effect after which the memory is given back; the next blow should not have to wait for it. */
@@ -33,6 +35,7 @@ final class Renderer {
 	private GpuBufferSlice[] slices;
 	private boolean broken;
 	private boolean ready;
+	private boolean waiting;
 	private boolean keeping;
 	private double idle;
 
@@ -79,14 +82,9 @@ final class Renderer {
 		uniforms.write(frame, main.width, main.height, time, tunnel);
 		slices = vertices.upload(frame.world, frame.over, frame.solids);
 		CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
-		if (frame.solids.vertices() > 0) {
-			GpuTextureView pictures = Pictures.upload();
-			try (RenderPass pass = encoder.createRenderPass(() -> "Effect things", main.getColorTextureView(), Optional.empty(),
-					main.getDepthTextureView(), OptionalDouble.empty())) {
-				start(pass, Pipelines.SOLID);
-				texture(pass, "Pictures", pictures, FilterMode.NEAREST);
-				quads(pass, frame.solids, slices[2]);
-			}
+		waiting = ShaderPack.inUse();
+		if (!waiting) {
+			things(encoder, main, main.getDepthTextureView());
 		}
 		encoder.copyTextureToTexture(main.getDepthTexture(), targets.worldDepth.texture(), 0, 0, 0, 0, 0, main.width, main.height);
 		ready = true;
@@ -98,6 +96,9 @@ final class Renderer {
 		}
 		ready = false;
 		CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
+		if (waiting) {
+			things(encoder, main, targets.worldDepth.view());
+		}
 		if (frame.post.kept && !keeping) {
 			encoder.copyTextureToTexture(main.getColorTexture(), targets.kept().texture(), 0, 0, 0, 0, 0, main.width, main.height);
 		}
@@ -127,6 +128,19 @@ final class Renderer {
 		}
 		uniforms.rotate();
 		vertices.rotate();
+	}
+
+	/** Puts the solid things into the game's picture where nothing in {@code depth} hides them, and into that as well. */
+	private void things(CommandEncoder encoder, RenderTarget main, GpuTextureView depth) {
+		if (frame.solids.vertices() == 0) {
+			return;
+		}
+		GpuTextureView pictures = Pictures.upload();
+		try (RenderPass pass = encoder.createRenderPass(() -> "Effect things", main.getColorTextureView(), Optional.empty(), depth, OptionalDouble.empty())) {
+			start(pass, Pipelines.SOLID);
+			texture(pass, "Pictures", pictures, FilterMode.NEAREST);
+			quads(pass, frame.solids, slices[2]);
+		}
 	}
 
 	private void bloom(CommandEncoder encoder) {

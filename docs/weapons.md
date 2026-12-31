@@ -10,7 +10,8 @@ entities from them and `Onlookers.particles` leaves them out. Everyone else sees
 
 - **Which weapon it is** stands on the item: `PublicBukkitValues` → `mcutil:dungeon_weapon`, "family;tier;trait,trait".
 - **The light that runs over a weapon** from tier 3 up (`Shine`), in every hand and on every screen. It takes the
-  place of the enchantment glint.
+  place of the enchantment glint, except in a world that a shader pack draws (`ShaderPack`): there the weapon is left to
+  the game, glint and all.
 - **Swings** (`Swings`) of every player, as soon as the arm moves: at once for one's own. Like the plugin, the mod
   leaves out a swing that comes less than 0.8 of the weapon's recovery after the last one drawn.
 - **Drawing a bow, raising a trident, charging a cannon**: from how long the item has been in use.

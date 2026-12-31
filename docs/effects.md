@@ -223,5 +223,10 @@ draws solid things into the game's picture and copies the depth. After the hand 
 the look of the hand (`merge`) and bends and colours the result (`post`). The game's picture goes through the inverse of the
 design's tone curve first, so without an effect in it every pixel comes out as it went in.
 
+A shader pack of Iris finishes its picture between these two moments and knows none of our pipelines before it has
+(`ShaderPack`). While one is in use the solid things are therefore drawn together with the light, against the copied depth.
+Anything new that is drawn with a pipeline of its own while the world is drawn needs such a way too, or it is missing or in
+shreds. To try it, put Iris and its Sodium into `run/mods` and a pack into `run/shaderpacks`; `key k` switches it on and off.
+
 `Uniforms` and `include/frame.glsl` list the same fields in the same order; change both. No texture is read while it is drawn
 into, and depths are compared in the shader, with the projection's own numbers, so that both Vulkan and OpenGL can do it.

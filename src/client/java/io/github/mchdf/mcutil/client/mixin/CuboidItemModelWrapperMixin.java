@@ -3,7 +3,6 @@ package io.github.mchdf.mcutil.client.mixin;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.sugar.Local;
 import io.github.mchdf.mcutil.client.weapon.Shine;
-import io.github.mchdf.mcutil.client.weapon.Weapon;
 import net.minecraft.client.renderer.item.CuboidItemModelWrapper;
 import net.minecraft.client.renderer.item.ItemStackRenderState;
 import net.minecraft.client.resources.model.geometry.ItemQuads;
@@ -16,14 +15,14 @@ import org.spongepowered.asm.mixin.injection.ModifyArg;
 @Mixin(CuboidItemModelWrapper.class)
 abstract class CuboidItemModelWrapperMixin {
 	@ModifyExpressionValue(method = "update", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/item/ItemStack;hasFoil()Z"))
-	private boolean mcutil$noGlint(boolean foil, @Local(argsOnly = true) ItemStack item) {
-		return foil && Weapon.of(item) == null;
+	private boolean mcutil$noGlint(boolean foil, @Local(argsOnly = true) ItemStackRenderState output, @Local(argsOnly = true) ItemStack item) {
+		return foil && !Shine.replacesGlint(item, output);
 	}
 
 	@ModifyArg(method = "update", at = @At(value = "INVOKE",
 			target = "Lnet/minecraft/client/renderer/item/ItemStackRenderState$LayerRenderState;setQuads(Lnet/minecraft/client/resources/model/geometry/ItemQuads;)V"))
 	private ItemQuads mcutil$shine(ItemQuads quads, @Local(argsOnly = true) ItemStackRenderState output, @Local(argsOnly = true) ItemStack item) {
-		Shine shine = Shine.of(item);
+		Shine shine = Shine.of(item, output);
 		if (shine == null) {
 			return quads;
 		}

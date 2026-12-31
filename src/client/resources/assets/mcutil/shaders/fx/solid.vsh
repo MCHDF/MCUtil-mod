@@ -23,9 +23,10 @@ void main() {
     gone = Gone.x;
     vec4 at = ViewProj * vec4(Position, 1.);
     if (Gone.y > .5) {
-        // Depth is 1 at the eye: this squeezes it into the last hundredth, in front of every wall.
+        // Depth is 1 at the eye: this squeezes it into a hundredth in front of every wall, which is never nearer than
+        // .4, and behind the hand, which Iris puts into the world between .4375 and .5625.
         float depth = (at.z / at.w - Depth.w) / Depth.z;
-        at.z = ((.99 + .01 * depth) * Depth.z + Depth.w) * at.w;
+        at.z = ((.42 + .01 * depth) * Depth.z + Depth.w) * at.w;
     }
     gl_Position = at;
 }
