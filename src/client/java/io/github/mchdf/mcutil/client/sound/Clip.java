@@ -41,6 +41,8 @@ public enum Clip {
 	/** Grows for {@link #CHARGING} seconds, then is cut off. */
 	CHARGE,
 	FUSE, FIZZ, TWINKLE, IGNITE, FLAME, ROCKET, THUNDER,
+	// Of the swamp and whoever lives in it.
+	BUBBLES, BUBBLE_POP, SIMMER, WADE, HEAVY_SPLASH, DRIP, DRIPPING, OOZE, MAGMA_JUMP, LAVA_POP, BOGGED, CACKLE, WITCH, BREW, CRACKLE,
 	// Small things put down.
 	PUT;
 

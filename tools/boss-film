@@ -71,7 +71,10 @@ if not seconds:
     raise SystemExit(f'{boss} has no scene in Entrances')
 length = seconds - a.age + a.after
 # The game's own particles go by its ticks, which run on in real time: they are slowed down as much as the filming is.
-do('thaw', 'cmd tick rate 20', f'call {films_of}#over', 'cmd kill @e[type=!player]', 'wait 2600', f'cmd tp @s {109.5 + x} -60 {109.5 + z} {(yaw + 180) % 360 - 180} {pitch}',
+# A large slime would fall apart into smaller ones that stay.
+do('thaw', 'cmd tick rate 20', f'call {films_of}#over', *(f'cmd execute as @e[type={x}] run data merge entity @s {{Size:0}}' for x in ('slime', 'magma_cube')),
+   'cmd kill @e[type=!player]', 'wait 2600',
+   f'cmd tp @s {109.5 + x} -60 {109.5 + z} {(yaw + 180) % 360 - 180} {pitch}',
    'cmd kill @e[type=item]', f'cmd summon {mob} 109.5 -60 109.5 {{{given}}}', 'wait 900',
    f'cmd tick rate {max(1, round(110 / a.rate))}', 'wait 300')
 if a.sound:

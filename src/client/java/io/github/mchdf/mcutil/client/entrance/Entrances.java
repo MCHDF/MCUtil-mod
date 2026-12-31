@@ -29,10 +29,13 @@ public final class Entrances {
 	private static final double BAR = 1.1;
 
 	static {
+		ALL.put("bog_archer", BogArcher::new);
 		ALL.put("sand_king", SandKing::new);
 		ALL.put("black_knight", BlackKnight::new);
 		ALL.put("pale_tree", PaleTree::new);
 		ALL.put("deep_warden", DeepWarden::new);
+		ALL.put("slime_lord", SlimeLord::new);
+		ALL.put("swamp_witch", SwampWitch::new);
 	}
 
 	/** A room that a boss has changed. */
