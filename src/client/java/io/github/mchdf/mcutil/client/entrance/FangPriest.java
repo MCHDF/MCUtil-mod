@@ -91,6 +91,8 @@ final class FangPriest extends Entrance {
 
 	@Override
 	void terrain() {
+		// The light comes out of the throat together with the fangs, as fast as their rows, and the teeth along the walls grow behind it.
+		inlay = new Inlay("fang_priest", terrain, ROWS, (rowZ(1) - rowZ(0)) / NEXT, 0, place.back);
 		Direction.Axis across = place.right.getAxis();
 		terrain.turn(cell -> {
 			if (cell.floor()) {
@@ -112,6 +114,21 @@ final class FangPriest extends Entrance {
 			// At first only the chapel; what gives it away comes afterwards.
 			return flesh ? far + 1.1 : far;
 		});
+	}
+
+	/** The mouth on the floor does what the jaws and the fangs do, and its eye opens when the priest lifts its head. */
+	@Override
+	void cues(double[] cues, double t) {
+		double bite = SNAP + BITE * .42;
+		double gape = 1 - Math.pow(ramp(t, SHUT - .17, SHUT), 2.2) + ease(ramp(t, OPEN, OPEN + .5));
+		// Shut again with the fangs around the priest; for the fight it stays nearly closed.
+		cues[0] = gape * (1 - Math.pow(ramp(t, bite - .15, bite), 2.2)) + .35 * ease(ramp(t, length - .2, length + 1.6));
+		cues[1] = way(RAISE - .15, RAISE + .35);
+		cues[2] = Math.max(0, t - bite) * 13;
+		cues[3] = ramp(t, bite, bite + .04) * (1 - ramp(t, bite + .35, bite + 1.7));
+		// When the jaws shut, a wave runs from them through the room.
+		cues[6] = OFF + Math.max(0, t - SHUT) * 15;
+		cues[7] = ramp(t, SHUT, SHUT + .04) * (1 - ramp(t, SHUT + .3, SHUT + 1.3));
 	}
 
 	// ---- the priest ----
