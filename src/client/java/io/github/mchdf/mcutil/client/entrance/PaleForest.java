@@ -50,8 +50,8 @@ final class PaleForest {
 	private static final int NEAR = 15;
 
 	/** Trunks: where, how thick, how high. */
-	private static final double[][] GIANTS = {{-16.8, -12.5, 3.0, 46}, {19.5, -15.5, 3.2, 48}, {-20.5, 6, 2.7, 44}, {20.5, 5, 2.9, 46}, {-10.5, -32, 3.0, 46}, {-15.5, 21.5, 2.8, 45},
-			{14.5, 22, 2.7, 46}, {31, -30, 2.6, 44}};
+	private static final double[][] GIANTS = {{-16.8, -12.5, 3.0, 41}, {19.5, -15.5, 3.2, 42}, {-20.5, 6, 2.7, 40}, {20.5, 5, 2.9, 41}, {-10.5, -32, 3.0, 42}, {-15.5, 21.5, 2.8, 40},
+			{14.5, 22, 2.7, 41}, {31, -30, 2.6, 42}};
 	private static final double[][] CROOKED = {{8.2, -24, 13}, {-17.5, -23, 9}, {25, -20, 11}, {-14, 13, 9}, {14.5, 13.5, 10}, {1.5, 18.5, 9}, {-26, -4, 12}, {27, -5, 11}, {-3, -17.5, 7}, {-25, 16, 10},
 			{25, 15, 9}};
 	private static final double[][] MIDDLE = {{-24, -40}, {-9, -50}, {40, -34}, {-40, -14}, {-41, 12}, {42, 9}, {32, 34}, {-28, 38}, {4, 46}};
@@ -139,7 +139,7 @@ final class PaleForest {
 		Mesh[] far = new Mesh[3];
 		for (int i = 0; i < far.length; i++) {
 			Voxels tree = new Voxels();
-			giant(tree, 0, 0, 1.45 + .2 * i, 23, i * 31 + 90, 3, false);
+			giant(tree, 0, 0, 1.45 + .2 * i, 20.5, i * 31 + 90, 3, false);
 			far[i] = faded(tree).mesh();
 		}
 		for (int i = 0; i < MIDDLE.length; i++) {

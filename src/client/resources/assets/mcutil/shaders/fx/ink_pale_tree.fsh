@@ -86,9 +86,9 @@ Ink onFloor(vec2 p) {
             float s = fract(r * 2.4 + noise(vec2(atan(p.x, -p.y) * 9., 3.)) * 2.);
             lay(ink, step(s, .26), BARK * 1.35, .95);
         }
-        inset(ink, f - RIM, PIXEL * 2., BONE, p);
+        inset(ink, f - RIM, PIXEL * 2., BONE * .86, p);
         inset(ink, f - RIM - .56, PIXEL, SILVER * .8, p);
-        shine(ink, halo(f - RIM, .30) * (.09 + 1.0 * fresh + .12 * CueA.w), ACCENT);
+        shine(ink, halo(f - RIM, .30) * (.05 + 1.0 * fresh + .06 * CueA.w), ACCENT);
 
         // It has dried and split: from the rim inwards and from the heart outwards.
         for (int i = 0; i < 6; i++) {

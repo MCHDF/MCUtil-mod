@@ -12,7 +12,7 @@ float toMoon(vec3 way) {
 // The mist itself: what everything far away turns into.
 vec3 mist(vec3 way) {
     float up = way.y, near = exp(-toMoon(way) * 1.9);
-    vec3 c = mix(vec3(.545, .585, .578), vec3(.235, .260, .280), smoothstep(-.02, .90, up));
+    vec3 c = mix(vec3(.545, .585, .578), vec3(.285, .312, .330), smoothstep(-.02, .90, up));
     c = mix(c, vec3(.440, .470, .460), smoothstep(.02, -.30, up));
     return c + vec3(.29, .30, .27) * near * near + vec3(.10, .105, .10) * near;
 }
@@ -47,8 +47,8 @@ vec3 sky(vec3 way) {
     // Clouds torn open: behind them it is night.
     vec2 q = d.xz / (abs(up) + .22);
     float n = fbm(q * .9 + vec2(T * .012, -T * .008)), m = fbm(q * 2.3 + 20. - vec2(T * .02, 0.));
-    float torn = smoothstep(.50, .33, n * .7 + m * .3) * smoothstep(.10, .42, up);
-    c = mix(c, vec3(.030, .038, .052) + stars(way, 60., .10, .13) * .5, torn * .85);
+    float torn = smoothstep(.50, .33, n * .7 + m * .3) * smoothstep(.20, .60, up);
+    c = mix(c, vec3(.060, .072, .090) + stars(way, 60., .10, .13) * .5, torn * .85);
     c += vec3(.13, .135, .125) * smoothstep(.05, .0, abs(n * .7 + m * .3 - .47)) * smoothstep(.10, .5, up) * (.35 + 2. * exp(-near * 1.5));
 
     // The moon, with its seas and craters; the mist eats it from below.
@@ -93,6 +93,6 @@ vec4 air(vec3 way, float far, vec3 at) {
     vec2 past = max(Room.xy - at.xz, at.xz - Room.zw);
     k *= smoothstep(.9, 5., max(max(past.x, past.y), at.y - State.x));
     // And what is high up is lost in it.
-    float above = smoothstep(15., 46., at.y + (drift - .5) * 9.);
+    float above = smoothstep(15., 40., at.y + (drift - .5) * 9.);
     return vec4(mist(way) * mix(1., .97, above), 1. - exp(-k) * (1. - above));
 }
