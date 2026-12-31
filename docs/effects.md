@@ -228,7 +228,10 @@ design's tone curve first, so without an effect in it every pixel comes out as i
 A shader pack of Iris finishes its picture between these two moments and knows none of our pipelines before it has
 (`ShaderPack`). While one is in use the solid things are therefore drawn together with the light, against the copied depth.
 Anything new that is drawn with a pipeline of its own while the world is drawn needs such a way too, or it is missing or in
-shreds. To try it, put Iris and its Sodium into `run/mods` and a pack into `run/shaderpacks`; `key k` switches it on and off.
+shreds. Nor can the depth it leaves behind be taken at its word: many packs draw every picture a little aside, by less than a
+pixel, to smooth its edges over several of them, and then a wall is now before and now behind what was meant to lie just on it
+(`Renderer.loosen`). To try it, put Iris and its Sodium into `run/mods` and a pack into `run/shaderpacks`, one that does so, such
+as MakeUp Ultra Fast; `key k` switches it on and off.
 
 `Stage` is the other thing that is drawn into the world: lines let into the blocks of a room, and what lies beyond walls that
 have broken open (`entrances.md`). It needs no light of its own, so it takes part in the game's own pass

@@ -30,6 +30,7 @@ final class Targets {
 	final Target picture;
 	final Target[] bloom = new Target[BLOOMS];
 	private @Nullable Target kept;
+	private @Nullable Target packDepth;
 
 	Targets(int width, int height) {
 		this.width = width;
@@ -50,6 +51,14 @@ final class Targets {
 		return kept;
 	}
 
+	/** The world's depth as a shader pack has left it. */
+	Target packDepth() {
+		if (packDepth == null) {
+			packDepth = Target.of("shader pack's depth", GpuFormat.D32_FLOAT, width, height);
+		}
+		return packDepth;
+	}
+
 	void close() {
 		worldDepth.close();
 		light.close();
@@ -59,6 +68,9 @@ final class Targets {
 		}
 		if (kept != null) {
 			kept.close();
+		}
+		if (packDepth != null) {
+			packDepth.close();
 		}
 	}
 }

@@ -86,7 +86,8 @@ final class Renderer {
 		if (!waiting) {
 			things(encoder, main, main.getDepthTextureView());
 		}
-		encoder.copyTextureToTexture(main.getDepthTexture(), targets.worldDepth.texture(), 0, 0, 0, 0, 0, main.width, main.height);
+		Targets.Target to = waiting ? targets.packDepth() : targets.worldDepth;
+		encoder.copyTextureToTexture(main.getDepthTexture(), to.texture(), 0, 0, 0, 0, 0, main.width, main.height);
 		ready = true;
 	}
 
@@ -97,6 +98,7 @@ final class Renderer {
 		ready = false;
 		CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
 		if (waiting) {
+			loosen(encoder, main, targets.packDepth(), targets.worldDepth);
 			things(encoder, main, targets.worldDepth.view());
 		}
 		if (frame.post.kept && !keeping) {
@@ -128,6 +130,19 @@ final class Renderer {
 		}
 		uniforms.rotate();
 		vertices.rotate();
+	}
+
+	/**
+	 * Makes the depth of the world that a shader pack has left behind fit to be compared with something. A pack may draw every picture a
+	 * little aside, by less than a pixel, to smooth its edges over several of them. So every pixel gets the depth of the farthest one next
+	 * to it, and what lies close before a wall is not lost behind it.
+	 */
+	static void loosen(CommandEncoder encoder, RenderTarget main, Targets.Target from, Targets.Target to) {
+		try (RenderPass pass = encoder.createRenderPass(() -> "Loose depth", main.getColorTextureView(), Optional.empty(), to.view(), OptionalDouble.empty())) {
+			pass.setPipeline(RenderSystem.getCompiledPipeline(Pipelines.FARTHEST));
+			texture(pass, "From", from.view(), FilterMode.NEAREST);
+			pass.draw(3, 1, 0, 0);
+		}
 	}
 
 	/** Puts the solid things into the game's picture where nothing in {@code depth} hides them, and into that as well. */

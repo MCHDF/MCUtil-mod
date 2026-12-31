@@ -74,7 +74,11 @@ final class Pipelines {
 	static final RenderPipeline UP = add(screen("up", HDR, "From").withColorTargetState(target(BlendFunction.ADDITIVE, HDR)));
 	static final RenderPipeline MERGE = add(screen("merge", HDR, FRAME, "Scene", "WorldDepth", "HandDepth", "Light"));
 	static final RenderPipeline POST = add(screen("post", GpuFormat.RGBA8_UNORM, FRAME, "Picture", "Bloom", "Kept", "WorldDepth"));
-	static final List<RenderPipeline> ALL = List.of(LIGHT, SOLID, BRIGHT, DOWN, UP, MERGE, POST);
+	/** Only its depth is wanted, but OpenGL does not draw without a colour. */
+	static final RenderPipeline FARTHEST = add(screen("farthest", GpuFormat.RGBA8_UNORM, "From")
+			.withDepthStencilState(new DepthStencilState(CompareOp.ALWAYS_PASS, true))
+			.withColorTargetState(new ColorTargetState(Optional.empty(), GpuFormat.RGBA8_UNORM, ColorTargetState.WRITE_NONE)));
+	static final List<RenderPipeline> ALL = List.of(LIGHT, SOLID, BRIGHT, DOWN, UP, MERGE, POST, FARTHEST);
 
 	/** Lines on floor, walls and ceiling, over the blocks that are drawn already. */
 	static final Map<String, RenderPipeline> INKS = each(INKED, boss -> surface("ink_" + boss, STAGE, "Lightmap")
