@@ -95,6 +95,8 @@ final class FrostHunter extends Entrance {
 
 	@Override
 	void terrain() {
+		// The cold that was shut in with it runs out over the floor and freezes into a crystal.
+		inlay = new Inlay("frost_hunter", terrain, BURST, 10, 0, frozen());
 		terrain.turn(cell -> {
 			double drift = noise(cell.x() * .42 + 15) * .5 + noise(cell.z() * .42 + 55) * .5 + (cell.n() - .5) * .22;
 			if (cell.floor()) {
@@ -109,6 +111,18 @@ final class FrostHunter extends Entrance {
 			double blown = noise(along * .5 + 7) * 2.4;
 			return cell.row() < blown ? SNOW : drift > .50 || cell.n() < .3 ? WHITE : cell.n() < .8 ? CALCITE : SMOOTH;
 		}, cell -> creeps(cell.x(), cell.z()) + cell.other(1) * .25 + (cell.wall() ? cell.row() * .07 : cell.ceiling() ? .45 : 0));
+	}
+
+	@Override
+	void cues(double[] cues, double t) {
+		// The shot runs along the arrow in the floor as fast as the one in the air above it, and passes the hunter together with it.
+		cues[0] = 1 + (t - LOOSE) * (place.front - 1) / FLIGHT;
+		cues[1] = ramp(t, LOOSE - .16, LOOSE - .1) * (1 - ramp(t, LOOSE + .5, LOOSE + 2.2));
+		// Then all the lines flare up around its feet, and the wall cracks where it has hit.
+		cues[2] = Math.max(0, t - LOOSE) * 14;
+		cues[3] = ramp(t, LOOSE, LOOSE + .05) * (1 - ramp(t, LOOSE + .3, LOOSE + 1.8));
+		cues[4] = mark();
+		cues[5] = out3(ramp(t, LOOSE + FLIGHT, LOOSE + FLIGHT + .3));
 	}
 
 	@Override
