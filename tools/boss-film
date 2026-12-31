@@ -2,7 +2,7 @@
 """Films a boss's appearance in the running game (tools/play), in the room of tools/boss-room.
 
     tools/boss-film sand_king                     from the doorway, as build/dev/films/sand_king.mp4
-    tools/boss-film sand_king side                from the side: door, side, back, near
+    tools/boss-film sand_king side                from the side: door, up (what hides behind the health bar otherwise), side, back, near
     tools/boss-film black_knight round            all round in the finished room
     tools/boss-film sand_king --from west         the party came in from the west
     tools/boss-film sand_king --sound             with what is to be heard there: needs numpy, and the game started with
@@ -31,9 +31,10 @@ BOSSES = {
     'black_knight': ('wither_skeleton', SIZE.format(1.4), HAND.format('netherite_sword')),
     'pale_tree': ('creaking', SIZE.format(1.6)),
     'deep_warden': ('warden',),
+    'void_queen': ('zombie',),
 }
 # Where the camera stands, counted from the middle of the room, if the party came in from the south; and where it looks.
-VIEWS = {'door': (0, 8.1, 180, 2), 'side': (-7.7, 5, -132, 2), 'back': (7, -7.5, 40, 4), 'near': (2, 3.5, 157, -8), 'round': (0, 5.5, 180, 0)}
+VIEWS = {'door': (0, 8.1, 180, 2), 'up': (0, 8.1, 180, -6), 'side': (-7.7, 5, -132, 2), 'back': (7, -7.5, 40, 4), 'near': (2, 3.5, 157, -8), 'round': (0, 5.5, 180, 0)}
 # Looking all round: how long it takes, and how far up.
 ROUND = (12, -34)
 SIDES = ('south', 'west', 'north', 'east')
@@ -83,7 +84,7 @@ do('thaw', 'cmd tick rate 20', f'call {films_of}#over', *(f'cmd execute as @e[ty
    'cmd kill @e[type=!player]', 'wait 2600',
    f'cmd tp @s {109.5 + x} -60 {109.5 + z} {(yaw + 180) % 360 - 180} {pitch}',
    'cmd kill @e[type=item]', f'cmd summon {mob} 109.5 -60 109.5 {{{given}}}', 'wait 900',
-   f'cmd tick rate {max(1, round(110 / a.rate))}', 'wait 300')
+   f'cmd tick rate {min(19, max(1, round(110 / a.rate)))}', 'wait 300')
 if a.sound:
     do('volume 1', 'heard')
 began = time.time()
@@ -97,36 +98,68 @@ films.mkdir(exist_ok=True)
 
 
 def mix(heard, start, wav):
-    """Puts the sounds the game says it played together, by the clock of the film, as they are heard where the camera stands."""
-    import numpy
+    """Puts the sounds the game says it played together, by the clock of the film, as the game would have them heard where the camera stands."""
+    import functools, numpy
     rate = 44100
     # The other sounds of the game (steps, the mobs' own) are not of the scene; what is summoned is silent anyway.
     index = max(pathlib.Path('~/.gradle/caches/fabric-loom/assets/indexes').expanduser().glob('*.json'))
     objects = json.loads(index.read_text())['objects']
     out = numpy.zeros((int((length + 3) * rate), 2))
-    right = (-math.cos(math.radians(yaw + 180)), -math.sin(math.radians(yaw + 180)))
-    form = re.compile(r'(\S+) (\S+) volume (\S+) pitch (\S+) (?!music|ambient)\S+ (relative )?(\S+) (\S+) (\S+) reach (\S+) clock (\S+)')
+    ahead = (-math.sin(math.radians(yaw)), math.cos(math.radians(yaw)))
+    ear = numpy.array([109.5 + x, -58.38, 109.5 + z])
+    form = re.compile(r'(\S+) (\S+) volume (\S+) pitch (\S+) (?!music|ambient)\S+ (relative )?(\S+) (\S+) (\S+) reach (\S+) clock (\S+)(.*)')
+
+    @functools.lru_cache(maxsize=None)
+    def recording(path):
+        entry = objects.get(f'minecraft/sounds/{path}.ogg')
+        if entry:
+            ogg = index.parent.parent / 'objects' / entry['hash'][:2] / entry['hash']
+            raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', ogg, '-f', 'f32le', '-ac', '2', '-ar', str(rate), '-'], capture_output=True, check=True).stdout
+            return numpy.frombuffer(raw, 'f4').reshape(-1, 2)
+
     count = 0
     for line in heard.splitlines():
         m = form.search(line)
-        if not m:
+        if not m or (wave := recording(m[2])) is None:
             continue
-        at = float(m[10]) - start
-        volume, pitch, reach = float(m[3]), float(m[4]), float(m[9])
-        entry = objects.get(f'minecraft/sounds/{m[2]}.ogg')
-        if not entry or at < -.05 or at > length:
+        # How loud, how high and where it is, from second to second; and when it was broken off.
+        states = [[float(v) for v in (m[10], m[3], m[4], m[6], m[7], m[8])]]
+        end = math.inf
+        for change in m[11].split(' | ')[1:]:
+            if change.endswith('end'):
+                end = float(change.split()[0]) - states[0][0]
+            else:
+                states.append([float(v) for v in change.split()])
+        states = numpy.array(states)
+        at = states[0, 0] - start
+        seconds = states[:, 0] - states[0, 0]
+        if at < -.05 or at > length:
             continue
-        ogg = index.parent.parent / 'objects' / entry['hash'][:2] / entry['hash']
-        raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', ogg, '-f', 'f32le', '-ac', '1', '-ar', str(round(rate / pitch)), '-'], capture_output=True, check=True).stdout
-        wave = numpy.frombuffer(raw, 'f4')
-        dx, dy, dz = (float(m[i]) - c for i, c in ((6, 109.5 + x), (7, -58.38), (8, 109.5 + z)))
-        far = math.sqrt(dx * dx + dy * dy + dz * dz)
-        gain = min(volume, 1) if m[5] else min(volume, 1) * max(0, 1 - far / reach)
-        side = 0 if m[5] or far < .5 else (dx * right[0] + dz * right[1]) / far
+        t = numpy.arange(int(min(end, len(wave) / rate / states[:, 2].min()) * rate)) / rate
+        place = numpy.cumsum(numpy.interp(t, seconds, states[:, 2]))
+        t, place = t[place < len(wave) - 1], place[place < len(wave) - 1]
         i = max(0, int(at * rate))
-        wave = wave[:len(out) - i]
-        for ear, k in ((0, 1 - side), (1, 1 + side)):
-            out[i:i + len(wave), ear] += wave * gain * math.sqrt(k / 2)
+        t, place = t[:len(out) - i], place[:len(out) - i]
+        whole = place.astype(int)
+        part = (place - whole)[:, None]
+        sound = wave[whole] * (1 - part) + wave[whole + 1] * part
+        if (wave[:, 0] != wave[:, 1]).any():
+            # A recording that has two sides itself has no place.
+            sound = sound @ numpy.array([[.833, .333], [.333, .833]])
+            gains = numpy.ones((len(states), 2))
+        else:
+            way = states[:, 3:] - (0 if m[5] else ear)
+            far = numpy.linalg.norm(way, axis=1)
+            near = numpy.ones(len(far)) if m[5] else numpy.clip(1 - far / (float(m[9]) * max(1, states[:, 1].max())), 0, 1)
+            way /= numpy.maximum(far, 1e-6)[:, None]
+            right, front = (way[:, 0], -way[:, 2]) if m[5] else (way[:, 2] * ahead[0] - way[:, 0] * ahead[1], way[:, 0] * ahead[0] + way[:, 2] * ahead[1])
+            gains = near[:, None] * numpy.stack([.5 - .5 * right + .096 * front, .5 + .5 * right + .096 * front], 1)
+        gains *= numpy.clip(states[:, 1], 0, 1)[:, None]
+        for side in (0, 1):
+            sound[:, side] *= numpy.interp(t, seconds, gains[:, side])
+        fade = min(220, len(sound))
+        sound[len(sound) - fade:] *= numpy.linspace(1, 0, fade)[:, None]
+        out[i:i + len(sound)] += sound
         count += 1
     out *= .8 / max(.8, abs(out).max())
     pcm = (out[:int(length * rate)] * 32767).astype('<i2').tobytes()
