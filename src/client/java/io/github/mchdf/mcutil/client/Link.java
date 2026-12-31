@@ -3,6 +3,7 @@ package io.github.mchdf.mcutil.client;
 import io.github.mchdf.mcutil.MCUtil;
 import io.github.mchdf.mcutil.net.Wire;
 import io.github.mchdf.mcutil.net.WirePayload;
+import java.util.List;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
@@ -59,7 +60,7 @@ public final class Link {
 			greetings++;
 			String version = FabricLoader.getInstance().getModContainer(MCUtil.MOD_ID)
 					.map(mod -> mod.getMetadata().getVersion().getFriendlyString()).orElse("");
-			ClientPlayNetworking.send(new WirePayload(Wire.write(new Wire.Hello(Wire.VERSION, version))));
+			ClientPlayNetworking.send(new WirePayload(Wire.write(new Wire.Hello(Wire.VERSION, version, List.of()))));
 		}
 	}
 
