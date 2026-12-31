@@ -85,7 +85,7 @@ final class GaleCaster extends Entrance {
 
 	@Override
 	void terrain() {
-		// Its wind cuts the rose into the floor when it bursts.
+		// Its storm cuts gusts and spirits of the winds into the floor when it bursts.
 		inlay = new Inlay("gale_caster", terrain, BURST - .05, 11, 0, 0);
 		List<Torn> loose = new ArrayList<>();
 		terrain.turn(cell -> {
