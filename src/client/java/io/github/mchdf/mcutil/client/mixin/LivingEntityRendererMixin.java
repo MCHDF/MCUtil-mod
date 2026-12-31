@@ -25,7 +25,6 @@ abstract class LivingEntityRendererMixin {
 	private void mcutil$hold(LivingEntity entity, LivingEntityRenderState state, float partial, CallbackInfo info) {
 		Stillness.apply(entity.getId(), state);
 		Tumble.note(entity.getId(), state);
-		Poses.note(entity.getId(), state);
 	}
 
 	@Inject(method = "submit(Lnet/minecraft/client/renderer/entity/state/LivingEntityRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;Lnet/minecraft/client/renderer/state/level/CameraRenderState;)V",
