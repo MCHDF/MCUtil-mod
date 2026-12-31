@@ -54,6 +54,8 @@ final class Breach {
 		Vec3 out = Vec3.ZERO;
 		/** When it breaks loose. */
 		double when;
+		/** No light in the cracks around it before it goes: nobody is to see it coming. */
+		boolean quiet;
 		private @Nullable CompletableFuture<Mesh> mesh;
 		private Matrix4d home = new Matrix4d();
 
@@ -357,7 +359,7 @@ final class Breach {
 		for (Seam seam : seams) {
 			double when = Math.min(seam.one.when, seam.other == null ? Double.POSITIVE_INFINITY : seam.other.when);
 			double k = Maths.ramp(t, when - CRACK, when);
-			if (k <= 0 || t >= when) {
+			if (k <= 0 || t >= when || (seam.one.when == when ? seam.one : seam.other).quiet) {
 				continue;
 			}
 			for (int i = 0; i < 4; i++) {

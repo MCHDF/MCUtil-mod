@@ -33,6 +33,8 @@ public final class Scenery {
 	private final List<Built> built = new ArrayList<>();
 	private final List<Lamp> lamps = new ArrayList<>();
 	private final CompletableFuture<@Nullable ByteBuffer> work;
+	private @Nullable Vec3 low;
+	private @Nullable Vec3 high;
 	private @Nullable GpuBuffer buffer;
 	private int vertices;
 	private boolean closed;
@@ -66,6 +68,26 @@ public final class Scenery {
 		lamps.add(new Lamp(at, Look.rgb(rgb, k), reach));
 	}
 
+	/** Leaves out every side that nobody can see from inside this box, which is about half of them. */
+	public void seenFrom(Vec3 low, Vec3 high) {
+		this.low = low;
+		this.high = high;
+	}
+
+	/** Whether a side can be seen from somewhere in that box; it is seen only from the side its corners go round to the left. */
+	private boolean seen(Mesh mesh, int quad, Matrix4d where) {
+		if (low == null || high == null) {
+			return true;
+		}
+		Vector3d[] p = new Vector3d[3];
+		for (int i = 0; i < 3; i++) {
+			int k = (quad * 4 + i) * 3;
+			p[i] = where.transformPosition(new Vector3d(mesh.at[k], mesh.at[k + 1], mesh.at[k + 2]));
+		}
+		Vector3d n = p[1].sub(p[0]).cross(p[2].sub(p[0]));
+		return Math.max(n.x * low.x, n.x * high.x) + Math.max(n.y * low.y, n.y * high.y) + Math.max(n.z * low.z, n.z * high.z) > n.dot(p[0]);
+	}
+
 	private ByteBuffer bake() {
 		long quads = built.stream().mapToLong(one -> one.mesh.quads()).sum();
 		ByteBuffer data = MemoryUtil.memAlloc((int) (quads * 4 * Pipelines.FAR_FLOATS * Float.BYTES));
@@ -75,6 +97,9 @@ public final class Scenery {
 		for (Built one : built) {
 			Mesh mesh = one.mesh;
 			for (int q = 0; q < mesh.quads(); q++) {
+				if (!seen(mesh, q, one.where)) {
+					continue;
+				}
 				mesh.normal(q, n);
 				one.where.transformDirection(n).normalize();
 				float glow = mesh.glow[q];
