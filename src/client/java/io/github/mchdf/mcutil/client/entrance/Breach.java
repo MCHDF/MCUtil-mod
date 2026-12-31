@@ -42,6 +42,8 @@ final class Breach {
 	/** What the shaders call cracks, and the air in a hole. */
 	private static final int SEAM = 10;
 	private static final int PANE = 20;
+	/** How near one has to be to see the air in a hole. */
+	private static final double NEAR = 4.6;
 
 	/** A slab of wall or ceiling that goes as a whole; places are counted as in {@link Place}. */
 	static final class Piece {
@@ -119,8 +121,12 @@ final class Breach {
 	private final Pose pose = new Pose();
 	private Flight flight = Breach::drift;
 	private @Nullable Scenery scenery;
-	private final Map<Integer, Mesh> rims = new HashMap<>();
-	private int rimmed = -1;
+	private final Map<Long, Face> grid = new HashMap<>();
+	private Map<Integer, Mesh> rims = Map.of();
+	private @Nullable CompletableFuture<Map<Integer, Mesh>> rimming;
+	/** How many slabs were gone when the rims were last built, and how often that was. */
+	private int rimmed;
+	private int built;
 
 	Breach(String boss, Look look, Terrain terrain, Place place) {
 		this.boss = boss;
@@ -216,7 +222,6 @@ final class Breach {
 	}
 
 	private void seams() {
-		Map<Long, Face> grid = new HashMap<>();
 		for (Face face : terrain.faces()) {
 			grid.put(key(face.side(), face.u(), face.v()), face);
 		}
@@ -255,9 +260,18 @@ final class Breach {
 		return piece != null && t >= piece.when;
 	}
 
+	/** How many slabs have gone; they are in the order in which they go. */
+	int loose(double t) {
+		int n = 0;
+		while (n < pieces.size() && t >= pieces.get(n).when) {
+			n++;
+		}
+		return n;
+	}
+
 	/** How much of what can go has gone. */
 	double open(double t) {
-		return pieces.isEmpty() ? 0 : pieces.stream().filter(piece -> t >= piece.when).count() / (double) pieces.size();
+		return pieces.isEmpty() ? 0 : loose(t) / (double) pieces.size();
 	}
 
 	/** The slabs that break loose between two moments. */
@@ -265,25 +279,31 @@ final class Breach {
 		return pieces.stream().filter(piece -> piece.when > before && piece.when <= t).toList();
 	}
 
-	/** Fills the stage, {@code there} falling from 1 to 0 when everything flies back into its place. */
-	void draw(Stage stage, double t, double there) {
+	/** Fills the stage for {@code owner}, {@code there} falling from 1 to 0 when everything flies back into its place. */
+	void draw(Stage stage, Object owner, double t, double there) {
 		stage.beyond(boss, scenery);
 		Vec3 eye = stage.eye();
-		if (eye.x < place.left || eye.x > place.rightWall || eye.z < place.back || eye.z > place.front || eye.y < 0 || eye.y > place.top) {
+		boolean inside = eye.x > place.left && eye.x < place.rightWall && eye.z > place.back && eye.z < place.front && eye.y > 0 && eye.y < place.top;
+		int loose = inside ? loose(t) : 0;
+		rims(loose);
+		if (stage.holesAnew(owner, loose * 10_000L + built) && loose > 0) {
+			for (Piece piece : pieces.subList(0, loose)) {
+				piece.faces.forEach(face -> stage.hole(face.at(), face.spot(), face.out(), PANE));
+			}
+			terrain.windows().forEach(door -> stage.hole(door.at(), door.spot(), door.out(), PANE));
+			rim(stage);
+		}
+		if (!inside) {
 			return;
 		}
 		double back = Maths.ease(there);
 		double wild = Settings.calm() ? .35 : 1;
-		int loose = 0;
-		for (Piece piece : pieces) {
+		for (Piece piece : pieces.subList(0, loose)) {
 			double u = t - piece.when;
-			if (u < 0) {
-				continue;
-			}
-			loose++;
 			for (Face face : piece.faces) {
-				stage.hole(face.at(), face.spot(), face.out(), PANE);
-				stage.ink(face.at(), face.spot(), face.out(), PANE, there, face.light());
+				if (face.middle().distanceToSqr(eye) < NEAR * NEAR) {
+					stage.glimmer(face.at(), face.spot(), face.out(), PANE, there, face.light());
+				}
 			}
 			Mesh mesh = piece.mesh == null ? null : piece.mesh.getNow(null);
 			if (mesh == null) {
@@ -309,45 +329,48 @@ final class Breach {
 				}
 			}
 		}
-		if (loose > 0) {
-			for (Face door : terrain.windows()) {
-				stage.hole(door.at(), door.spot(), door.out(), PANE);
-			}
-			rim(stage, t, loose);
-		}
 		cracks(stage, t, there);
 	}
 
-	/** Where a slab is missing one sees that the wall beside it is as thick as a block. */
-	private void rim(Stage stage, double t, int loose) {
-		if (loose != rimmed) {
-			rimmed = loose;
-			rims.clear();
-			Map<Integer, Voxels> sides = new HashMap<>();
-			Map<Long, Face> grid = new HashMap<>();
-			for (Face face : terrain.faces()) {
-				grid.put(key(face.side(), face.u(), face.v()), face);
-			}
-			for (Face face : terrain.faces()) {
-				if (face.side() == Face.FLOOR || open(face, t)) {
-					continue;
-				}
-				for (int i = 0; i < 4; i++) {
-					Face next = grid.get(key(face.side(), face.u() + (i == 0 ? 1 : i == 1 ? -1 : 0), face.v() + (i == 2 ? 1 : i == 3 ? -1 : 0)));
-					if (next != null && open(next, t)) {
-						BlockPos at = face.cell().pos().subtract(place.low);
-						sides.computeIfAbsent(face.side(), side -> new Voxels()).set(at.getX(), at.getY(), at.getZ(), terrain.into(face.cell()));
-						break;
-					}
-				}
-			}
-			sides.forEach((side, voxels) -> rims.put(side, voxels.mesh()));
+	/** Where a slab is missing one sees that the wall beside it is as thick as a block. Built away from the game's own thread. */
+	private void rims(int loose) {
+		if (rimming != null && rimming.isDone()) {
+			rims = rimming.join();
+			rimming = null;
+			built++;
 		}
+		if (rimming != null || loose == rimmed || loose == 0) {
+			return;
+		}
+		rimmed = loose;
+		Set<Piece> gone = new HashSet<>(pieces.subList(0, loose));
+		Map<Integer, Voxels> sides = new HashMap<>();
+		for (Face face : terrain.faces()) {
+			if (face.side() == Face.FLOOR || gone.contains(owners.get(face))) {
+				continue;
+			}
+			for (int i = 0; i < 4; i++) {
+				Face next = grid.get(key(face.side(), face.u() + (i == 0 ? 1 : i == 1 ? -1 : 0), face.v() + (i == 2 ? 1 : i == 3 ? -1 : 0)));
+				if (next != null && gone.contains(owners.get(next))) {
+					BlockPos at = face.cell().pos().subtract(place.low);
+					sides.computeIfAbsent(face.side(), side -> new Voxels()).set(at.getX(), at.getY(), at.getZ(), terrain.into(face.cell()));
+					break;
+				}
+			}
+		}
+		rimming = CompletableFuture.supplyAsync(() -> {
+			Map<Integer, Mesh> meshes = new HashMap<>();
+			sides.forEach((side, voxels) -> meshes.put(side, voxels.mesh()));
+			return meshes;
+		}, Util.backgroundExecutor());
+	}
+
+	private void rim(Stage stage) {
 		Matrix4d home = place.turned().translate(place.low.getX() - place.spot.x, place.low.getY() - place.spot.y, place.low.getZ() - place.spot.z);
 		rims.forEach((side, mesh) -> {
 			// A little behind the wall, which is still there and is drawn itself.
 			Vec3 in = side == Face.CEILING ? new Vec3(0, 1, 0) : new Vec3(side == Face.LEFT ? -1 : side == Face.RIGHT ? 1 : 0, 0, side == Face.BACK ? -1 : side == Face.FRONT ? 1 : 0);
-			stage.blocks(mesh, new Matrix4d().translate(in.x * .012, in.y * .012, in.z * .012).mul(home), look, .55, terrain.faces().getFirst().light(), 0);
+			stage.rim(mesh, new Matrix4d().translate(in.x * .012, in.y * .012, in.z * .012).mul(home), look, .55, terrain.faces().getFirst().light());
 		});
 	}
 
@@ -369,7 +392,7 @@ final class Breach {
 				spot[i * 2] = seam.along + (end == 0 ? -.5 : .5);
 				spot[i * 2 + 1] = i < 2 ? -1 : 1;
 			}
-			stage.ink(at, spot, seam.out, SEAM, k * there, seam.one.faces.getFirst().light());
+			stage.glimmer(at, spot, seam.out, SEAM, k * there, seam.one.faces.getFirst().light());
 		}
 	}
 

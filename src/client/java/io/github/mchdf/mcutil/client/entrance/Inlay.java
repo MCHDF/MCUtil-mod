@@ -26,9 +26,11 @@ final class Inlay {
 		this.z = z;
 	}
 
-	void draw(Stage stage, @Nullable Breach breach, double t) {
+	void draw(Stage stage, Object owner, @Nullable Breach breach, double t) {
 		stage.motif(boss, from, speed, x, z);
-		if (t < from) {
+		// What the fight has put down since is looked for twenty times a second.
+		long number = t < from ? -1 : (long) (t * 20) * 1000 + (breach == null ? 0 : breach.loose(t));
+		if (!stage.inkAnew(owner, number) || t < from) {
 			return;
 		}
 		for (Face face : terrain.faces()) {

@@ -155,6 +155,7 @@ public final class Remote implements ClientModInitializer {
 	 * hide true                 hide the HUD (F1)
 	 * shot name                 save the screen as name.png
 	 * film name 2 12            2 seconds at 12 pictures a second, as name-000.png ...; the HUD clock keeps step
+	 * film name 9 20 360 -40    the same while looking once all round, up to -40 half way
 	 * freeze 1.5 | thaw         stop the HUD clock; with a number, after moving it on by so many seconds
 	 * call a.b.Class#method     call a static method without parameters (your own test helpers in src/dev)
 	 * call a.b.Class#method x   the same with the rest of the line as its one String
@@ -222,12 +223,7 @@ public final class Remote implements ClientModInitializer {
 			case "press" -> button(rest, 1);
 			case "release" -> button(rest, 0);
 			case "scroll" -> on(() -> client.mouseHandler.onScroll(client.getWindow().handle(), 0, Double.parseDouble(rest)));
-			case "look" -> on(() -> {
-				client.player.setYRot(Float.parseFloat(words[0]));
-				client.player.setXRot(Float.parseFloat(words[1]));
-				client.player.yRotO = client.player.getYRot();
-				client.player.xRotO = client.player.getXRot();
-			});
+			case "look" -> on(() -> look(Float.parseFloat(words[0]), Float.parseFloat(words[1])));
 			case "view" -> on(() -> client.options.setCameraType(net.minecraft.client.CameraType.values()[Integer.parseInt(rest)]));
 			case "scale" -> on(() -> {
 				client.options.guiScale().set(Integer.parseInt(rest));
@@ -256,6 +252,10 @@ public final class Remote implements ClientModInitializer {
 				double[] at = {start};
 				// Whether the game has looked at the clock, and so drawn a picture, since it was last moved on.
 				boolean[] seen = {false};
+				float turn = words.length > 3 ? Float.parseFloat(words[3]) : 0;
+				float up = words.length > 4 ? Float.parseFloat(words[4]) : 0;
+				float yaw = client.player == null ? 0 : client.player.getYRot();
+				float pitch = client.player == null ? 0 : client.player.getXRot();
 				on(() -> Hud.clock(() -> {
 					seen[0] = true;
 					return at[0];
@@ -272,6 +272,10 @@ public final class Remote implements ClientModInitializer {
 							pictures.add(picture(words[0] + "-%03d".formatted(number - 1)));
 						}
 						at[0] = start + (double) number / rate;
+						if (turn != 0) {
+							float k = (float) number / count;
+							look(yaw + turn * k, pitch + (up - pitch) * (float) (.5 - .5 * Math.cos(k * 2 * Math.PI)));
+						}
 						seen[0] = false;
 						return true;
 					})) {
@@ -312,6 +316,13 @@ public final class Remote implements ClientModInitializer {
 			}
 		}
 		return "ok";
+	}
+
+	private void look(float yaw, float pitch) {
+		client.player.setYRot(yaw);
+		client.player.setXRot(pitch);
+		client.player.yRotO = yaw;
+		client.player.xRotO = pitch;
 	}
 
 	private void thaw(double from) {

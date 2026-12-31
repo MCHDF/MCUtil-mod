@@ -292,10 +292,10 @@ abstract class Entrance implements Effect {
 		stage.room(place.left, place.back, place.rightWall, place.front, place.top);
 		stage.moment(t, there, breach == null ? 0 : breach.open(t), Settings.calm(), cues);
 		if (inlay != null) {
-			inlay.draw(stage, breach, t);
+			inlay.draw(stage, this, breach, t);
 		}
 		if (breach != null) {
-			breach.draw(stage, t, there);
+			breach.draw(stage, this, t, there);
 			if (breach.open(t) > 0) {
 				far(stage, t, there);
 			}
