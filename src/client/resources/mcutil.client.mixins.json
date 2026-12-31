@@ -19,6 +19,7 @@
 		"GuiMixin",
 		"HudMixin",
 		"KeyboardInputMixin",
+		"LivingEntityAccessor",
 		"LivingEntityRendererMixin",
 		"MinecraftMixin",
 		"ModelFeatureRendererMixin",
