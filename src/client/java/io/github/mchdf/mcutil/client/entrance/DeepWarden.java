@@ -15,6 +15,8 @@ import io.github.mchdf.mcutil.client.fx.Light;
 import io.github.mchdf.mcutil.client.fx.Maths;
 import io.github.mchdf.mcutil.client.fx.Post;
 import io.github.mchdf.mcutil.client.fx.Scene;
+import io.github.mchdf.mcutil.client.fx.Scenery;
+import io.github.mchdf.mcutil.client.fx.Stage;
 import io.github.mchdf.mcutil.client.fx.Style;
 import io.github.mchdf.mcutil.client.sound.Clip;
 import net.minecraft.client.renderer.entity.state.WardenRenderState;
@@ -25,11 +27,15 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.SculkSensorPhase;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4d;
+import org.jspecify.annotations.Nullable;
 
 /**
  * 심연의 파수꾼: a heart beats under the floor. With every beat sculk creeps further up the walls and light runs through the
  * cracks of the floor, until the ground breaks open and the warden digs itself out, takes two steps and roars. How it climbs
  * out and roars is the game's own animation, only quicker.
+ *
+ * <p>The heart is too large for this room: with every beat walls and ceiling are pushed a little further apart, all together.
+ * Before the roar they are drawn back in, as with a breath, and then it tears them away, and the {@link DeepCity} lies there.
  */
 final class DeepWarden extends Entrance {
 	private static final BlockState SCULK = Blocks.SCULK.defaultBlockState();
@@ -62,7 +68,24 @@ final class DeepWarden extends Entrance {
 	private static final double STRIDE = 1.7;
 	private static final int CLODS = 16;
 
+	/** How far the light has run through the lines after each beat from {@link #BREAK} on, in blocks. */
+	private static final double[] RUN = {5, 11, 17, 24, 36};
+	/** The first beat that loosens a slab. */
+	private static final int LOOSE = 5;
+	/** What the beats push the walls away from. */
+	private static final Vec3 HEART = new Vec3(0, 2.2, -.5);
+	private static final Vec3 MOUTH = new Vec3(0, 2.4, 1);
+	/** How fast the roar goes through the room, in blocks a second: slow enough to see it. */
+	private static final double SOUND = 26;
+	/** So many seconds later nothing is left of what it has torn away. */
+	private static final double GONE = 3.1;
+	/** How fast its echo goes through the city. */
+	private static final double ECHO = 36;
+	/** From one beat to the next once the fight has begun, in seconds. */
+	private static final double REST = 2.8;
+
 	private int steps;
+	private DeepCity.@Nullable Life life;
 
 	DeepWarden() {
 		super(8.0, 2.2);
@@ -95,10 +118,154 @@ final class DeepWarden extends Entrance {
 			}
 			return BEATS[i - 1] + .30 * clamp((far - REACH[i - 1]) / (REACH[i] - REACH[i - 1])) + cell.other(1) * .12;
 		});
+		// Where the ground breaks open light wells out and runs into the lines, one surge with every beat.
+		inlay = new Inlay("deep_warden", terrain, BREAK, 9, 0, hole()).runs(DeepWarden::run);
+		breach = new Breach("deep_warden", DeepCity.LOOK, terrain, place);
+		breach.cut(3.1, this::stays, this::loosens);
+		breach.pieces.forEach(piece -> piece.until = blown(piece.middle));
+		breach.flight(this::fly);
+		breach.scenery((Scenery all) -> DeepCity.build(all, place));
+	}
+
+	private static double run(double t) {
+		double far = 0;
+		for (int i = 0; i < RUN.length; i++) {
+			far += (RUN[i] - (i == 0 ? 0 : RUN[i - 1])) * Maths.out3(ramp(t, BEATS[i + 2], BEATS[i + 2] + .5));
+		}
+		return far;
+	}
+
+	/** Of the box that this room was only the corners are left, and a broken rim. */
+	private boolean stays(Face face) {
+		if (!face.wall()) {
+			return false;
+		}
+		boolean across = face.side() == Face.LEFT || face.side() == Face.RIGHT;
+		double corner = across ? Math.min(face.u() - place.back, place.front - face.u()) : Math.min(face.u() - place.left, place.rightWall - face.u());
+		double seed = face.side() * 17.3;
+		return face.v() < Math.max(1 + .82 * noise(face.u() * .7 + seed), 4.6 - corner * 1.7 + hash(face.u() * 3.1 + seed));
+	}
+
+	/** The cracks run out from the hole, further with every beat. */
+	private double loosens(Breach.Piece piece) {
+		double far = piece.middle.distanceTo(new Vec3(0, 0, hole()));
+		return BEATS[LOOSE + (far < 8.5 ? 0 : far < 11.5 ? 1 : far < 15 ? 2 : 3)];
+	}
+
+	/** When the roar gets there. */
+	private static double blown(Vec3 there) {
+		return OUT + there.distanceTo(MOUTH) / SOUND;
+	}
+
+	/** How far something that has come loose at {@code when} has been pushed away by the beats since, as part of its way from the heart. */
+	private static double swell(double t, double when) {
+		double k = 0;
+		for (int i = LOOSE; i < BEATS.length; i++) {
+			double u = t - BEATS[i];
+			if (BEATS[i] >= when - 1e-6 && u > 0) {
+				// It jerks too far and settles back.
+				k += (.016 + .0035 * (i - LOOSE)) * (ease(ramp(u, 0, .07)) + .9 * ramp(u, 0, .05) * Math.exp(-u * 9));
+			}
+		}
+		// The breath before the roar.
+		return k * (1 - .62 * ease(ramp(t, BEATS[BEATS.length - 1] + .12, OUT)));
+	}
+
+	private void fly(Breach.Piece piece, double u, Breach.Pose pose) {
+		double now = piece.when + u;
+		double k = swell(now, piece.when);
+		Vec3 from = piece.middle.subtract(HEART);
+		// Some give way more easily than others.
+		pose.go(from, k * (.75 + .5 * piece.other(9)));
+		pose.turnX = (piece.other(6) - .5) * 1.9 * k;
+		pose.turnY = (piece.other(7) - .5) * 1.9 * k;
+		pose.turnZ = (piece.other(8) - .5) * 1.9 * k;
+		// Where it has fallen to dust it waits, so that it does not have too far home.
+		double v = Math.min(now - piece.until, GONE);
+		if (v <= 0) {
+			return;
+		}
+		// Torn away, slowed down by the air, and then down into the depth.
+		double far = (30 + 16 * piece.other(4)) * (1 - Math.exp(-v * 1.35));
+		pose.go(piece.middle.subtract(MOUTH).normalize(), far);
+		pose.y += (piece.ceiling() ? 0 : 3 * piece.other(5)) * ramp(v, 0, .6) - 5.5 * v * v;
+		double spin = 1 - Math.exp(-v * .9);
+		pose.turnX += (piece.other(6) - .5) * 9 * spin;
+		pose.turnY += (piece.other(7) - .5) * 5 * spin;
+		pose.turnZ += (piece.other(8) - .5) * 9 * spin;
+		pose.gone = ramp(v, 1.7, GONE);
+	}
+
+	@Override
+	void broke(Scene s, Breach.Piece piece) {
+		// They come loose many at a time, so each does little.
+		Vec3 at = place.at(piece.middle.x, piece.middle.y, piece.middle.z);
+		if (piece.n < .4) {
+			s.sound(at, piece.n < .2 ? Clip.ROCK : Clip.BASALT, rnd(.35, .5), rnd(.45, .6));
+		}
+		dust(piece, .22, 1);
+	}
+
+	private void dust(Breach.Piece piece, double share, double speed) {
+		for (Face face : piece.faces) {
+			if (face.cell().other(12) < share) {
+				Vec3 spot = place.at(face.cell().x() + face.out().x * .7, face.cell().y() + face.out().y * .7, face.cell().z() + face.out().z * .7);
+				crumbs(terrain.into(face.cell()), spot, 3, .4, 1.2, place.way(face.out().x, face.out().y, face.out().z).scale(speed));
+			}
+		}
+	}
+
+	/** The heart as the city hears it: the beats of the scene, and slow ones for as long as the fight lasts. */
+	private double heart(double t) {
+		if (t < length + .6) {
+			return beat(t);
+		}
+		double u = (t - length - .6) % REST;
+		return .55 * Math.max(Math.exp(-u * 3.4) * ramp(u, 0, .08), .7 * Math.exp(-(u - .34) * 3.4) * ramp(u, .34, .42));
+	}
+
+	@Override
+	void cues(double[] cues, double t) {
+		cues[0] = heart(t);
+		// The shell of light: out of the roar, and later a faint one with every beat.
+		double since = t - OUT;
+		double fades = OUT + 5;
+		if (t < fades) {
+			cues[1] = Math.max(0, since) * ECHO;
+			cues[2] = 1.25 * ramp(since, 0, .1) * (1 - ramp(t, OUT + 2.2, fades));
+		} else {
+			double u = (t - length - .6) % REST;
+			cues[1] = u * 58;
+			cues[2] = .34 * ramp(t, fades, fades + REST) * (1 - ramp(u, REST * .55, REST));
+		}
+		cues[3] = ramp(t, BEATS[LOOSE] - .1, BEATS[LOOSE]) * (1 - ramp(t, OUT + .05, OUT + .7)) * (.22 + .78 * beat(t));
+		double last = -9;
+		for (double when : BEATS) {
+			last = when <= t ? when : last;
+		}
+		double u = t - last;
+		cues[6] = u * 20;
+		cues[7] = last < BREAK ? 0 : .55 * Math.exp(-u * 2.6);
+		if (since > 0) {
+			cues[6] = since * SOUND;
+			cues[7] = 1.4 * ramp(since, 0, .05) * (1 - ramp(t, OUT + .5, length + .4));
+		}
+	}
+
+	@Override
+	void far(Stage stage, double t, double there) {
+		if (life == null) {
+			life = new DeepCity.Life();
+		}
+		life.draw(stage, t, there, heart(t));
 	}
 
 	/** 1 at a beat of the heart, then dying away. */
 	private double beat() {
+		return beat(t);
+	}
+
+	private static double beat(double t) {
 		double k = 0;
 		for (double when : BEATS) {
 			if (t >= when) {
@@ -130,6 +297,38 @@ final class DeepWarden extends Entrance {
 		}
 		if (at(OUT)) {
 			roar(s);
+		}
+		push(s);
+	}
+
+	/** What it sounds like when all the slabs move at once, and when the roar takes them. */
+	private void push(Scene s) {
+		for (int i = LOOSE; i < BEATS.length; i++) {
+			if (at(BEATS[i] + .02)) {
+				for (int side = -1; side <= 1; side += 2) {
+					s.sound(place.at(side * 8, 4, rnd(-6, 6)), Clip.ROCK, .34 + .04 * (i - LOOSE), rnd(.42, .52));
+				}
+				s.sound(place.at(0, 6, rnd(-5, 5)), Clip.HEAVY_CORE, .30, .5);
+				s.shake(.10 + .02 * (i - LOOSE));
+				for (Breach.Piece piece : breach.pieces) {
+					if (t >= piece.when + .1 && piece.other(20) < .4) {
+						dust(piece, .10, .7);
+					}
+				}
+			}
+		}
+		if (t < OUT || t > OUT + 1) {
+			return;
+		}
+		for (Breach.Piece piece : breach.pieces) {
+			if (at(piece.until)) {
+				dust(piece, .35, -2.5);
+				if (piece.other(21) < .3) {
+					Vec3 there = place.at(piece.middle.x, piece.middle.y, piece.middle.z);
+					s.sound(there, piece.n < .5 ? Clip.ROCK : Clip.BASALT, rnd(.5, .7), rnd(.42, .55));
+					s.sound(there, Clip.HEAVY_CORE, .35, rnd(.5, .6));
+				}
+			}
 		}
 	}
 
@@ -338,9 +537,16 @@ final class DeepWarden extends Entrance {
 			boolean side = i % 2 == 0;
 			double x = side ? (i % 4 == 0 ? place.left + .5 : place.rightWall - .5) : lerp(place.left + .5, place.rightWall - .5, hash(i * 5.9));
 			double z = side ? lerp(place.back + .5, place.front - .5, hash(i * 7.3)) : i % 4 == 1 ? place.back + .5 : place.front - .5;
+			// They ride on the ceiling until it is torn away.
+			Vec3 root = new Vec3(x, place.top, z);
+			double up = (place.top - HEART.y) * swell(t, BEATS[LOOSE + 2]);
+			k *= 1 - ramp(t, blown(root), blown(root) + .18);
+			if (k <= 0) {
+				continue;
+			}
 			double high = (.7 + hash(i * 9.1) * 1.9) * k;
-			things.block(SCULK, place.frame(x, place.top - high, z).rotateY(hash(i) * 1.5), .55 + hash(i * 1.9) * .3, high, .5 + hash(i * 2.9) * .3);
-			things.block(SCULK, place.frame(x, place.top - high * 1.35, z).rotateY(hash(i) * 1.5), .28, high * .4, .28);
+			things.block(SCULK, place.frame(x, place.top + up - high, z).rotateY(hash(i) * 1.5), .55 + hash(i * 1.9) * .3, high, .5 + hash(i * 2.9) * .3);
+			things.block(SCULK, place.frame(x, place.top + up - high * 1.35, z).rotateY(hash(i) * 1.5), .28, high * .4, .28);
 		}
 	}
 
@@ -374,7 +580,11 @@ final class DeepWarden extends Entrance {
 		int across = (int) Math.ceil(wide * 2);
 		for (int x = 0; x < across; x++) {
 			for (int y = 0; y < high; y++) {
-				things.block(SCULK, new Matrix4d(m).translate((x + .5) / across * wide * 2 - wide, y, 0), wide * 2 / across, Math.min(1, high - y), .07);
+				double at = (x + .5) / across * wide * 2 - wide;
+				// The roar tears it away together with the wall, and what is left there is the doorway, if there is one.
+				if (t < blown(new Vec3(at, y + .5, place.back))) {
+					things.block(SCULK, new Matrix4d(m).translate(at, y, 0), wide * 2 / across, Math.min(1, high - y), .07);
+				}
 			}
 		}
 		for (int side = -1; side <= 1; side += 2) {
