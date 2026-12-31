@@ -70,6 +70,16 @@ final class Place {
 		return new Vec3(x * right.getStepX() + z * right.getStepZ(), p.y - spot.y, x * ahead.getStepX() + z * ahead.getStepZ());
 	}
 
+	/** A direction of the world, counted as in {@link #at}. */
+	Vec3 turned(Vec3 way) {
+		return new Vec3(way.x * right.getStepX() + way.z * right.getStepZ(), way.y, way.x * ahead.getStepX() + way.z * ahead.getStepZ());
+	}
+
+	/** What makes directions of the world into those of the room. */
+	Matrix4d turned() {
+		return new Matrix4d(right.getStepX(), 0, ahead.getStepX(), 0, 0, 1, 0, 0, right.getStepZ(), 0, ahead.getStepZ(), 0, 0, 0, 0, 1);
+	}
+
 	/** Puts a thing there, turned as the room is; from here on its measures are blocks. */
 	Matrix4d frame(double x, double y, double z) {
 		Vec3 p = at(x, y, z);

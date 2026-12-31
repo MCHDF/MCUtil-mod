@@ -5,6 +5,7 @@ import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
 import io.github.mchdf.mcutil.client.fx.Effects;
 import io.github.mchdf.mcutil.client.fx.Eye;
+import io.github.mchdf.mcutil.client.fx.Stage;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.ProjectionMatrixBuffer;
 import org.joml.Matrix4f;
@@ -25,6 +26,7 @@ abstract class GameRendererMixin {
 			target = "Lnet/minecraft/client/renderer/ProjectionMatrixBuffer;getBuffer(Lorg/joml/Matrix4f;)Lcom/mojang/renderpearl/api/buffers/GpuBufferSlice;"))
 	private GpuBufferSlice mcutil$projection(ProjectionMatrixBuffer buffer, Matrix4f matrix, Operation<GpuBufferSlice> original) {
 		Effects.projection(matrix);
+		Stage.projection(matrix);
 		return original.call(buffer, matrix);
 	}
 
@@ -37,6 +39,7 @@ abstract class GameRendererMixin {
 
 	@Inject(method = "applyPostEffects", at = @At("HEAD"))
 	private void mcutil$finish(CallbackInfo info) {
+		Stage.finish();
 		Effects.finish();
 	}
 }

@@ -39,9 +39,9 @@ Everything here is shown by the mod alone. The plugin decides which way, how lon
 | 송곳니 대사제 | `fang_priest` | 7.2 | out of a pair of jaws in a chapel that turns out to be a mouth, gliding, and lets fangs snap shut around it |
 | 성채 투사 | `bastion_champion` | 6.9 | onto a gallery high up, beats its shield, leaps down with its axe above its head and cracks the floor |
 | 화염 감시자 | `flame_watcher` | 6.8 | put together out of its rods, which shoot out of the corners one by one; its eyes open, everything stops, and the flames burst |
-| 검은 성의 기사 | `black_knight` | 7.4 | through a gate that opens in the far wall, dragging its sword |
-| 창백한 고목 | `pale_tree` | 6.8 | nearer each time the lights go out |
-| 심연의 파수꾼 | `deep_warden` | 8.0 | digs itself out of the floor to the beat of a heart, takes two steps and roars |
+| 검은 성의 기사 | `black_knight` | 7.4 | through a gate that opens in the far wall, dragging its sword; where it plants it, walls and ceiling break, and the ruins of a giant castle stand around |
+| 창백한 고목 | `pale_tree` | 6.8 | nearer each time the lights go out, and each time more of the walls has turned to dust: behind them is a forest without end |
+| 심연의 파수꾼 | `deep_warden` | 8.0 | digs itself out of the floor to the beat of a heart that pushes the walls apart, takes two steps and roars them away: the room lay between the ribs of something enormous, in a city in the deep |
 
 Without the message a boss stands there from the start, as before.
 
@@ -87,6 +87,62 @@ final class SandKing extends Entrance {
   scales, no chords. `Clip` has the names.
 - It ends in a gesture of its own (a slam, a strike, a scream) about half a second before `length`.
 
+## Lines in floor, walls and ceiling
+
+From the bosses of the middle zone on, a light runs through the room and leaves lines behind: splendid ones on the floor, a
+few on the walls and the ceiling. A scene makes them in `terrain()`:
+
+```java
+inlay = new Inlay("gale_caster", terrain, BURST - .05, 11, 0, 0); // when it sets out, how many blocks a second, from where
+```
+
+What they look like is the boss's own `shaders/fx/ink_<boss>.fsh`: `Ink inlay(vec2 p, int side)` says for every place, in
+pixels as large as those of the blocks, which metal is let in there and what shines by itself. `include/inlay.glsl` has
+everything for it: `inset` for a line in its groove, `lay`, `shine`, shapes (`ring`, `star`, `ngon`, `box`, `seg`), `fold`
+for whatever repeats round the middle, `runes`, `edge` and `corner` for borders along the walls. With `RAGGED(p, side)`
+defined before the include the light does not come on in a round front but as raggedly as that says, like brew running over a
+floor. A new boss's name goes into `Pipelines.INKED`.
+
+- The light starts where and when the scene has a reason for it: the burst of the whirlwind carves the rose into the floor,
+  the fires of the castle come out of the gate together with it. `runs` lets it go by fits and starts, as with the beats of
+  the warden's heart.
+- `cues` hands eight numbers to the shaders in every picture. The last two mean the same everywhere: a wave of light that
+  runs through the lines, how far it has come and how strong it is. Use it for the strike at the end.
+- Lines stay for the whole fight and must not outshine it: no red and no lime on the floor here either, and after the
+  scene nothing on the floor glows much more than .3 over a large area. What the fight lays on the floor covers them by
+  itself, because lines lie only on what the scene has made of the room.
+
+## Walls that come apart
+
+In the deepest zone a room does not end at its walls: at the moment that suits the boss they come apart and show a space that
+has been hidden behind them. `BlackKnight` is the example.
+
+```java
+breach = new Breach("black_knight", LOOK, terrain, place);
+breach.cut(3.3, this::stays, piece -> STRIKE + …); // slabs so many blocks wide; what never goes; when each one goes
+breach.flight(BlackKnight::fall);                  // where a slab is so many seconds after it broke loose
+breach.scenery(this::castle);                      // what is built out there, once, away from the game's own thread
+```
+
+- The world's blocks stay, unseen. Nobody can walk out, the room's light does not change, and there is nothing to put
+  back. So the lowest row always stays, and the frames of the doorways; let a jagged rest of one to three blocks stand, or
+  people run against nothing. Close to a hole there is a faint glimmer in the air (`pane` in `inlay.glsl`).
+- `Stage` paints what lies beyond before the game draws its blocks and then lays a lid without colour over the hole, so
+  that everything in the room stands before it. Whoever is outside sees the room whole.
+- A slab may come loose long before it goes: set its `until`, and it keeps the light and the lines of the room till then. The
+  warden's are pushed apart with every beat, and the roar takes them. With `quiet` no light shows in the cracks around it
+  before it goes: what the pale tree's room loses in the dark nobody is to see coming.
+- `Voxels` is a grid of blocks that are nowhere in the world: `box`, `limb`, `set`, `shine`, `dye`. `Scenery.add` puts it
+  anywhere, in any size; `lamp` lights it up once and for all. Far things are built in blocks two or three metres large.
+  What shows its back to the whole room is left out by itself; some 35,000 sides that are left are fine.
+- `far` draws what moves out there, with `stage.blocks`, anew in every picture: a few thousand sides at most.
+- `include/beyond_<boss>.glsl` has the sky (`sky`) and the mist (`air`) of that space, and with `#define LIVING` light that
+  runs over what is built there (`living`). The names go into `Pipelines.OPENED`.
+- A room that was lit by its ceiling keeps that light. Make the space brighter than seems right: it is behind a HUD and a
+  bar, and things in it should stand dark against a lighter sky.
+- When the room turns back the slabs fly home by themselves.
+- With a shader pack all this is drawn over its finished picture (`Stage.late`).
+
 ## Looking at it
 
 ```
@@ -95,6 +151,7 @@ tools/play do world
 tools/play do < tools/boss-room
 tools/boss-film sand_king                        # from the doorway, build/dev/films/sand_king-door.mp4
 tools/boss-film sand_king side --rate 6 --sheet  # a sheet of pictures, one every half second
+tools/boss-film pale_tree round                  # all round in the finished room, and up
 tools/play stop
 ```
 

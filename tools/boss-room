@@ -20,12 +20,13 @@ cmd clone 101 -53 101 117 -53 101 101 -53 109
 cmd clone 101 -53 101 117 -53 101 101 -53 113
 cmd clone 101 -53 101 117 -53 101 101 -53 117
 # Once more, because the game takes no notice of the first light in walls that new, and leaves the sky's light in the room.
+# The waits are long enough for a busy machine too; if half of the room is blue all the same, this has to be done again.
 wait 2500
 cmd fill 100 -60 100 118 -53 109 stone_bricks
 cmd fill 100 -60 110 118 -53 118 stone_bricks
-wait 900
+wait 3500
 cmd fill 100 -60 100 118 -54 118 air
-wait 600
+wait 2500
 cmd setblock 101 -53 101 sea_lantern
 cmd setblock 105 -53 101 sea_lantern
 cmd setblock 109 -53 101 sea_lantern

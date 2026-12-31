@@ -2,7 +2,11 @@ package io.github.mchdf.mcutil.client.entrance;
 
 import io.github.mchdf.mcutil.client.fx.Maths;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.function.ToDoubleFunction;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -10,6 +14,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
@@ -46,6 +51,11 @@ final class Terrain {
 	private final ClientLevel level;
 	private final Place place;
 	private final List<Change> changes = new ArrayList<>();
+	private final Map<BlockPos, Change> byPlace = new HashMap<>();
+	private final List<Face> faces = new ArrayList<>();
+	private final Set<Cell> lamps = new HashSet<>();
+	private final List<BlockPos> doors = new ArrayList<>();
+	private final List<Face> windows = new ArrayList<>();
 	private double t;
 	private double checked;
 	private boolean back;
@@ -53,6 +63,68 @@ final class Terrain {
 	Terrain(ClientLevel level, Place place) {
 		this.level = level;
 		this.place = place;
+		for (BlockPos pos : BlockPos.betweenClosed(place.low, place.high)) {
+			BlockState was = level.getBlockState(pos);
+			Direction out = out(pos);
+			if (out == null) {
+				continue;
+			}
+			Vec3 at = place.here(Vec3.atCenterOf(pos));
+			Cell cell = new Cell(pos.immutable(), was, out, at.x, at.y, at.z, Maths.hash(pos.getX() * 31.7 + pos.getY() * 17.3 + pos.getZ() * 7.9));
+			if (was.isSolidRender()) {
+				faces.add(Face.of(cell, place));
+				if (!whole(was, pos)) {
+					lamps.add(cell);
+				}
+			} else if (pos.getX() == place.low.getX() || pos.getX() == place.high.getX() || pos.getZ() == place.low.getZ() || pos.getZ() == place.high.getZ()) {
+				doors.add(cell.pos());
+				// Behind the door, not before it.
+				Vec3 behind = at.subtract(place.turned(out.getUnitVec3()).scale(1.01));
+				windows.add(Face.of(new Cell(cell.pos(), was, out, behind.x, behind.y, behind.z, cell.n()), place));
+			}
+		}
+		lights();
+	}
+
+	/** Every side of a block that one sees in the room, lamps included, as they were before anything turned. */
+	List<Face> faces() {
+		return faces;
+	}
+
+	/** The blocks that close the doorways. */
+	List<BlockPos> doors() {
+		return doors;
+	}
+
+	/** The far ends of the doorways. */
+	List<Face> windows() {
+		return windows;
+	}
+
+	/** Whether it is one of those that never turn. */
+	boolean lamp(Cell cell) {
+		return lamps.contains(cell);
+	}
+
+	/** What this block turns into, or what it is if it does not turn. */
+	BlockState into(Cell cell) {
+		Change change = byPlace.get(cell.pos());
+		return change == null ? cell.was() : change.into;
+	}
+
+	/** Whether the block there is by now what the scene has made of it, and not something that the fight has put there. */
+	boolean ours(Cell cell) {
+		Change change = byPlace.get(cell.pos());
+		return change == null ? level.getBlockState(cell.pos()) == cell.was() : change.done != back && level.getBlockState(cell.pos()) == change.into;
+	}
+
+	private void lights() {
+		for (Face face : faces) {
+			Vec3 before = Vec3.atCenterOf(face.cell().pos().relative(face.cell().out()));
+			int light = LightCoordsUtil.getLightCoords(level, place.inside(before.x, before.y, before.z));
+			face.light()[0] = (LightCoordsUtil.block(light) + .5) / 16;
+			face.light()[1] = (LightCoordsUtil.sky(light) + .5) / 16;
+		}
 	}
 
 	/**
@@ -60,20 +132,16 @@ final class Terrain {
 	 * how many seconds.
 	 */
 	void turn(Function<Cell, @Nullable BlockState> into, ToDoubleFunction<Cell> when) {
-		for (BlockPos pos : BlockPos.betweenClosed(place.low, place.high)) {
-			BlockState was = level.getBlockState(pos);
-			Direction out = whole(was, pos) ? out(pos) : null;
-			if (out == null) {
-				continue;
-			}
-			Vec3 at = place.here(Vec3.atCenterOf(pos));
-			Cell cell = new Cell(pos.immutable(), was, out, at.x, at.y, at.z, Maths.hash(pos.getX() * 31.7 + pos.getY() * 17.3 + pos.getZ() * 7.9));
-			BlockState block = into.apply(cell);
-			if (block != null && block != was) {
-				if (!whole(block, pos)) {
+		for (Face face : faces) {
+			Cell cell = face.cell();
+			BlockState block = lamp(cell) ? null : into.apply(cell);
+			if (block != null && block != cell.was()) {
+				if (!whole(block, cell.pos())) {
 					throw new IllegalArgumentException("Not a block to walk on: " + block);
 				}
-				changes.add(new Change(cell, block, when.applyAsDouble(cell)));
+				Change change = new Change(cell, block, when.applyAsDouble(cell));
+				changes.add(change);
+				byPlace.put(cell.pos(), change);
 			}
 		}
 	}
@@ -110,6 +178,7 @@ final class Terrain {
 		}
 		if (t > checked + CHECK) {
 			checked = t;
+			lights();
 			for (Change change : changes) {
 				if (change.done && !back) {
 					put(change, true);
@@ -158,6 +227,7 @@ final class Terrain {
 	/** Lets everything turn back into what it was, {@code when} saying after how many seconds from now. */
 	void back(ToDoubleFunction<Cell> when) {
 		changes.removeIf(change -> !change.done);
+		byPlace.values().retainAll(changes);
 		back = true;
 		for (Change change : changes) {
 			change.done = false;

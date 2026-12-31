@@ -230,5 +230,11 @@ A shader pack of Iris finishes its picture between these two moments and knows n
 Anything new that is drawn with a pipeline of its own while the world is drawn needs such a way too, or it is missing or in
 shreds. To try it, put Iris and its Sodium into `run/mods` and a pack into `run/shaderpacks`; `key k` switches it on and off.
 
+`Stage` is the other thing that is drawn into the world: lines let into the blocks of a room, and what lies beyond walls that
+have broken open (`entrances.md`). It needs no light of its own, so it takes part in the game's own pass
+(`LevelRendererMixin`): holes with all that is in them before the blocks, lines after them. Under a shader pack it is drawn
+over the finished picture instead, against the copied depth (`Stage.late`). What does not move is put down once and kept
+(`inkAnew`, `holesAnew`); it is made on the processor, and a room has some two thousand sides.
+
 `Uniforms` and `include/frame.glsl` list the same fields in the same order; change both. No texture is read while it is drawn
 into, and depths are compared in the shader, with the projection's own numbers, so that both Vulkan and OpenGL can do it.

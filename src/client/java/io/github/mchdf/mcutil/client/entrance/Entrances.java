@@ -3,6 +3,7 @@ package io.github.mchdf.mcutil.client.entrance;
 import io.github.mchdf.mcutil.client.Session;
 import io.github.mchdf.mcutil.client.fx.Effects;
 import io.github.mchdf.mcutil.client.fx.Maths;
+import io.github.mchdf.mcutil.client.fx.Stage;
 import io.github.mchdf.mcutil.client.gui.Hud;
 import io.github.mchdf.mcutil.net.Wire;
 import java.util.HashMap;
@@ -121,7 +122,7 @@ public final class Entrances {
 			if (room.level == Minecraft.getInstance().level) {
 				room.entrance.terrain.undo();
 			}
-			room = null;
+			forget();
 		}
 	}
 
@@ -130,11 +131,18 @@ public final class Entrances {
 			return;
 		}
 		if (room.level != Minecraft.getInstance().level) {
-			room = null;
+			forget();
 			barAt = Double.NEGATIVE_INFINITY;
 		} else if (room.entrance.terrain.over() && Hud.now() > room.left + SINK) {
-			room = null;
+			forget();
 		}
+	}
+
+	private static void forget() {
+		if (room.entrance.breach != null) {
+			room.entrance.breach.close();
+		}
+		room = null;
 	}
 
 	private static void draw(LevelRenderContext context) {
@@ -149,6 +157,18 @@ public final class Entrances {
 		room.entrance.terrain.draw(room.things);
 		if (there > 0) {
 			room.entrance.build(room.things, room.entrance.time(), there);
+			stage(context, there);
+		}
+	}
+
+	private static void stage(LevelRenderContext context, double there) {
+		Entrance entrance = room.entrance;
+		if (entrance.inlay != null || entrance.breach != null) {
+			Stage stage = Stage.open(context.levelState().cameraRenderState, entrance.place.spot, entrance.place.right, entrance.place.ahead);
+			if (stage != null) {
+				entrance.stage(stage, there);
+				stage.close();
+			}
 		}
 	}
 }

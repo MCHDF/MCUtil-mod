@@ -87,6 +87,8 @@ final class BastionChampion extends Entrance {
 
 	@Override
 	void terrain() {
+		// The gold in the ground jumps when it lands, and runs from there to the walls and up to the ceiling.
+		inlay = new Inlay("bastion_champion", terrain, LAND, 17, 0, .5);
 		terrain.turn(cell -> {
 			double edge = Math.min(Math.min(cell.x() - place.left, place.rightWall - cell.x()), Math.min(cell.z() - place.back, place.front - cell.z()));
 			if (cell.floor()) {
@@ -110,6 +112,13 @@ final class BastionChampion extends Entrance {
 			int course = (int) Math.min(4, place.top - 2);
 			return cell.row() == course ? pillar ? SNOUT : GOLD : pillar ? BASALT : cell.row() == 0 ? ROUGH : cell.n() < .24 ? GILDED : cell.n() < .42 ? ROUGH : BRICKS;
 		}, cell -> cell.from(0, place.back) / 13 + cell.other(1) * .3 + (cell.wall() ? cell.row() * .06 : cell.ceiling() ? .35 : 0));
+	}
+
+	/** Its snort runs through the gold once more. */
+	@Override
+	void cues(double[] cues, double t) {
+		cues[6] = Math.max(0, t - SNORT) * 13;
+		cues[7] = .8 * ramp(t, SNORT, SNORT + .06) * (1 - ramp(t, SNORT + .4, SNORT + 1.9));
 	}
 
 	// ---- its way ----
