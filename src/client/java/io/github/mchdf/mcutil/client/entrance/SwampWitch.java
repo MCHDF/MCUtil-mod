@@ -98,6 +98,8 @@ final class SwampWitch extends Entrance {
 
 	@Override
 	void terrain() {
+		// What boils over runs from the hearth through all the lines.
+		inlay = new Inlay("swamp_witch", terrain, BURST, 10, 0, hearth());
 		terrain.turn(cell -> {
 			double patch = noise(cell.x() * .5 + 17) * .5 + noise(cell.z() * .5 + 83) * .5 + (cell.n() - .5) * .3;
 			if (cell.floor()) {
@@ -114,6 +116,14 @@ final class SwampWitch extends Entrance {
 			}
 			return cell.row() == 0 ? STONE : patch > .60 && cell.row() < 3 + cell.n() * 3 ? MOSS : cell.n() < .16 ? DARK : SPRUCE;
 		}, cell -> cell.from(0, hearth()) / 12 + cell.other(1) * .4 + (cell.wall() ? .15 + cell.row() * .07 : cell.ceiling() ? .45 : 0));
+	}
+
+	@Override
+	void cues(double[] cues, double t) {
+		// The bottle breaks before her, not where the light came from: this wave starts at a place of its own.
+		cues[0] = Math.max(0, t - SMASH) * 13;
+		cues[1] = ramp(t, SMASH, SMASH + .05) * (1 - ramp(t, SMASH + .3, SMASH + 1.8));
+		cues[2] = 1.35;
 	}
 
 	// ---- the brew ----
