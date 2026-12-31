@@ -8,12 +8,18 @@ const vec3 ACCENT = vec3(1., .72, .28);
 
 #include <mcutil:inlay.glsl>
 
-const vec3 GOLD = vec3(1., .77, .27), OLD = vec3(.66, .46, .17), PALE = vec3(1., .93, .66), BLACK = vec3(.075, .065, .07);
-const vec3 MOLTEN = vec3(1., .67, .24), EMBER = vec3(1., .58, .20); // running in a groove, and warmth in the metal itself
+const vec3 GOLD = vec3(1., .75, .28), OLD = vec3(.66, .46, .17), PALE = vec3(1., .90, .66), BLACK = vec3(.075, .065, .07);
+const vec3 MOLTEN = vec3(1., .63, .25), EMBER = vec3(1., .58, .20); // running in a groove, and warmth in the metal itself
 
 // Gold beaten with a hammer: dents two pixels wide, no two alike.
 vec3 beaten(vec3 metal, vec2 p) {
     return metal * (.78 + .22 * hash(floor(p / PIXEL / 2.) + 11.) + .16 * hash(floor(p / PIXEL)));
+}
+
+// The metal at an edge that is turned to the light (1) or away from it (-1). It gets paler, not only brighter: gold that is
+// too bright for the screen would look green.
+vec3 rimmed(vec3 metal, float rim) {
+    return rim > 0. ? mix(metal, vec3(1., .86, .56), .55 * rim) : metal * (1. + .45 * rim);
 }
 
 // Black where the gold has been cut away; nothing glows there.
@@ -27,7 +33,7 @@ void groove(inout Ink ink, float on, float cover) {
 void bar(inout Ink ink, float d, float half_, float up, vec3 metal, vec2 p) {
     groove(ink, step(abs(d), half_ + PIXEL), .9);
     float rim = step(half_ - PIXEL, abs(d)) * sign(d) * up;
-    lay(ink, step(abs(d), half_), beaten(metal, p) * (1. + .45 * rim) + .12 * max(0., rim), 1.);
+    lay(ink, step(abs(d), half_), rimmed(beaten(metal, p), rim), 1.);
     shine(ink, step(abs(d), half_), EMBER * metal * (.07 + .07 * rim));
 }
 
@@ -35,7 +41,7 @@ void bar(inout Ink ink, float d, float half_, float up, vec3 metal, vec2 p) {
 void plate(inout Ink ink, float d, float up, vec3 metal, vec2 p) {
     groove(ink, step(d, PIXEL), .9);
     float rim = step(-PIXEL, d) * up;
-    lay(ink, step(d, 0.), beaten(metal, p) * (1. + .45 * rim) + .12 * max(0., rim), 1.);
+    lay(ink, step(d, 0.), rimmed(beaten(metal, p), rim), 1.);
     shine(ink, step(d, 0.), EMBER * metal * (.07 + .07 * rim));
 }
 
@@ -73,7 +79,7 @@ void fret(inout Ink ink, vec2 q, float up, vec2 p) {
     ivec2 c = ivec2(floor(q / PIXEL / 2.));
     float on = cell(c), high = fract(q.y / PIXEL / 2.);
     float rim = high > .5 ? 1. - cell(c + ivec2(0, 1)) : cell(c - ivec2(0, 1)) - 1.;
-    lay(ink, on, beaten(GOLD, p) * (1. + .40 * rim * up) + .10 * max(0., rim * up), 1.);
+    lay(ink, on, rimmed(beaten(GOLD, p), rim * up), 1.);
     shine(ink, on * (.05 + .30 * flow(q.x * .8)), EMBER);
 }
 
