@@ -2,6 +2,8 @@ package io.github.mchdf.mcutil.client;
 
 import io.github.mchdf.mcutil.MCUtil;
 import io.github.mchdf.mcutil.client.gui.Hud;
+import io.github.mchdf.mcutil.client.queen.Painter;
+import io.github.mchdf.mcutil.net.QueenActs;
 import io.github.mchdf.mcutil.net.Wire;
 import io.github.mchdf.mcutil.net.WirePayload;
 import java.util.List;
@@ -63,7 +65,8 @@ public final class Link {
 			greetings++;
 			String version = FabricLoader.getInstance().getModContainer(MCUtil.MOD_ID)
 					.map(mod -> mod.getMetadata().getVersion().getFriendlyString()).orElse("");
-			ClientPlayNetworking.send(new WirePayload(Wire.write(new Wire.Hello(Wire.VERSION, version, List.of()))));
+			List<String> draws = Painter.works() ? List.of(QueenActs.ID) : List.of();
+			ClientPlayNetworking.send(new WirePayload(Wire.write(new Wire.Hello(Wire.VERSION, version, draws))));
 		}
 	}
 

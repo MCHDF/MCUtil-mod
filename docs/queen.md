@@ -131,3 +131,76 @@ plugin throws those who are outside when it bursts away from the middle, by .5 a
 
 It also lets one swing follow another. The game knows nothing of crystals and petals, takes every swing at them for a miss, and
 would let none follow for half a second.
+
+## How the mod shows her
+
+`client/entrance/VoidQueen` is where the game and the fight meet: it passes on what the plugin says, moves everything on, and
+lets the pictures, sounds and sparks of it out into the world. The rest is in `client/queen`, in three parts that know as little
+of each other as they can.
+
+### What happens: `Fight`
+
+`Fight` is the fight as it stands at this moment, and knows nothing of the game: it can be played, asked and compared with the
+design without either. It counts in blocks of the room, as `QueenActs` does: x to the right as seen from the doorway, 0 to 19,
+y up from the floor, z towards the doorway.
+
+- What the plugin says goes in with `hear` and is dealt with in the next `step`; `VoidQueen` sees to it that this begins at the
+  moment at which the message came. A step may be as long as it wants to be: it is cut into pieces of a sixtieth of a second, or
+  whatever falls and settles would depend on how fast the computer is.
+- Everything that follows from the seconds of an act alone is worked out from them, in `Acts`, `AwakeActs` and `Opening`. Whoever
+  comes in later is told the act and its age, and sees the same as the others; what must have happened before is played unseen.
+- What has a life of its own has a class: `Crystals`, `Wreck` for what breaks, `Storm` for the petals and stars in the air,
+  `Parting` for how she goes if the fight ends in the middle of an act.
+- They write down what is to be seen: `Queen` everything about her that can move, `Space` how far the room has turned to glass and
+  come apart, `Floor` what light draws on the floor, `Awake` how far the white void has come.
+- `Around` is the way out: sparks, waves, shaking, and a `Cue` for each sound that does not follow from the clock.
+
+### What one sees: `Painter`
+
+It paints the void into a picture of its own, which then takes the place of the room (`Realm` in `effects.md`). So the room's own
+blocks are still there, only not to be seen, and nobody has to put anything back.
+
+- **Colours.** Everything in the void is a place on one ramp of ten colours, `Void`: those of the Warden's face on its health bar.
+  The last pass (`compose.fsh`, `merge.fsh`) puts another ramp in its place when she awakens, and by that alone black becomes
+  white and light becomes ink. Who stands in the room is not part of that picture, so players and what they hold keep their
+  own colours. The teal that means safe keeps its colour too: it is written as pure red, `Void.calm` or `calmed` in the
+  shaders, and the last pass knows it by that. Nothing else in the void may be red.
+- **Glass.** The room (`Shell`) and she (`Body`, put together with `Glass`, `Strip`, `Blades` from what `Shape` says) are flat
+  pieces that take their faces from two sheets of engravings, lines of light in dark glass (`Engraving`, `void_engraving.glsl`).
+  The sheets are drawn anew some 26 and 11 times a second, because the light in the lines runs. The room's pieces never change;
+  the shader moves them. Hers are built anew for every picture.
+- **Sky.** Its night, six faces of a cube, is painted once (`vault.fsh`), piece by piece while the room is still closed; stars,
+  the black sun and everything that moves come on top in every picture (`void_sky.glsl`). The white void has a sky of its own that
+  moves all over: as much of it as can be seen is painted anew for every picture, in its own texels (`awake_vault.fsh`), and only
+  looked up after that (`awake_sky.fsh`). It has a floor of its own too (`awake_floor.fsh`), and her wave brings both.
+- **Light.** `Pen` draws it, with the helpers and the numbers of the design's looks; `Lights`, `SpaceLights`, `AwakeLights` and
+  `PetalLights` say what there is. In the white void light would not be seen, so there it is drawn as ink.
+- **Order.** Everything in the void is drawn in texels as large as those of blocks, and in the order in which one looks through
+  it: there is no sorting. If something has to come before or behind something else, it needs a batch of its own in `Pen`.
+- **흔들림 제거** (`Fight.calm`) takes the shaking, the tilting and most of the pull; light and colours stay.
+
+A graphics card that cannot do one of her programs says so when the game loads (`Painter.works`). Then the mod does not tell the
+plugin that it can draw her, and she does not come.
+
+### What one hears: `QueenSounds`
+
+It goes by the fight's clock and its `Cue`s, and plays the game's own recordings, only ever as noises. `Hall` holds all that
+sounds, so that everything can break off at once: before the white void breaks out, and when the black hole has swallowed all.
+
+### Changing something
+
+- When and where something hurts is in `QueenActs`, and in both repositories.
+- Shaders share `include/queen.glsl` with `Block`: the same fields in the same order.
+- Nobody is to be hurt by what they could not see, so look at a change with `calm true`, in third person, and in the white void.
+
+## Looking at her
+
+```
+tools/play start
+tools/play do world
+tools/play do < tools/boss-room
+tools/boss-film void_queen --after 97             # the whole fight from the doorway, with the plugin's part played by QueenFilms
+tools/boss-film void_queen --age 26 --after 11    # four seconds out of the middle, as somebody who comes in then sees them
+tools/boss-film void_queen --after 3 --over       # and how the room closes again
+tools/play stop
+```
