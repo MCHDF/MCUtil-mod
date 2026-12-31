@@ -50,7 +50,7 @@ public final class Entrances {
 		private final ClientLevel level;
 		private final Entrance entrance;
 		private final Things things;
-		private double stepped = Hud.now();
+		private double stepped = Session.came();
 		private double left = Double.POSITIVE_INFINITY;
 
 		private Room(ClientLevel level, Entrance entrance, Place place) {
@@ -100,7 +100,7 @@ public final class Entrances {
 		entrance.prepare(level, place, said);
 		room = new Room(level, entrance, place);
 		if (said.age() < said.seconds()) {
-			barAt = Hud.now() + said.seconds() - said.age() - BAR;
+			barAt = Session.came() + said.seconds() - said.age() - BAR;
 			Effects.start(entrance, Minecraft.getInstance().player.getId());
 		}
 	}

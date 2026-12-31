@@ -76,7 +76,7 @@ abstract class Entrance implements Effect {
 		awakened = said.awakened();
 		pace = length / Math.max(.5, said.seconds());
 		t = before = said.age() * pace;
-		began = Hud.now() - said.age();
+		began = Session.came() - said.age();
 		terrain = new Terrain(level, place);
 		terrain();
 		terrain.step(t, false);
