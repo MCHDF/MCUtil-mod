@@ -149,7 +149,8 @@ made of and let that be heard: something that announces it, the blow, and what t
 - `scene.sound(at, Clip.BRANCH, .5, .7)` plays branches breaking. Volume is 0 to 1, pitch .5 to 2: low makes it big and
   heavy, high small and light. How far it is heard is in `sounds.json`.
 - What repeats varies by chance, `Maths.rnd(.92, 1.08)` times the same pitch, and does not come in an even rhythm.
-- `.glide(.5, 3)` on what it returns slides to pitch .5 within 3 seconds.
+- `.glide(.5, 3)` on what it returns slides to pitch .5 within 3 seconds, `.fade(2)` lets it die away within 2. With `.move`
+  and `.loud` in every step it follows what moves, and swells.
 - `scene.cue(seconds, () -> scene.sound(…))` plays it later. Not `later`: if the game stands still for a moment, everything
   missed would be heard at once.
 - For what grows and breaks off to end at a moment, start `Clip.INHALING / pitch` or `Clip.CHARGING / pitch` seconds before it.
