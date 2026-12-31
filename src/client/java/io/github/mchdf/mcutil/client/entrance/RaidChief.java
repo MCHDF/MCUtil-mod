@@ -86,6 +86,8 @@ final class RaidChief extends Entrance {
 
 	@Override
 	void terrain() {
+		// The blow that breaks the wall brands the ground, from the gate to the doorway, and the ravager runs in behind the light.
+		inlay = new Inlay("raid_chief", terrain, BURST, 11, 0, place.back);
 		terrain.turn(cell -> {
 			if (cell.floor()) {
 				double patch = noise(cell.x() * .5 + 30) * .5 + noise(cell.z() * .5 + 80) * .5 + (cell.n() - .5) * .4;
@@ -101,6 +103,14 @@ final class RaidChief extends Entrance {
 			double trunk = hash(Math.round(along) * 1.73);
 			return cell.row() >= rows() ? NIGHT : trunk < .42 ? SPRUCE : trunk < .88 ? OAK : PEELED;
 		}, cell -> (cell.z() - place.back) / 10 + cell.other(1) * .3 + (cell.wall() ? cell.row() * .09 : cell.ceiling() ? .35 : 0));
+	}
+
+	/** The first number lets the mask on the ground open its throat and its eyes flare up; the roar runs from there to the doorway. */
+	@Override
+	void cues(double[] cues, double t) {
+		cues[0] = ramp(t, ROAR - .06, ROAR + .08) * (1 - ease(ramp(t, ROAR + .7, length + 1)));
+		cues[6] = -place.back + Math.max(0, t - ROAR) * 15;
+		cues[7] = ramp(t, ROAR, ROAR + .05) * (1 - ramp(t, ROAR + .5, ROAR + 1.9));
 	}
 
 	// ---- the ravager's way ----
