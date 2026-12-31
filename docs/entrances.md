@@ -34,6 +34,7 @@ Everything here is shown by the mod alone. The plugin decides which way, how lon
 | 심연의 파수꾼 | `deep_warden` | 8.0 | digs itself out of the floor to the beat of a heart, takes two steps and roars |
 | 약탈단 두목 | `raid_chief` | 7.1 | rams the palisade three times, breaks through it, brakes and roars; its rider shoots into the roof |
 | 송곳니 대사제 | `fang_priest` | 7.2 | out of a pair of jaws in a chapel that turns out to be a mouth, gliding, and lets fangs snap shut around it |
+| 성채 투사 | `bastion_champion` | 6.9 | onto a gallery high up, beats its shield, leaps down with its axe above its head and cracks the floor |
 
 Without the message a boss stands there from the start, as before.
 
