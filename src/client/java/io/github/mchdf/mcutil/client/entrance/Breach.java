@@ -58,6 +58,8 @@ final class Breach {
 		double when;
 		/** Until then it keeps the light and the lines of the room, wherever it has moved; {@link #when} unless a scene says otherwise. */
 		double until;
+		/** No light in the cracks around it before it goes: nobody is to see it coming. */
+		boolean quiet;
 		private @Nullable CompletableFuture<Mesh> mesh;
 		private Matrix4d home = new Matrix4d();
 
@@ -196,7 +198,7 @@ final class Breach {
 
 	/** Has the space behind the walls built, away from the game's own thread. */
 	void scenery(Consumer<Scenery> work) {
-		scenery = new Scenery(look, work);
+		scenery = new Scenery(look, new Vec3(place.left, 0, place.back), new Vec3(place.rightWall, place.top, place.front), work);
 	}
 
 	void close() {
@@ -383,7 +385,7 @@ final class Breach {
 		for (Seam seam : seams) {
 			double when = Math.min(seam.one.when, seam.other == null ? Double.POSITIVE_INFINITY : seam.other.when);
 			double k = Maths.ramp(t, when - CRACK, when);
-			if (k <= 0 || t >= when) {
+			if (k <= 0 || t >= when || (seam.one.when == when ? seam.one : seam.other).quiet) {
 				continue;
 			}
 			for (int i = 0; i < 4; i++) {

@@ -67,15 +67,11 @@ final class DeepCity {
 
 	private final Scenery all;
 	private final Place place;
-	private final Vec3 low;
-	private final Vec3 high;
 	private final Mesh light = new Voxels().set(0, 0, 0, LANTERN).shine(LANTERN, 1.7).dye(LANTERN, SOUL).mesh();
 
 	private DeepCity(Scenery all, Place place) {
 		this.all = all;
 		this.place = place;
-		low = new Vec3(place.left, 0, place.back);
-		high = new Vec3(place.rightWall, place.top, place.front);
 	}
 
 	/** Builds all of it that does not move. */
@@ -94,12 +90,8 @@ final class DeepCity {
 		city.depth();
 	}
 
-	/** Only what can be seen from inside the room. */
 	private void add(Voxels what, Matrix4d where) {
-		Mesh seen = what.shine(SCULK, ALIVE).dye(BONE, 0xCFDCDF).dye(SMOOTH_BONE, 0xD6E0E2).dye(WORN_BONE, 0xB4C8CE).dye(DARK_BONE, 0xA9C0CC).mesh().seen(where, low, high);
-		if (seen.quads() > 0) {
-			all.add(seen, where);
-		}
+		all.add(what.shine(SCULK, ALIVE).dye(BONE, 0xCFDCDF).dye(SMOOTH_BONE, 0xD6E0E2).dye(WORN_BONE, 0xB4C8CE).dye(DARK_BONE, 0xA9C0CC), where);
 	}
 
 	private static Matrix4d at(double x, double y, double z, double size) {
@@ -109,7 +101,7 @@ final class DeepCity {
 	/** A soul in a lantern, a small thing seen from here. */
 	private void lantern(double x, double y, double z, double size, double reach) {
 		Matrix4d where = at(x - size / 2, y, z - size / 2, size);
-		all.add(light.seen(where, low, high), where);
+		all.add(light, where);
 		if (reach > 0) {
 			all.lamp(new Vec3(x, y + size / 2, z), 0x35D8D0, .95, reach);
 		}

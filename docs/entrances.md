@@ -39,9 +39,9 @@ Everything here is shown by the mod alone. The plugin decides which way, how lon
 | 송곳니 대사제 | `fang_priest` | 7.2 | out of a pair of jaws in a chapel that turns out to be a mouth, gliding, and lets fangs snap shut around it |
 | 성채 투사 | `bastion_champion` | 6.9 | onto a gallery high up, beats its shield, leaps down with its axe above its head and cracks the floor |
 | 화염 감시자 | `flame_watcher` | 6.8 | put together out of its rods, which shoot out of the corners one by one; its eyes open, everything stops, and the flames burst |
-| 검은 성의 기사 | `black_knight` | 7.4 | through a gate that opens in the far wall, dragging its sword |
-| 창백한 고목 | `pale_tree` | 6.8 | nearer each time the lights go out |
-| 심연의 파수꾼 | `deep_warden` | 8.0 | digs itself out of the floor to the beat of a heart, takes two steps and roars |
+| 검은 성의 기사 | `black_knight` | 7.4 | through a gate that opens in the far wall, dragging its sword; where it plants it, walls and ceiling break, and the ruins of a giant castle stand around |
+| 창백한 고목 | `pale_tree` | 6.8 | nearer each time the lights go out, and each time more of the walls has turned to dust: behind them is a forest without end |
+| 심연의 파수꾼 | `deep_warden` | 8.0 | digs itself out of the floor to the beat of a heart that pushes the walls apart, takes two steps and roars them away: the room lay between the ribs of something enormous, in a city in the deep |
 
 Without the message a boss stands there from the start, as before.
 
@@ -99,8 +99,9 @@ inlay = new Inlay("gale_caster", terrain, BURST - .05, 11, 0, 0); // when it set
 What they look like is the boss's own `shaders/fx/ink_<boss>.fsh`: `Ink inlay(vec2 p, int side)` says for every place, in
 pixels as large as those of the blocks, which metal is let in there and what shines by itself. `include/inlay.glsl` has
 everything for it: `inset` for a line in its groove, `lay`, `shine`, shapes (`ring`, `star`, `ngon`, `box`, `seg`), `fold`
-for whatever repeats round the middle, `runes`, `edge` and `corner` for borders along the walls. A new boss's name goes into
-`Pipelines.INKED`.
+for whatever repeats round the middle, `runes`, `edge` and `corner` for borders along the walls. With `RAGGED(p, side)`
+defined before the include the light does not come on in a round front but as raggedly as that says, like brew running over a
+floor. A new boss's name goes into `Pipelines.INKED`.
 
 - The light starts where and when the scene has a reason for it: the burst of the whirlwind carves the rose into the floor,
   the fires of the castle come out of the gate together with it. `runs` lets it go by fits and starts, as with the beats of
@@ -129,11 +130,12 @@ breach.scenery(this::castle);                      // what is built out there, o
 - `Stage` paints what lies beyond before the game draws its blocks and then lays a lid without colour over the hole, so
   that everything in the room stands before it. Whoever is outside sees the room whole.
 - A slab may come loose long before it goes: set its `until`, and it keeps the light and the lines of the room till then. The
-  warden's are pushed apart with every beat, and the roar takes them.
+  warden's are pushed apart with every beat, and the roar takes them. With `quiet` no light shows in the cracks around it
+  before it goes: what the pale tree's room loses in the dark nobody is to see coming.
 - `Voxels` is a grid of blocks that are nowhere in the world: `box`, `limb`, `set`, `shine`, `dye`. `Scenery.add` puts it
   anywhere, in any size; `lamp` lights it up once and for all. Far things are built in blocks two or three metres large.
-  Some 25,000 sides in all are fine; `Mesh.seen` leaves out those that show their backs to the whole room.
-- `far` draws what moves out there, with `stage.blocks`.
+  What shows its back to the whole room is left out by itself; some 35,000 sides that are left are fine.
+- `far` draws what moves out there, with `stage.blocks`, anew in every picture: a few thousand sides at most.
 - `include/beyond_<boss>.glsl` has the sky (`sky`) and the mist (`air`) of that space, and with `#define LIVING` light that
   runs over what is built there (`living`). The names go into `Pipelines.OPENED`.
 - A room that was lit by its ceiling keeps that light. Make the space brighter than seems right: it is behind a HUD and a
@@ -149,6 +151,7 @@ tools/play do world
 tools/play do < tools/boss-room
 tools/boss-film sand_king                        # from the doorway, build/dev/films/sand_king-door.mp4
 tools/boss-film sand_king side --rate 6 --sheet  # a sheet of pictures, one every half second
+tools/boss-film pale_tree round                  # all round in the finished room, and up
 tools/play stop
 ```
 

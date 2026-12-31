@@ -33,13 +33,20 @@ public final class Scenery {
 	private final List<Built> built = new ArrayList<>();
 	private final List<Lamp> lamps = new ArrayList<>();
 	private final CompletableFuture<@Nullable ByteBuffer> work;
+	private final Vec3 low;
+	private final Vec3 high;
 	private @Nullable GpuBuffer buffer;
 	private int vertices;
 	private boolean closed;
 
-	/** Has it built by {@code work}, which must not touch the world. */
-	public Scenery(Look look, Consumer<Scenery> work) {
+	/**
+	 * Has it built by {@code work}, which must not touch the world. It is only ever looked at from between {@code low} and
+	 * {@code high}: whatever shows its back to all of that is left out, which is about half.
+	 */
+	public Scenery(Look look, Vec3 low, Vec3 high, Consumer<Scenery> work) {
 		this.look = look;
+		this.low = low;
+		this.high = high;
 		this.work = CompletableFuture.supplyAsync(() -> {
 			work.accept(this);
 			return bake();
@@ -52,13 +59,13 @@ public final class Scenery {
 	/** Puts something there; {@code where} counts as in {@link Stage}, one block of {@code what} being 1. */
 	public void add(Voxels what, Matrix4d where) {
 		if (!what.isEmpty()) {
-			built.add(new Built(what.mesh(), where));
+			add(what.mesh(), where);
 		}
 	}
 
 	/** The same as {@link #add(Voxels, Matrix4d)}, for something that stands there more than once. */
 	public void add(Mesh what, Matrix4d where) {
-		built.add(new Built(what, where));
+		built.add(new Built(what.seen(where, low, high), where));
 	}
 
 	/** Lights up what is built around a place. The colour says how much it adds, as in {@link Look}. */
