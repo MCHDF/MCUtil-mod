@@ -223,10 +223,13 @@ void main() {
     }
     int side = int(kind.x + .5);
     vec2 dx = dFdx(spot), dy = dFdy(spot);
-    if (max(length(dx), length(dy)) < PIXEL * .8) {
+    float covers = max(length(dx), length(dy)) / PIXEL;
+    // Farther away a pixel of the screen covers several of these, and single ones would flicker.
+    if (covers < .8) {
         fragColor = draw(spot, side);
+    } else if (covers < 1.7) {
+        fragColor = (draw(spot + dx * .25 + dy * .25, side) + draw(spot - dx * .25 - dy * .25, side)) * .5;
     } else {
-        // Farther away a pixel of the screen covers several of these, and single ones would flicker.
         fragColor = (draw(spot + dx * .125 + dy * .375, side) + draw(spot - dx * .125 - dy * .375, side)
                 + draw(spot + dx * .375 - dy * .125, side) + draw(spot - dx * .375 + dy * .125, side)) * .25;
     }

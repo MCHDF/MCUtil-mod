@@ -2,7 +2,8 @@
 """Films a boss's appearance in the running game (tools/play), in the room of tools/boss-room.
 
     tools/boss-film sand_king                     from the doorway, as build/dev/films/sand_king.mp4
-    tools/boss-film sand_king side                from the side: door, side, back or near
+    tools/boss-film sand_king side                from the side: door, side, back, near
+    tools/boss-film black_knight round            all round in the finished room
     tools/boss-film sand_king --from west         the party came in from the west
     tools/boss-film sand_king --sound             with what is to be heard there: needs numpy, and the game started with
                                                   ALSOFT_DRIVERS=null, as without a sound device it plays nothing
@@ -32,7 +33,9 @@ BOSSES = {
     'deep_warden': ('warden',),
 }
 # Where the camera stands, counted from the middle of the room, if the party came in from the south; and where it looks.
-VIEWS = {'door': (0, 8.1, 180, 2), 'side': (-7.7, 5, -132, 2), 'back': (7, -7.5, 40, 4), 'near': (2, 3.5, 157, -8)}
+VIEWS = {'door': (0, 8.1, 180, 2), 'side': (-7.7, 5, -132, 2), 'back': (7, -7.5, 40, 4), 'near': (2, 3.5, 157, -8), 'round': (0, 5.5, 180, 0)}
+# Looking all round: how long it takes, and how far up.
+ROUND = (12, -34)
 SIDES = ('south', 'west', 'north', 'east')
 
 a = argparse.ArgumentParser()
@@ -70,6 +73,10 @@ seconds = float(do(f'call {films_of}#seconds {boss}').split('-> seconds ')[1].sp
 if not seconds:
     raise SystemExit(f'{boss} has no scene in Entrances')
 length = seconds - a.age + a.after
+turn = ''
+if a.view == 'round':
+    a.age, length = a.age or seconds + 5, ROUND[0]
+    turn = f' 360 {ROUND[1]}'
 # The game's own particles go by its ticks, which run on in real time: they are slowed down as much as the filming is.
 # A large slime would fall apart into smaller ones that stay.
 do('thaw', 'cmd tick rate 20', f'call {films_of}#over', *(f'cmd execute as @e[type={x}] run data merge entity @s {{Size:0}}' for x in ('slime', 'magma_cube')),
@@ -80,7 +87,7 @@ do('thaw', 'cmd tick rate 20', f'call {films_of}#over', *(f'cmd execute as @e[ty
 if a.sound:
     do('volume 1', 'heard')
 began = time.time()
-played = do('freeze', f'call {films_of}#play {boss} {a.side} {a.age}', f'film {name} {length} {a.rate}')
+played = do('freeze', f'call {films_of}#play {boss} {a.side} {a.age}', f'film {name} {length} {a.rate}{turn}')
 if a.over:
     do(f'call {films_of}#over', f'film {name}-over 2.6 {a.rate}')
 do('cmd tick rate 20', 'thaw')

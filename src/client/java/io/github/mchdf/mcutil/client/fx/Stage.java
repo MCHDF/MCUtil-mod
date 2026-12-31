@@ -38,7 +38,8 @@ import org.jspecify.annotations.Nullable;
  * drawn, while whatever stands in the room is. The ink comes after the blocks.
  *
  * <p>Everything here is counted in blocks from a place in the room, {@code x} to the {@code right} and {@code z}
- * {@code ahead}. Somebody fills it once a picture, between {@link #open} and {@link #close}.
+ * {@code ahead}. Somebody fills it once a picture, between {@link #open} and {@link #close}; what stands still, the ink on
+ * the walls and the holes, is kept until it changes.
  */
 public final class Stage {
 	/** Seconds after which the memory is given back. */
@@ -52,12 +53,17 @@ public final class Stage {
 
 	private final Batch holes = new Batch(Pipelines.INK_FLOATS);
 	private final Batch ink = new Batch(Pipelines.INK_FLOATS);
+	private final Batch glimmer = new Batch(Pipelines.INK_FLOATS);
 	private final Batch looseInk = new Batch(Pipelines.INK_FLOATS);
 	private final Batch loose = new Batch(Pipelines.FAR_FLOATS);
+	private final Batch rim = new Batch(Pipelines.FAR_FLOATS);
 	private final Vertices vertices = new Vertices();
 	private final Vector3d corner = new Vector3d();
 	private @Nullable MappableRingBuffer uniforms;
 	private GpuBufferSlice[] slices;
+	private @Nullable Object owner;
+	private long inked;
+	private long holed;
 	private @Nullable Scenery scenery;
 	private @Nullable String motif;
 	private @Nullable String beyond;
@@ -93,7 +99,7 @@ public final class Stage {
 	}
 
 	private Stage begin(CameraRenderState camera, Vec3 spot, Direction right, Direction ahead) {
-		for (Batch batch : new Batch[] {holes, ink, looseInk, loose}) {
+		for (Batch batch : new Batch[] {glimmer, looseInk, loose}) {
 			batch.clear();
 		}
 		scenery = null;
@@ -130,6 +136,42 @@ public final class Stage {
 		}
 	}
 
+	/**
+	 * Whether the ink on what still stands has to be put down again. It stays from picture to picture as long as the same
+	 * {@code owner} comes with the same number.
+	 */
+	public boolean inkAnew(Object owner, long number) {
+		own(owner);
+		if (number == inked) {
+			return false;
+		}
+		inked = number;
+		ink.clear();
+		return true;
+	}
+
+	/** The same for the holes and what is seen in their rims. */
+	public boolean holesAnew(Object owner, long number) {
+		own(owner);
+		if (number == holed) {
+			return false;
+		}
+		holed = number;
+		holes.clear();
+		rim.clear();
+		return true;
+	}
+
+	private void own(Object owner) {
+		if (owner != this.owner) {
+			this.owner = owner;
+			inked = holed = Long.MIN_VALUE;
+			ink.clear();
+			holes.clear();
+			rim.clear();
+		}
+	}
+
 	/** What the ink looks like, and how it spreads: from {@code x} and {@code z}, beginning at {@code from}, so many blocks a second. */
 	public void motif(String motif, double from, double speed, double x, double z) {
 		this.motif = motif;
@@ -152,6 +194,11 @@ public final class Stage {
 	 */
 	public void ink(double[] at, double[] spot, Vec3 out, double kind, double fade, double[] light) {
 		surface(ink, at, spot, out, INK, kind, fade, light);
+	}
+
+	/** Cracks, and the air in a hole: like {@link #ink}, but new in every picture. */
+	public void glimmer(double[] at, double[] spot, Vec3 out, double kind, double fade, double[] light) {
+		surface(glimmer, at, spot, out, INK, kind, fade, light);
 	}
 
 	/** A hole, just as large as one block's side. */
@@ -186,25 +233,39 @@ public final class Stage {
 	 * to 1 lets them fall to dust.
 	 */
 	public void blocks(Mesh mesh, Matrix4d m, Look look, double indoors, double[] light, double gone) {
-		if (gone >= 1) {
-			return;
+		if (gone < 1) {
+			fill(loose, mesh, m, look, indoors, light, gone);
 		}
+	}
+
+	/** Blocks in the rim of a hole, which stay as long as the holes do. */
+	public void rim(Mesh mesh, Matrix4d m, Look look, double indoors, double[] light) {
+		fill(rim, mesh, m, look, indoors, light, 0);
+	}
+
+	private static void fill(Batch to, Mesh mesh, Matrix4d m, Look look, double indoors, double[] light, double gone) {
 		Vector3d n = new Vector3d();
 		Vector3f lit = new Vector3f();
 		for (int q = 0; q < mesh.quads(); q++) {
-			if (!loose.room()) {
+			if (!to.room()) {
 				return;
 			}
 			mesh.normal(q, n);
 			m.transformDirection(n).normalize();
 			look.on(n, lit).mul((float) (1 - indoors));
 			float glow = mesh.glow[q];
+			float red = mesh.tint(q, 0);
+			float green = mesh.tint(q, 1);
+			float blue = mesh.tint(q, 2);
 			double shade = indoors * Look.shade(n) * (1 - Math.min(1, glow));
 			for (int i = q * 4; i < q * 4 + 4; i++) {
-				m.transformPosition(mesh.at[i * 3], mesh.at[i * 3 + 1], mesh.at[i * 3 + 2], corner);
+				double x = mesh.at[i * 3];
+				double y = mesh.at[i * 3 + 1];
+				double z = mesh.at[i * 3 + 2];
 				float ao = mesh.shade[i];
-				loose.put(corner.x).put(corner.y).put(corner.z).put(mesh.uv[i * 2]).put(mesh.uv[i * 2 + 1])
-						.put(Math.max(lit.x * ao, glow) * mesh.tint(q, 0)).put(Math.max(lit.y * ao, glow) * mesh.tint(q, 1)).put(Math.max(lit.z * ao, glow) * mesh.tint(q, 2)).put(glow)
+				to.put(m.m00() * x + m.m10() * y + m.m20() * z + m.m30()).put(m.m01() * x + m.m11() * y + m.m21() * z + m.m31())
+						.put(m.m02() * x + m.m12() * y + m.m22() * z + m.m32()).put(mesh.uv[i * 2]).put(mesh.uv[i * 2 + 1])
+						.put(Math.max(lit.x * ao, glow) * red).put(Math.max(lit.y * ao, glow) * green).put(Math.max(lit.z * ao, glow) * blue).put(glow)
 						.put(shade * ao).put(light[0]).put(light[1]).put(gone);
 			}
 		}
@@ -212,7 +273,7 @@ public final class Stage {
 
 	/** Brings it to the graphics card, to be drawn in this picture. */
 	public void close() {
-		if (holes.vertices() + ink.vertices() == 0 || !compiled()) {
+		if (holes.vertices() + ink.vertices() + glimmer.vertices() == 0 || !compiled()) {
 			return;
 		}
 		if (uniforms == null) {
@@ -226,8 +287,11 @@ public final class Stage {
 			}
 			out.putVec4(cues[0], cues[1], cues[2], cues[3]).putVec4(cues[4], cues[5], cues[6], cues[7]);
 		}
-		slices = vertices.upload(holes, loose, looseInk, ink);
-		int most = Math.max(Math.max(holes.vertices(), loose.vertices()), Math.max(looseInk.vertices(), ink.vertices()));
+		slices = vertices.upload(holes, loose, looseInk, ink, glimmer, rim);
+		int most = 0;
+		for (Batch batch : new Batch[] {holes, loose, looseInk, ink, glimmer, rim}) {
+			most = Math.max(most, batch.vertices());
+		}
 		if (scenery != null) {
 			most = Math.max(most, scenery.upload());
 		}
@@ -257,7 +321,7 @@ public final class Stage {
 	/** Right after them, before anything else. */
 	public static void after(RenderPass pass) {
 		if (STAGE.ready && !STAGE.waiting) {
-			STAGE.ink(pass, STAGE.ink, 3);
+			STAGE.standing(pass);
 		}
 	}
 
@@ -285,6 +349,7 @@ public final class Stage {
 	/** Tries again after a failure, because the resources were loaded anew. */
 	static void reload() {
 		STAGE.broken = false;
+		STAGE.owner = null;
 	}
 
 	// ---- how it is drawn ----
@@ -292,7 +357,7 @@ public final class Stage {
 	private void beyond(RenderPass pass) {
 		start(pass, Pipelines.SKIES.get(beyond));
 		quads(pass, holes, 0);
-		if (loose.vertices() > 0 || scenery != null && scenery.vertices() > 0) {
+		if (loose.vertices() + rim.vertices() > 0 || scenery != null && scenery.vertices() > 0) {
 			start(pass, Pipelines.FARS.get(beyond));
 			pass.setUniform("Blocks", Minecraft.getInstance().getTextureManager().getTexture(TextureAtlas.LOCATION_BLOCKS).getTextureView(),
 					RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST, true));
@@ -300,9 +365,15 @@ public final class Stage {
 			if (scenery != null && scenery.vertices() > 0) {
 				quads(pass, scenery.vertices(), scenery.slice());
 			}
+			quads(pass, rim, 5);
 			quads(pass, loose, 1);
 		}
 		ink(pass, looseInk, 2);
+	}
+
+	private void standing(RenderPass pass) {
+		ink(pass, ink, 3);
+		ink(pass, glimmer, 4);
 	}
 
 	private void ink(RenderPass pass, Batch batch, int slice) {
@@ -340,9 +411,9 @@ public final class Stage {
 				quads(pass, holes, 0);
 			}
 		}
-		if (ink.vertices() > 0) {
+		if (ink.vertices() + glimmer.vertices() > 0) {
 			try (RenderPass pass = encoder.createRenderPass(() -> "Ink", main.getColorTextureView(), Optional.empty(), depth.view(), OptionalDouble.empty())) {
-				ink(pass, ink, 3);
+				standing(pass);
 			}
 		}
 	}
