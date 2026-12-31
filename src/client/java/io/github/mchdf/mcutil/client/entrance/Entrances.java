@@ -33,6 +33,7 @@ public final class Entrances {
 		ALL.put("black_knight", BlackKnight::new);
 		ALL.put("pale_tree", PaleTree::new);
 		ALL.put("deep_warden", DeepWarden::new);
+		ALL.put("raid_chief", RaidChief::new);
 	}
 
 	/** A room that a boss has changed. */
