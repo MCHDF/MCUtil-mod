@@ -21,6 +21,8 @@ Everything here is shown by the mod alone. The plugin decides which way, how lon
   below; with another number they run faster or slower, so nothing breaks if the two are not the same.
 - `roomX roomY roomZ size height`: lowest corner and measures of the room's box, walls, floor and ceiling included.
 - During `INTRO` the body stands still, without AI, and should not be solid: its picture is somewhere else.
+- It waits that long only if somebody there has a mod that knows entrances; a mod that does not is treated as none.
+- Whoever is brought in after the others comes in by the same doorway.
 - The title and the sound of a wither are for players without the mod only. The mod brings up the boss's bar 1.1 s before
   the end of the scene by itself.
 
