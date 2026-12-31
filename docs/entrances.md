@@ -28,16 +28,19 @@ Everything here is shown by the mod alone. The plugin decides which way, how lon
 
 | Boss | id | Seconds | It comes |
 |---|---|---|---|
+| 늪의 사수 | `bog_archer` | 6.8 | under the water of a bog, only the top of its head to be seen; it rises and shoots into the ceiling |
 | 모래 무덤 왕 | `sand_king` | 7.3 | out of the ground in a coffin; the lid falls, the king walks out |
+| 끈적 군주 | `slime_lord` | 6.5 | in dozens of small blobs that melt into one, and then falls flat from the ceiling; the magma cube likewise |
 | 회오리 술사 | `gale_caster` | 6.5 | out of a whirlwind that has torn blocks out of the walls; it leaps and lands in a blast of wind |
+| 늪지 마녀 | `swamp_witch` | 7.2 | out of the smoke of a cauldron that has boiled over |
 | 서리 사냥꾼 | `frost_hunter` | 7.3 | frozen in a block of ice that a blizzard leaves behind; it bursts, the hunter walks out and looses one arrow |
+| 약탈단 두목 | `raid_chief` | 7.1 | rams the palisade three times, breaks through it, brakes and roars; its rider shoots into the roof |
+| 송곳니 대사제 | `fang_priest` | 7.2 | out of a pair of jaws in a chapel that turns out to be a mouth, gliding, and lets fangs snap shut around it |
+| 성채 투사 | `bastion_champion` | 6.9 | onto a gallery high up, beats its shield, leaps down with its axe above its head and cracks the floor |
 | 화염 감시자 | `flame_watcher` | 6.8 | put together out of its rods, which shoot out of the corners one by one; its eyes open, everything stops, and the flames burst |
 | 검은 성의 기사 | `black_knight` | 7.4 | through a gate that opens in the far wall, dragging its sword |
 | 창백한 고목 | `pale_tree` | 6.8 | nearer each time the lights go out |
 | 심연의 파수꾼 | `deep_warden` | 8.0 | digs itself out of the floor to the beat of a heart, takes two steps and roars |
-| 늪의 사수 | `bog_archer` | 6.8 | under the water of a bog, only the top of its head to be seen; it rises and shoots into the ceiling |
-| 끈적 군주 | `slime_lord` | 6.5 | in dozens of small blobs that melt into one, and then falls flat from the ceiling; the magma cube likewise |
-| 늪지 마녀 | `swamp_witch` | 7.2 | out of the smoke of a cauldron that has boiled over |
 
 Without the message a boss stands there from the start, as before.
 
@@ -65,14 +68,16 @@ final class SandKing extends Entrance {
   block throws at once. Lamps stay. No red and no lime on the floor: in those colours the plugin marks danger and safety.
   Nor may the floor out in the room be made of what the fight itself lays there to hurt (`puddle` and `tempBlock` in the
   plugin's `Boss…`): sand for the king, black powder for the knight, pale moss for the tree, sculk for the warden, moss for
-  the archer, slime for the witch, blue ice for the hunter. Along the walls it may.
+  the archer, slime for the witch, blue ice for the hunter, orange glass and gilded blackstone for the champion. Along the
+  walls it may.
 - **Things** cannot be touched either. What stays during the fight stands along the walls, in the corners or hangs from
   the ceiling. Whatever is in the way of the players has to be gone when the boss stands ready. `there` goes from 1 to 0
   when the room turns back: multiply sizes and heights with it.
 - **The boss**: call `stand` in every step (`y` below 0 is under the floor) and `move` for its steps and limbs, or `gone`
   while it is not to be seen. At `length` it stands at 0, 0, 0 with no turn, in a pose that goes over into the game's own.
   Limbs go by the names in the game's models (`HuskModel` and so on); `limbs.to(name, x, y, z, k)` with `k` from 0 to 1
-  goes over from the game's pose to that one.
+  goes over from the game's pose to that one. `bend` bows somebody with legs from the hips, and `stand` can lean the boss
+  about its feet, riders and all. The bodies that ride on it are `others()`: they follow it and take limbs of their own.
 - **Light**: rooms are dim. `shine` lights the boss from the front, so that it can be seen; do not darken the room with
   `post.tint` below about .75 or `post.vignette` above .35 for long. Smoke adds light: .12 to .17 for bright dust with
   `.dark(.8)`, or it burns out to white. Waves on the floor: `EYES.times(.16)` and thereabouts.

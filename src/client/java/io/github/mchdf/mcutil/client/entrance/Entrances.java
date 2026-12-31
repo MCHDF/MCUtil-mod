@@ -31,14 +31,17 @@ public final class Entrances {
 	static {
 		ALL.put("bog_archer", BogArcher::new);
 		ALL.put("sand_king", SandKing::new);
+		ALL.put("slime_lord", SlimeLord::new);
 		ALL.put("gale_caster", GaleCaster::new);
+		ALL.put("swamp_witch", SwampWitch::new);
 		ALL.put("frost_hunter", FrostHunter::new);
+		ALL.put("raid_chief", RaidChief::new);
+		ALL.put("fang_priest", FangPriest::new);
+		ALL.put("bastion_champion", BastionChampion::new);
 		ALL.put("flame_watcher", FlameWatcher::new);
 		ALL.put("black_knight", BlackKnight::new);
 		ALL.put("pale_tree", PaleTree::new);
 		ALL.put("deep_warden", DeepWarden::new);
-		ALL.put("slime_lord", SlimeLord::new);
-		ALL.put("swamp_witch", SwampWitch::new);
 	}
 
 	/** A room that a boss has changed. */
