@@ -6,12 +6,12 @@ import net.minecraft.client.renderer.MappableRingBuffer;
 import org.jspecify.annotations.Nullable;
 
 /** The corners of a picture on their way to the graphics card; it grows as needed. */
-final class Vertices {
+public final class Vertices {
 	private static final int SMALLEST = 1 << 18;
 	private @Nullable MappableRingBuffer ring;
 
-	/** Brings the batches over and says where each of them lies. */
-	GpuBufferSlice[] upload(Batch... batches) {
+	/** Brings the batches over and says where each of them lies; one without corners lies nowhere. */
+	public @Nullable GpuBufferSlice[] upload(Batch... batches) {
 		int bytes = 0;
 		for (Batch batch : batches) {
 			bytes += batch.bytes();
@@ -39,9 +39,18 @@ final class Vertices {
 		return slices;
 	}
 
-	void rotate() {
+	/** To be called once the picture is finished; the next one gets another piece of memory. */
+	public void rotate() {
 		if (ring != null) {
 			ring.rotate();
+		}
+	}
+
+	/** Gives back the memory. */
+	public void close() {
+		if (ring != null) {
+			ring.close();
+			ring = null;
 		}
 	}
 }

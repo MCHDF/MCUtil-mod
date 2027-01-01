@@ -1,7 +1,9 @@
 package io.github.mchdf.mcutil.client.mixin;
 
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import com.llamalad7.mixinextras.sugar.Local;
+import io.github.mchdf.mcutil.client.fx.Effects;
 import io.github.mchdf.mcutil.client.fx.Poses;
 import io.github.mchdf.mcutil.client.weapon.Marks;
 import net.minecraft.client.renderer.entity.EntityRenderer;
@@ -14,14 +16,20 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
- * Leaves the game's flames away from a mob that a weapon has set on fire, because the weapon's own burn on it, and lets effects
- * pose a mob; see {@link Poses}.
+ * Leaves the game's flames away from a mob that a weapon has set on fire, because the weapon's own burn on it, lets effects
+ * pose a mob, see {@link Poses}, and lights whoever stands in another place, see {@link Effects#shines}.
  */
 @Mixin(EntityRenderer.class)
 abstract class EntityRendererMixin {
 	@ModifyExpressionValue(method = "extractRenderState", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;displayFireAnimation()Z"))
 	private boolean mcutil$ownFire(boolean burning, @Local(argsOnly = true) Entity entity) {
 		return burning && !Marks.burning(entity.getId());
+	}
+
+	/** A shader pack asks only how much light falls on somebody, not how bright the game makes that. */
+	@ModifyReturnValue(method = "getPackedLightCoords", at = @At("RETURN"))
+	private int mcutil$elsewhere(int light) {
+		return Effects.lightOn(light);
 	}
 
 	/** Only now have the renderers of the single mobs written down what their own state holds. */

@@ -79,10 +79,11 @@ public final class Stage {
 	private final float[] front = new float[4];
 	private final float[] cues = new float[8];
 	private double time;
-	// Only while a shader pack draws the world.
-	private Targets.@Nullable Target depth;
-	private Targets.@Nullable Target far;
-	private Targets.@Nullable Target farDepth;
+	// Only while a shader pack draws the world. Its depth, as it is and so that something can be compared with it.
+	private @Nullable Target packDepth;
+	private @Nullable Target depth;
+	private @Nullable Target far;
+	private @Nullable Target farDepth;
 
 	private Stage() {
 	}
@@ -387,11 +388,12 @@ public final class Stage {
 	private void keepDepth(RenderTarget main) {
 		if (depth == null || depth.texture().getWidth(0) != main.width || depth.texture().getHeight(0) != main.height) {
 			rest();
-			depth = Targets.Target.of("stage depth", GpuFormat.D32_FLOAT, main.width, main.height);
-			far = Targets.Target.of("beyond", GpuFormat.RGBA8_UNORM, main.width, main.height);
-			farDepth = Targets.Target.of("beyond depth", GpuFormat.D32_FLOAT, main.width, main.height);
+			packDepth = Target.of("stage's shader pack's depth", GpuFormat.D32_FLOAT, main.width, main.height);
+			depth = Target.of("stage depth", GpuFormat.D32_FLOAT, main.width, main.height);
+			far = Target.of("beyond", GpuFormat.RGBA8_UNORM, main.width, main.height);
+			farDepth = Target.of("beyond depth", GpuFormat.D32_FLOAT, main.width, main.height);
 		}
-		RenderSystem.getDevice().createCommandEncoder().copyTextureToTexture(main.getDepthTexture(), depth.texture(), 0, 0, 0, 0, 0, main.width, main.height);
+		RenderSystem.getDevice().createCommandEncoder().copyTextureToTexture(main.getDepthTexture(), packDepth.texture(), 0, 0, 0, 0, 0, main.width, main.height);
 	}
 
 	/** Under a shader pack: what lies beyond goes into a picture of its own, and that through the holes over the finished world. */
@@ -400,6 +402,7 @@ public final class Stage {
 			return;
 		}
 		CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
+		Renderer.loosen(encoder, main, packDepth, depth);
 		if (holes.vertices() > 0) {
 			try (RenderPass pass = encoder.createRenderPass(() -> "Beyond", far.view(), Optional.of(new Vector4f(0, 0, 0, 0)), farDepth.view(), OptionalDouble.of(0))) {
 				beyond(pass);
@@ -419,12 +422,12 @@ public final class Stage {
 	}
 
 	private void rest() {
-		for (Targets.Target target : new Targets.Target[] {depth, far, farDepth}) {
+		for (Target target : new Target[] {packDepth, depth, far, farDepth}) {
 			if (target != null) {
 				target.close();
 			}
 		}
-		depth = far = farDepth = null;
+		packDepth = depth = far = farDepth = null;
 	}
 
 	private void start(RenderPass pass, RenderPipeline pipeline) {
@@ -451,7 +454,7 @@ public final class Stage {
 	}
 
 	private boolean compiled() {
-		for (RenderPipeline pipeline : new RenderPipeline[] {Pipelines.LID, Pipelines.WINDOW, motif == null ? null : Pipelines.INKS.get(motif),
+		for (RenderPipeline pipeline : new RenderPipeline[] {Pipelines.LID, Pipelines.WINDOW, Pipelines.FARTHEST, motif == null ? null : Pipelines.INKS.get(motif),
 				beyond == null ? null : Pipelines.SKIES.get(beyond), beyond == null ? null : Pipelines.FARS.get(beyond)}) {
 			if (pipeline != null && RenderSystem.getCompiledPipelineNullable(pipeline) == null) {
 				MCUtil.LOGGER.error("A boss's room stays as it is, because {} does not work", pipeline.getLocation());

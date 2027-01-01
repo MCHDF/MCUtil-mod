@@ -5,6 +5,8 @@ import io.github.mchdf.mcutil.client.fx.Effects;
 import io.github.mchdf.mcutil.client.fx.Maths;
 import io.github.mchdf.mcutil.client.fx.Stage;
 import io.github.mchdf.mcutil.client.gui.Hud;
+import io.github.mchdf.mcutil.client.queen.Painter;
+import io.github.mchdf.mcutil.net.QueenActs;
 import io.github.mchdf.mcutil.net.Wire;
 import java.util.HashMap;
 import java.util.Map;
@@ -26,8 +28,6 @@ public final class Entrances {
 	/** The room turns back from the middle outwards, so many blocks a second, and what was built sinks in so many seconds. */
 	private static final double BACK = 9;
 	private static final double SINK = 1.4;
-	/** The bar comes up so many seconds before the boss stands ready. */
-	private static final double BAR = 1.1;
 
 	static {
 		ALL.put("bog_archer", BogArcher::new);
@@ -43,6 +43,7 @@ public final class Entrances {
 		ALL.put("black_knight", BlackKnight::new);
 		ALL.put("pale_tree", PaleTree::new);
 		ALL.put("deep_warden", DeepWarden::new);
+		ALL.put(QueenActs.ID, VoidQueen::new);
 	}
 
 	/** A room that a boss has changed. */
@@ -50,7 +51,7 @@ public final class Entrances {
 		private final ClientLevel level;
 		private final Entrance entrance;
 		private final Things things;
-		private double stepped = Hud.now();
+		private double stepped = Session.came();
 		private double left = Double.POSITIVE_INFINITY;
 
 		private Room(ClientLevel level, Entrance entrance, Place place) {
@@ -67,7 +68,18 @@ public final class Entrances {
 	}
 
 	public static void init() {
+		Painter.init();
 		Session.on(Wire.Entrance.class, Entrances::hear);
+		Session.on(Wire.BossAct.class, said -> {
+			if (room != null && said.id() != null) {
+				room.entrance.hear(said);
+			}
+		});
+		Session.on(Wire.BossFx.class, said -> {
+			if (room != null && said.id() != null) {
+				room.entrance.hear(said);
+			}
+		});
 		Session.onLeave(Entrances::clear);
 		ClientTickEvents.END_CLIENT_TICK.register(client -> tick());
 		LevelRenderEvents.COLLECT_SUBMITS.register(Entrances::draw);
@@ -100,7 +112,9 @@ public final class Entrances {
 		entrance.prepare(level, place, said);
 		room = new Room(level, entrance, place);
 		if (said.age() < said.seconds()) {
-			barAt = Hud.now() + said.seconds() - said.age() - BAR;
+			barAt = Session.came() + said.seconds() - said.age() - entrance.bar();
+		}
+		if (said.age() < said.seconds() || entrance.after == Double.POSITIVE_INFINITY) {
 			Effects.start(entrance, Minecraft.getInstance().player.getId());
 		}
 	}
@@ -110,7 +124,9 @@ public final class Entrances {
 		barAt = Double.NEGATIVE_INFINITY;
 		if (room != null && room.left == Double.POSITIVE_INFINITY) {
 			room.left = Hud.now();
-			Effects.stop(room.entrance);
+			if (!room.entrance.leave()) {
+				Effects.stop(room.entrance);
+			}
 			room.entrance.terrain.back(cell -> cell.from(0, 0) / BACK + cell.other(5) * .3);
 		}
 	}
@@ -119,6 +135,7 @@ public final class Entrances {
 		barAt = Double.NEGATIVE_INFINITY;
 		if (room != null) {
 			Effects.stop(room.entrance);
+			room.entrance.end();
 			if (room.level == Minecraft.getInstance().level) {
 				room.entrance.terrain.undo();
 			}
@@ -131,8 +148,14 @@ public final class Entrances {
 			return;
 		}
 		if (room.level != Minecraft.getInstance().level) {
+			room.entrance.end();
 			forget();
 			barAt = Double.NEGATIVE_INFINITY;
+			return;
+		}
+		// One that has to put something away first goes on until then, and another boss that comes has to break it off.
+		if (Effects.plays(room.entrance)) {
+			room.entrance.tick();
 		} else if (room.entrance.terrain.over() && Hud.now() > room.left + SINK) {
 			forget();
 		}

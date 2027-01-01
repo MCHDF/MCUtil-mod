@@ -45,11 +45,22 @@ public enum Clip {
 	// Of the swamp and whoever lives in it.
 	BUBBLES, BUBBLE_POP, SIMMER, WADE, HEAVY_SPLASH, DRIP, DRIPPING, OOZE, MAGMA_JUMP, LAVA_POP, BOGGED, CACKLE, WITCH, BREW, CRACKLE,
 	// Small things put down.
-	PUT;
+	PUT,
+	// Of the void: its air, what is far away in it, and what draws in or bursts.
+	VOID_AIR, THIN_AIR, FAR_THUNDER, HEAVE, ROLL, DRAUGHT, RAIN, BLAST, SEAR,
+	/** Grows for {@link #SWALLOWING} seconds, then is cut off. It has no place, but is heard all round. */
+	MAELSTROM,
+	// Of the void: heavy glass, splinters and blades.
+	SPIKE, SPLIT, CRUNCH, SHATTER, PANE, SPLINTERS, RUBBLE, SPEAR, SPEAR_HIT, LUNGE, HEART_HIT, BOX_OPEN,
+	/** Slides for {@link #SHUTTING} seconds, then shuts. */
+	BOX_SHUT;
 
 	/** At its own pitch, how long this one grows until it is cut off. */
 	public static final double INHALING = .79;
 	public static final double CHARGING = 1.59;
+	public static final double SWALLOWING = 3.9;
+	/** At its own pitch, how long it takes until the blow comes. */
+	public static final double SHUTTING = .40;
 
 	final Identifier id = MCUtil.id(name().toLowerCase(Locale.ROOT));
 }

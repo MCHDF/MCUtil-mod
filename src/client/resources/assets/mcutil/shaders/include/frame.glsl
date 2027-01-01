@@ -23,7 +23,7 @@ layout(std140) uniform Frame {
     vec4 Flash;
     vec4 Mood;         // grey, speed, rewind, veins
     vec4 Mind;         // ice, chroma, slow, tunnel
-    vec4 Away;         // how far away the hole is, along the view
+    vec4 Away;         // how far away the hole is, along the view; how much of the bloom is still to be added; how dark the edges are
 };
 
 #define Time Camera.w

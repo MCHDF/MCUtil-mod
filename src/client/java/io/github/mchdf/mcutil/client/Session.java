@@ -1,6 +1,7 @@
 package io.github.mchdf.mcutil.client;
 
 import io.github.mchdf.mcutil.MCUtil;
+import io.github.mchdf.mcutil.client.gui.Hud;
 import io.github.mchdf.mcutil.net.Wire;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -17,6 +18,7 @@ public final class Session {
 	private static final Map<Class<?>, Wire.Message> LAST = new HashMap<>();
 	private static final Map<Class<?>, List<Consumer<Wire.Message>>> LISTENERS = new HashMap<>();
 	private static final List<Runnable> LEAVE = new ArrayList<>();
+	private static double came;
 
 	private Session() {
 	}
@@ -48,18 +50,28 @@ public final class Session {
 		LISTENERS.computeIfAbsent(type, key -> new ArrayList<>()).add(message -> listener.accept(type.cast(message)));
 	}
 
+	/** When the message came that the listeners are hearing of just now, on the clock of {@link Hud#now}. What it says of time counts from there. */
+	public static double came() {
+		return came;
+	}
+
 	/** Calls this when the player leaves the dungeon or the server, to put away whatever is still showing. */
 	public static void onLeave(Runnable listener) {
 		LEAVE.add(listener);
 	}
 
-	/** Takes in a message as if it came from the server. */
+	/** Takes in a message as if it came from the server at this moment. */
 	public static void accept(Wire.Message message) {
+		accept(message, Hud.now());
+	}
+
+	static void accept(Wire.Message message, double came) {
 		MCUtil.LOGGER.debug("Dungeon: {}", message);
 		if (message instanceof Wire.Dungeon dungeon && !dungeon.in()) {
 			clear();
 			return;
 		}
+		Session.came = came;
 		LAST.put(message.getClass(), message);
 		for (Consumer<Wire.Message> listener : LISTENERS.getOrDefault(message.getClass(), List.of())) {
 			try {

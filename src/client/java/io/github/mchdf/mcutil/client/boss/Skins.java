@@ -4,9 +4,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/** The skins of all bosses by the plugin's boss id ({@code BossType}). */
+/** What the bars of all bosses look like, by the plugin's boss id ({@code BossType}). */
 final class Skins {
-	private static final Map<String, Skin> ALL = new LinkedHashMap<>();
+	private static final Map<String, Look> ALL = new LinkedHashMap<>();
 
 	static {
 		ALL.put("bog_archer", new BogArcher());
@@ -22,6 +22,7 @@ final class Skins {
 		ALL.put("black_knight", new BlackKnight());
 		ALL.put("pale_tree", new PaleTree());
 		ALL.put("deep_warden", new DeepWarden());
+		ALL.put("void_queen", new VoidQueen());
 	}
 
 	static final List<String> IDS = List.copyOf(ALL.keySet());
@@ -29,8 +30,8 @@ final class Skins {
 	private Skins() {
 	}
 
-	/** The boss's skin. A boss this mod does not know yet borrows the first one: its bar is still a bar. */
-	static Skin of(String id) {
+	/** The boss's look. A boss this mod does not know yet borrows the first one: its bar is still a bar. */
+	static Look of(String id) {
 		return ALL.getOrDefault(id, ALL.get(IDS.getFirst()));
 	}
 }

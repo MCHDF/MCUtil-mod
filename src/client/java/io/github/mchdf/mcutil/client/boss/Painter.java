@@ -17,17 +17,17 @@ import static io.github.mchdf.mcutil.client.boss.Tint.mix;
 import io.github.mchdf.mcutil.client.pixel.Image;
 
 /** Paints a boss bar: the skin's own parts and what all bars have in common, in the order that lets them cover each other. */
-final class Painter {
+final class Painter implements Look.Brush {
 	private static final int INK = 0x120A0D;
 	private static final int BONE = 0xE4D6C0;
 	private static final int GOLD = 0xFFD66B;
 
 	/** The stagger gauge with its outline, which stays readable whatever happens over it. */
-	private static final int GAUGE_X = LEFT + 25;
-	private static final int GAUGE_Y = BOTTOM + 10;
-	private static final int GAUGE_WIDTH = 86;
-	private static final int GAUGE_HEIGHT = 9;
-	private static final int GAUGE_LENGTH = 78;
+	static final int GAUGE_X = LEFT + 25;
+	static final int GAUGE_Y = BOTTOM + 10;
+	static final int GAUGE_WIDTH = 86;
+	static final int GAUGE_HEIGHT = 9;
+	static final int GAUGE_LENGTH = 78;
 	/** How far the bar has to unfold. */
 	private static final int UNFOLDED = 240;
 
@@ -43,8 +43,8 @@ final class Painter {
 		this.face = face;
 	}
 
-	/** {@code t} is the skin's own time, see {@link Moment#now}. */
-	void paint(double t, Moment s) {
+	@Override
+	public void paint(double t, Moment s) {
 		on.clear();
 		skin.body(on, t, s);
 		collar();

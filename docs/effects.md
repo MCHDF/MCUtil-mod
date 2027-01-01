@@ -149,7 +149,8 @@ made of and let that be heard: something that announces it, the blow, and what t
 - `scene.sound(at, Clip.BRANCH, .5, .7)` plays branches breaking. Volume is 0 to 1, pitch .5 to 2: low makes it big and
   heavy, high small and light. How far it is heard is in `sounds.json`.
 - What repeats varies by chance, `Maths.rnd(.92, 1.08)` times the same pitch, and does not come in an even rhythm.
-- `.glide(.5, 3)` on what it returns slides to pitch .5 within 3 seconds.
+- `.glide(.5, 3)` on what it returns slides to pitch .5 within 3 seconds, `.fade(2)` lets it die away within 2. With `.move`
+  and `.loud` in every step it follows what moves, and swells.
 - `scene.cue(seconds, () -> scene.sound(…))` plays it later. Not `later`: if the game stands still for a moment, everything
   missed would be heard at once.
 - For what grows and breaks off to end at a moment, start `Clip.INHALING / pitch` or `Clip.CHARGING / pitch` seconds before it.
@@ -228,13 +229,24 @@ design's tone curve first, so without an effect in it every pixel comes out as i
 A shader pack of Iris finishes its picture between these two moments and knows none of our pipelines before it has
 (`ShaderPack`). While one is in use the solid things are therefore drawn together with the light, against the copied depth.
 Anything new that is drawn with a pipeline of its own while the world is drawn needs such a way too, or it is missing or in
-shreds. To try it, put Iris and its Sodium into `run/mods` and a pack into `run/shaderpacks`; `key k` switches it on and off.
+shreds. Nor can the depth it leaves behind be taken at its word: many packs draw every picture a little aside, by less than a
+pixel, to smooth its edges over several of them, and then a wall is now before and now behind what was meant to lie just on it
+(`Renderer.loosen`). To try it, put Iris and its Sodium into `run/mods` and a pack into `run/shaderpacks`, one that does so, such
+as MakeUp Ultra Fast; `key k` switches it on and off.
 
 `Stage` is the other thing that is drawn into the world: lines let into the blocks of a room, and what lies beyond walls that
 have broken open (`entrances.md`). It needs no light of its own, so it takes part in the game's own pass
 (`LevelRendererMixin`): holes with all that is in them before the blocks, lines after them. Under a shader pack it is drawn
 over the finished picture instead, against the copied depth (`Stage.late`). What does not move is put down once and kept
 (`inkAnew`, `holesAnew`); it is made on the processor, and a room has some two thousand sides.
+
+`Realm` is a whole other place that is to be seen where a room is (`Effects.realm`), for as long as the effect goes on that it
+belongs to; there is one at most, and 공허의 여왕 has it (`queen.md`). It is painted into a picture of its own before the game
+draws anything, and that is laid under the world with its depth: whoever stands in the room stands before it or behind its
+pillars, and the walls of the room, a hair's breadth behind it, are hidden by it. Its light joins that of the effects at the end,
+so that both bloom together, and then the realm puts the picture together itself in place of `merge`. In the light of such a
+place nobody is lit by the lamps of the world, nor do the edges of the picture grow dark with it (`Realm.shines`). Under a
+shader pack nothing of it is laid under the world, only over the finished picture, wherever nothing stands before it.
 
 `Uniforms` and `include/frame.glsl` list the same fields in the same order; change both. No texture is read while it is drawn
 into, and depths are compared in the shader, with the projection's own numbers, so that both Vulkan and OpenGL can do it.

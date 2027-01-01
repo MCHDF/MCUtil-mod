@@ -1,12 +1,17 @@
 package io.github.mchdf.mcutil.client;
 
 import io.github.mchdf.mcutil.MCUtil;
+import io.github.mchdf.mcutil.client.gui.Hud;
+import io.github.mchdf.mcutil.client.queen.Painter;
+import io.github.mchdf.mcutil.net.QueenActs;
 import io.github.mchdf.mcutil.net.Wire;
 import io.github.mchdf.mcutil.net.WirePayload;
+import java.util.List;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.util.Util;
 
 /** The connection to the {@code util} plugin. On any other server it stays silent and the mod changes nothing. */
 public final class Link {
@@ -24,7 +29,8 @@ public final class Link {
 	}
 
 	static void init() {
-		ClientPlayNetworking.registerGlobalReceiver(WirePayload.TYPE, (payload, context) -> receive(Wire.read(payload.bytes())));
+		ClientPlayNetworking.registerGlobalReceiver(WirePayload.TYPE, (payload, context) ->
+				receive(Wire.read(payload.bytes()), Hud.now() - (Util.getNanos() - payload.came()) / 1e9));
 		ClientTickEvents.END_CLIENT_TICK.register(client -> greet());
 		ClientPlayConnectionEvents.JOIN.register((listener, sender, client) -> forget());
 		// The game throws away what waits to be executed when it leaves a server, so nothing may wait here, and a
@@ -59,11 +65,12 @@ public final class Link {
 			greetings++;
 			String version = FabricLoader.getInstance().getModContainer(MCUtil.MOD_ID)
 					.map(mod -> mod.getMetadata().getVersion().getFriendlyString()).orElse("");
-			ClientPlayNetworking.send(new WirePayload(Wire.write(new Wire.Hello(Wire.VERSION, version))));
+			List<String> draws = Painter.works() ? List.of(QueenActs.ID) : List.of();
+			ClientPlayNetworking.send(new WirePayload(Wire.write(new Wire.Hello(Wire.VERSION, version, draws))));
 		}
 	}
 
-	private static void receive(Wire.Message message) {
+	private static void receive(Wire.Message message, double came) {
 		if (message instanceof Wire.Welcome welcome) {
 			answered = true;
 			ready = welcome.version() == Wire.VERSION;
@@ -71,7 +78,7 @@ public final class Link {
 				MCUtil.LOGGER.warn("The server speaks version {} of the dungeon messages, this mod {}", welcome.version(), Wire.VERSION);
 			}
 		} else if (message != null && ready) {
-			Session.accept(message);
+			Session.accept(message, came);
 		}
 	}
 

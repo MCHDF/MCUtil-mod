@@ -1,5 +1,6 @@
 package io.github.mchdf.mcutil.client.fx;
 
+import com.mojang.renderpearl.api.commands.RenderPass;
 import io.github.mchdf.mcutil.MCUtil;
 import io.github.mchdf.mcutil.client.Session;
 import io.github.mchdf.mcutil.client.Settings;
@@ -20,6 +21,7 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.server.packs.resources.ReloadableResourceManager;
 import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
+import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
@@ -43,12 +45,16 @@ public final class Effects {
 		}
 	}
 
+	/** The light on whoever stands in another place, as beside a torch; shader packs differ much in what they make of one. */
+	private static final int SHONE_ON = 14;
 	private static final List<Playing> PLAYING = new ArrayList<>();
 	private static final Frame FRAME = new Frame();
 	private static final Renderer RENDERER = new Renderer(FRAME);
 	private static final Canvas MARKS = new Canvas("effect_marks", 1, 1);
 	private static @Nullable ClientLevel level;
 	private static @Nullable Matrix4f projection;
+	/** Whom the {@link Realm} belongs to that is to be seen now. */
+	private static @Nullable Effect owner;
 	private static double last;
 	private static double passed;
 
@@ -57,6 +63,7 @@ public final class Effects {
 
 	public static void init() {
 		Pipelines.init();
+		LevelRenderEvents.COLLECT_SUBMITS.register(Effects::paint);
 		LevelRenderEvents.END_MAIN.register(Effects::drawWorld);
 		LevelRenderEvents.END_MAIN.register(context -> Stage.worldDrawn());
 		Hud.add(Effects::drawMarks);
@@ -83,7 +90,7 @@ public final class Effects {
 		Entity entity = client.level == null ? null : client.level.getEntity(who);
 		if (entity != null) {
 			if (PLAYING.size() == MOST) {
-				Eye.inherit(PLAYING.removeFirst().scene);
+				Eye.inherit(PLAYING.remove(PLAYING.getFirst().effect == owner ? 1 : 0).scene);
 			}
 			Playing playing = new Playing(effect, new Scene(who, Body.of(entity, 1)));
 			playing.scene.locate(watching(client));
@@ -103,6 +110,11 @@ public final class Effects {
 		return null;
 	}
 
+	/** Whether an effect still goes on: it has not ended, and has not been put away either because it failed. */
+	public static boolean plays(Effect effect) {
+		return PLAYING.stream().anyMatch(playing -> playing.effect == effect && !playing.ended);
+	}
+
 	/** Ends an effect now; what is still in the air burns out. */
 	public static void stop(Effect effect) {
 		for (Playing playing : PLAYING) {
@@ -112,8 +124,31 @@ public final class Effects {
 		}
 	}
 
+	/** Lets another place be seen where a room is, for as long as the effect goes on that it belongs to. */
+	public static void realm(Realm realm, Effect owner) {
+		RENDERER.realm(realm);
+		Effects.owner = owner;
+	}
+
+	private static void noRealm() {
+		RENDERER.realm(null);
+		owner = null;
+	}
+
+	/** How far the light of another place has taken the place of the world's, 0 to 1; see {@link Realm#shines}. */
+	public static float shines() {
+		return RENDERER.shines();
+	}
+
+	/** The light on somebody, as the game packs it into a number: that of the world, or more if the other place is brighter. */
+	public static int lightOn(int light) {
+		int there = Math.round(shines() * SHONE_ON);
+		return there > LightCoordsUtil.block(light) ? LightCoordsUtil.withBlock(light, there) : light;
+	}
+
 	/** Puts everything away at once. */
 	public static void clear() {
+		noRealm();
 		PLAYING.forEach(playing -> playing.scene.hush());
 		PLAYING.clear();
 		Eye.reset();
@@ -177,11 +212,37 @@ public final class Effects {
 	private static void end(Playing playing) {
 		playing.ended = true;
 		Eye.inherit(playing.scene);
+		if (playing.effect == owner) {
+			noRealm();
+		}
 	}
 
 	/** The level's projection for this picture, with its bobbing. */
 	public static void projection(Matrix4f matrix) {
 		projection = PLAYING.isEmpty() ? null : new Matrix4f(matrix);
+	}
+
+	private static void paint(LevelRenderContext context) {
+		if (owner == null || projection == null) {
+			return;
+		}
+		Minecraft client = Minecraft.getInstance();
+		try {
+			RENDERER.paint(context.levelState().cameraRenderState, projection, client.gameRenderer.mainRenderTarget(), first(client));
+		} catch (RuntimeException e) {
+			MCUtil.LOGGER.error("A room stays as it is, because {} cannot be painted", owner.getClass().getSimpleName(), e);
+			noRealm();
+		}
+	}
+
+	/** Right before the game draws the world's blocks, in its own pass. */
+	public static void before(RenderPass pass) {
+		RENDERER.before(pass);
+	}
+
+	/** From another place the player always sees as if out of eyes, whatever the camera usually does. */
+	private static boolean first(Minecraft client) {
+		return Eye.place() != null || client.options.getCameraType().isFirstPerson();
 	}
 
 	private static void drawWorld(LevelRenderContext context) {
@@ -192,11 +253,9 @@ public final class Effects {
 		CameraRenderState camera = context.levelState().cameraRenderState;
 		FRAME.begin(new Sight(camera, projection, client.options.fov().get()));
 		int watching = watching(client);
-		// From another place the player always sees as if out of eyes, whatever the camera usually does.
-		boolean first = Eye.place() != null || client.options.getCameraType().isFirstPerson();
 		for (Playing playing : List.copyOf(PLAYING)) {
 			playing.scene.locate(watching);
-			FRAME.hold(playing.scene.me(), playing.scene.own(), first);
+			FRAME.hold(playing.scene.me(), playing.scene.own(), first(client), playing.effect == owner);
 			guard(playing, Effects::draw);
 		}
 		PLAYING.removeIf(playing -> playing.ended && playing.scene.quiet());
@@ -254,6 +313,9 @@ public final class Effects {
 			MCUtil.LOGGER.error("An effect failed and is put away: {}", playing.effect.getClass().getSimpleName(), e);
 			playing.scene.hush();
 			PLAYING.remove(playing);
+			if (playing.effect == owner) {
+				noRealm();
+			}
 		}
 	}
 

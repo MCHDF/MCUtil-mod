@@ -76,7 +76,7 @@ abstract class Entrance implements Effect {
 		awakened = said.awakened();
 		pace = length / Math.max(.5, said.seconds());
 		t = before = said.age() * pace;
-		began = Hud.now() - said.age();
+		began = Session.came() - said.age();
 		terrain = new Terrain(level, place);
 		terrain();
 		terrain.step(t, false);
@@ -103,6 +103,35 @@ abstract class Entrance implements Effect {
 
 	/** What moves in the space behind the walls, in every picture from when they come apart; {@code t} and {@code there} as in {@link #build}. */
 	void far(Stage stage, double t, double there) {
+	}
+
+	/** How many seconds before the end of the scene the boss's bar comes up. */
+	double bar() {
+		return 1.1;
+	}
+
+	/** What the boss does after its entrance, for one whose whole fight is told here. */
+	void hear(Wire.BossAct said) {
+	}
+
+	void hear(Wire.BossFx said) {
+	}
+
+	/** The fight is over. Whoever has to put something away first says so, and then goes on until {@link #over}. */
+	boolean leave() {
+		return false;
+	}
+
+	boolean over() {
+		return false;
+	}
+
+	/** It is broken off, because another boss comes or nobody is there any more who could see it. */
+	void end() {
+	}
+
+	/** Once in every tick of the game, as long as its scene goes on. */
+	void tick() {
 	}
 
 	/** Eight numbers for the shaders of this boss, such as how strongly its heart beats just now. */
@@ -325,7 +354,7 @@ abstract class Entrance implements Effect {
 		} else {
 			play(scene, (t - before));
 		}
-		return t < length + after;
+		return t < length + after && !over();
 	}
 
 	/** Whether the server has let the boss loose already. */
@@ -335,7 +364,7 @@ abstract class Entrance implements Effect {
 	}
 
 	/** Puts the boss's picture to where the boss is. */
-	final void home() {
+	void home() {
 		put(place.spot, place.yaw);
 	}
 

@@ -1,11 +1,13 @@
 # Boss entrances
 
-How the thirteen bosses of the dungeon make their appearance. The room turns into a place that suits the boss, and the
+How the fourteen bosses of the dungeon make their appearance. The room turns into a place that suits the boss, and the
 boss walks in, rises out of the ground or is simply there all at once, always towards the doorway the party came in
 through and facing it. Nobody's camera or legs are held meanwhile, and the scene plays every time, on the spot, with the
 boss's own model. What the room has turned into stays until the fight is over; then it turns back.
 
 `client/entrance` holds it: `Entrance` is one boss's scene, `Entrances` knows all of them by the plugin's boss id.
+
+For 공허의 여왕 the scene is only the beginning: `VoidQueen` goes on as her fight, and [queen.md](queen.md) has all of that.
 
 ## What the plugin does
 
@@ -25,7 +27,7 @@ Everything here is shown by the mod alone. The plugin decides which way, how lon
 - It waits that long only if somebody there has a mod that knows entrances; a mod that does not is treated as none.
 - Whoever is brought in after the others comes in by the same doorway.
 - The title and the sound of a wither are for players without the mod only. The mod brings up the boss's bar 1.1 s before
-  the end of the scene by itself.
+  the end of the scene by itself, the queen's 3.6 s before.
 
 | Boss | id | Seconds | It comes |
 |---|---|---|---|
@@ -42,6 +44,7 @@ Everything here is shown by the mod alone. The plugin decides which way, how lon
 | 검은 성의 기사 | `black_knight` | 7.4 | through a gate that opens in the far wall, dragging its sword; where it plants it, walls and ceiling break, and the ruins of a giant castle stand around |
 | 창백한 고목 | `pale_tree` | 6.8 | nearer each time the lights go out, and each time more of the walls has turned to dust: behind them is a forest without end |
 | 심연의 파수꾼 | `deep_warden` | 8.0 | digs itself out of the floor to the beat of a heart that pushes the walls apart, takes two steps and roars them away: the room lay between the ribs of something enormous, in a city in the deep |
+| 공허의 여왕 | `void_queen` | 19 | the room opens like a puzzle box into the void; the black sun there turns out to be an eye, which comes down, puts on the pieces of the room as its dress, and bows |
 
 Without the message a boss stands there from the start, as before.
 

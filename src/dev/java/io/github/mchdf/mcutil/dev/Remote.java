@@ -54,7 +54,9 @@ public final class Remote implements ClientModInitializer {
 	private static final Gson GSON = new Gson();
 	private final Minecraft client = Minecraft.getInstance();
 	private Path shots = Path.of("shots");
-	private long idleSince = System.nanoTime();
+	private volatile long idleSince = System.nanoTime();
+	/** A command is being carried out, such as a long film. */
+	private volatile boolean busy;
 
 	@Override
 	public void onInitializeClient() {
@@ -75,7 +77,7 @@ public final class Remote implements ClientModInitializer {
 		long idle = TimeUnit.SECONDS.toNanos(Integer.getInteger("mcutil.dev.idle", 300));
 		ClientTickEvents.END_CLIENT_TICK.register(tick -> {
 			client.options.pauseOnLostFocus = false;
-			if (System.nanoTime() - idleSince > idle) {
+			if (!busy && System.nanoTime() - idleSince > idle) {
 				MCUtil.LOGGER.info("Nobody has sent a command for a while, closing");
 				client.stop();
 			}
@@ -107,7 +109,7 @@ public final class Remote implements ClientModInitializer {
 						if (line.isBlank() || line.startsWith("#")) {
 							continue;
 						}
-						idleSince = System.nanoTime();
+						busy = true;
 						String answer;
 						try {
 							String[] words = line.strip().split(" ", 2);
@@ -117,6 +119,7 @@ public final class Remote implements ClientModInitializer {
 							answer = "FAILED " + e;
 						}
 						idleSince = System.nanoTime();
+						busy = false;
 						out.println(line.length() > 60 ? line.substring(0, 60) + "…" : line);
 						out.println("  -> " + answer);
 					}
@@ -151,10 +154,11 @@ public final class Remote implements ClientModInitializer {
 	 * size 854 480              size of the window in pixels
 	 * calm true                 흔들림 제거
 	 * volume 1 [MUSIC]          the main volume, which tools/play starts at 0, or that of a SoundSource; MCUTIL_SOUND has it recorded
-	 * heard                     every sound played since the last time: when, which, how loud, how high, where
+	 * heard                     every sound played since the last time: when, which, how loud, how high, where, and how it changed
 	 * hide true                 hide the HUD (F1)
 	 * shot name                 save the screen as name.png
-	 * film name 2 12            2 seconds at 12 pictures a second, as name-000.png ...; the HUD clock keeps step
+	 * film name 2 12            2 seconds at 12 pictures a second, as name-000.png ...; the HUD clock keeps step, and if they were
+	 *                           slowed down before (cmd tick rate 5) the game's ticks do too
 	 * film name 9 20 360 -40    the same while looking once all round, up to -40 half way
 	 * freeze 1.5 | thaw         stop the HUD clock; with a number, after moving it on by so many seconds
 	 * call a.b.Class#method     call a static method without parameters (your own test helpers in src/dev)
@@ -261,6 +265,8 @@ public final class Remote implements ClientModInitializer {
 					return at[0];
 				}));
 				int count = (int) Math.round(seconds * rate);
+				boolean slowed = client.level != null && client.level.tickRateManager().tickrate() < 20;
+				long second = System.nanoTime();
 				List<CompletableFuture<Path>> pictures = new ArrayList<>();
 				for (int i = 0; i <= count; i++) {
 					int number = i;
@@ -283,6 +289,11 @@ public final class Remote implements ClientModInitializer {
 					}
 					if (i > 6) {
 						pictures.get(i - 7).get(20, TimeUnit.SECONDS);
+					}
+					if (slowed && i > 0 && i % rate == 0) {
+						double took = (System.nanoTime() - second) / 1e9;
+						second = System.nanoTime();
+						command("tick rate %.1f".formatted(Math.clamp(20 / took, 1, 20)));
 					}
 				}
 				for (CompletableFuture<Path> picture : pictures) {

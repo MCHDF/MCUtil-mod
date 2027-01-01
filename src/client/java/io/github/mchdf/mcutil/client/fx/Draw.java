@@ -288,7 +288,7 @@ public final class Draw {
 	}
 
 	private Batch batch() {
-		return layer == Layer.WORLD ? frame.world : frame.over;
+		return frame.batch(layer);
 	}
 
 	private double depth() {

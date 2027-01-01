@@ -5,11 +5,12 @@ import net.minecraft.client.resources.sounds.AbstractTickableSoundInstance;
 import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.phys.Vec3;
 
 /** A {@link Clip} that is playing. */
 public final class Voice extends AbstractTickableSoundInstance {
 	private static final double TICKS = 20;
-	private static final float FADING = 4;
+	private static final double FADING = .2;
 
 	private final float firstPitch;
 	private double lastPitch;
@@ -54,8 +55,25 @@ public final class Voice extends AbstractTickableSoundInstance {
 
 	/** Lets it die away within a moment. */
 	public void fade() {
+		fade(FADING);
+	}
+
+	/** Lets it die away within so many seconds. */
+	public void fade(double seconds) {
 		if (fading == 0) {
-			fading = volume / FADING;
+			fading = (float) (volume / Math.max(1, seconds * TICKS));
+		}
+	}
+
+	/** Moves it to another place in the world. */
+	public void move(Vec3 to) {
+		from(to.x, to.y, to.z);
+	}
+
+	/** Makes it this loud from now on, unless it is dying away already. At 0 it ends. */
+	public void loud(double volume) {
+		if (fading == 0) {
+			this.volume = (float) volume;
 		}
 	}
 
