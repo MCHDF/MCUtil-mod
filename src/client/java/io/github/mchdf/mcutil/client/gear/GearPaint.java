@@ -69,6 +69,9 @@ final class GearPaint {
 			tab(on, i);
 		}
 		key(on);
+		if (view.creative) {
+			arrow(on, GearView.CREATIVE, 9, false, view.overCreative);
+		}
 		if (!view.asking) {
 			focus(on);
 		}
@@ -156,11 +159,27 @@ final class GearPaint {
 		on.fill(x, y + (h - length) * from / (whole - shown), 1, length, Colors.SOFT);
 	}
 
+	/** What a button lies on. Its rim is outside of {@code at}, 2 units wide. */
+	private static void box(Pixels on, Area at, boolean lit) {
+		rimmed(on, new Area(at.x() - 2, at.y() - 2, at.w() + 4, at.h() + 4), 2, lit ? Colors.GOLD : Colors.BONE,
+				shape -> shape.cut(at.x(), at.y(), at.w(), at.h(), lit ? LIFT : Colors.INK));
+	}
+
+	/** A button with nothing but an arrow in its middle, {@code tall} units high (odd), to the right or to the left. */
+	static void arrow(Pixels on, Area at, int tall, boolean right, boolean lit) {
+		box(on, at, lit);
+		int wide = tall / 2 + 1;
+		int x = at.x() + (at.w() - wide) / 2;
+		int y = at.y() + (at.h() - tall) / 2;
+		for (int i = 0; i < wide; i++) {
+			on.fill(right ? x + i : x + wide - 1 - i, y + i, 1, tall - 2 * i, lit ? Colors.GOLD : Colors.TEXT);
+		}
+	}
+
 	private void tab(Pixels on, int i) {
 		Area at = GearView.tab(i);
 		boolean lit = i == 0 && view.side == GearView.Side.POWERS || i == 1 && view.side == GearView.Side.BAG || i == 2 && view.asking;
-		rimmed(on, new Area(at.x() - 2, at.y() - 2, at.w() + 4, at.h() + 4), 2, lit ? Colors.GOLD : Colors.BONE,
-				shape -> shape.cut(at.x(), at.y(), at.w(), at.h(), lit ? LIFT : Colors.INK));
+		box(on, at, lit);
 		switch (i) {
 			case 0 -> GearArt.POWERS.draw(on, at.x() + 4, at.y() + 3);
 			case 1 -> {
