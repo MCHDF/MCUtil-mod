@@ -22,6 +22,7 @@ import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.core.Direction;
 import net.minecraft.world.phys.Vec3;
+import org.joml.Matrix3d;
 import org.joml.Matrix4d;
 import org.joml.Matrix4f;
 import org.joml.Vector3d;
@@ -107,12 +108,23 @@ public final class Stage {
 		motif = beyond = null;
 		Vec3 off = spot.subtract(camera.pos);
 		Matrix4d turned = new Matrix4d(right.getStepX(), 0, right.getStepZ(), 0, 0, 1, 0, 0, ahead.getStepX(), 0, ahead.getStepZ(), 0, off.x, off.y, off.z, 1);
-		clip.set(new Matrix4d(projection).mul(new Matrix4d(camera.viewRotationMatrix)).mul(turned));
-		eye = new Vec3(-off.x * right.getStepX() - off.z * right.getStepZ(), -off.y, -off.x * ahead.getStepX() - off.z * ahead.getStepZ());
+		Matrix4d seen = new Matrix4d(projection).mul(new Matrix4d(camera.viewRotationMatrix)).mul(turned);
+		clip.set(seen);
+		eye = eye(seen);
 		return this;
 	}
 
-	/** Where the camera is. */
+	/**
+	 * Where all lines of sight meet, taken from the matrix, so that the bobbing of the view is in it. The camera's own place will not do: the
+	 * sky is painted onto the holes in the walls, and would sway with them at every step instead of keeping as still as what is far away.
+	 */
+	private static Vec3 eye(Matrix4d clip) {
+		Vector3d at = new Matrix3d(clip.m00(), clip.m01(), clip.m03(), clip.m10(), clip.m11(), clip.m13(), clip.m20(), clip.m21(), clip.m23()).invert()
+				.transform(new Vector3d(-clip.m30(), -clip.m31(), -clip.m33()));
+		return new Vec3(at.x, at.y, at.z);
+	}
+
+	/** Where the camera is, with the bobbing of the view. */
 	public Vec3 eye() {
 		return eye;
 	}
