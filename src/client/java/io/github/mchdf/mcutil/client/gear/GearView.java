@@ -26,6 +26,8 @@ final class GearView {
 	static final Area NOTES_LEFT = new Area(LEFT + 6, SPLIT + 4, WIDE - 12, TOP + TALL - SPLIT - 6);
 	static final Area NOTES_RIGHT = new Area(RIGHT + 6, SPLIT + 4, WIDE - 12, TOP + TALL - SPLIT - 6);
 	static final Area LIST = new Area(RIGHT + 3, TOP + 5, WIDE - 6, ROWS * 14);
+	/** The arrow back to the creative inventory. */
+	static final Area CREATIVE = new Area(LEFT, 5, 16, 16);
 	static final Area STAY = new Area(162, 147, 76, 18);
 	static final Area QUIT = new Area(242, 147, 76, 18);
 
@@ -39,6 +41,10 @@ final class GearView {
 	Side side = Side.STATS;
 	/** The question whether to give up is open. */
 	boolean asking;
+	/** The player is in creative mode, so there is another inventory to go back to. */
+	boolean creative;
+	/** The cursor or the keyboard is on the arrow there. */
+	boolean overCreative;
 	/** The spot the keyboard is on, or null. */
 	Area focus;
 	/** How the keys that matter here are called. */

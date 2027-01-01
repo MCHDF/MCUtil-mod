@@ -34,6 +34,7 @@ public final class GearSample {
 				view.pickPiece(2);
 			}
 			case "quit" -> view.asking = true;
+			case "creative" -> view.creative = true;
 			default -> {
 			}
 		}

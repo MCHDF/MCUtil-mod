@@ -14,6 +14,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
@@ -32,6 +33,7 @@ public final class GearScreen extends Screen implements FullScreen {
 	private final List<GearSpot> pieces = new ArrayList<>();
 	private final List<GearSpot> rows = new ArrayList<>();
 	private final List<GearSpot> tabs = new ArrayList<>();
+	private final GearSpot creative = new GearSpot(GearView.CREATIVE, this::creative);
 	private final GearSpot stay = new GearSpot(GearView.STAY, () -> ask(false));
 	private final GearSpot quit = new GearSpot(GearView.QUIT, this::quit);
 
@@ -73,6 +75,7 @@ public final class GearScreen extends Screen implements FullScreen {
 				open.show(gear);
 			}
 		});
+		CreativeArrow.listen();
 	}
 
 	private void show(Wire.Gear gear) {
@@ -109,7 +112,7 @@ public final class GearScreen extends Screen implements FullScreen {
 		fit = Fit.of(window.getWidth(), window.getHeight(), (int) guiScale);
 		resize(words, WINDOW);
 		resize(questionWords, GearPaint.QUESTION);
-		for (List<GearSpot> spots : List.of(pieces, rows, tabs, List.of(stay, quit))) {
+		for (List<GearSpot> spots : List.of(pieces, rows, tabs, List.of(creative, stay, quit))) {
 			for (GearSpot spot : spots) {
 				spot.place(fit, guiScale);
 				addRenderableWidget(spot);
@@ -128,6 +131,8 @@ public final class GearScreen extends Screen implements FullScreen {
 	public void tick() {
 		if (!Session.playing()) {
 			super.onClose();
+		} else if (view.creative != minecraft.player.hasInfiniteMaterials()) {
+			update();
 		}
 	}
 
@@ -178,6 +183,11 @@ public final class GearScreen extends Screen implements FullScreen {
 		view.asking = asking;
 		update();
 		setFocused(asking ? stay : tabs.get(2));
+	}
+
+	/** Opens the inventory as its key does; in creative mode the game makes the list of all items of it. */
+	private void creative() {
+		minecraft.gui.setScreen(new InventoryScreen(minecraft.player));
 	}
 
 	private void quit() {
@@ -251,6 +261,8 @@ public final class GearScreen extends Screen implements FullScreen {
 		for (int i = 0; i < tabs.size(); i++) {
 			tabs.get(i).set(view.gear != null && !view.asking, paint.tabName(i));
 		}
+		view.creative = minecraft.player.hasInfiniteMaterials();
+		creative.set(view.creative && !view.asking, "크리에이티브 인벤토리");
 		stay.set(view.asking, GearPaint.STAY);
 		quit.set(view.asking, GearPaint.LEAVE);
 		changed = true;
@@ -272,8 +284,10 @@ public final class GearScreen extends Screen implements FullScreen {
 				row = i + view.rows.at();
 			}
 		}
-		if (view.over(piece, row) || focus != view.focus) {
+		boolean overCreative = focus == null ? creative.isMouseOver(mouseX, mouseY) : creative == at;
+		if (view.over(piece, row) || focus != view.focus || overCreative != view.overCreative) {
 			view.focus = focus;
+			view.overCreative = overCreative;
 			changed = true;
 		}
 	}
