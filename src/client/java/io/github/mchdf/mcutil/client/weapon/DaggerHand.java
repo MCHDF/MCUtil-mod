@@ -19,7 +19,10 @@ public final class DaggerHand {
 	private static final Identifier MODEL = MCUtil.id("dagger");
 	/** Ticks from one throw to the next while the button is held, as the plugin counts them. */
 	private static final int PACE = 6;
-	private static int thrown = -PACE;
+	/** And from calling them back to the next throw. */
+	private static final int REST = 7;
+	/** The player's tick from which on the next can be thrown. */
+	private static int next;
 
 	private DaggerHand() {
 	}
@@ -68,12 +71,17 @@ public final class DaggerHand {
 	/** The player uses what they hold, or goes on doing so. If that throws a dagger it is an attack. */
 	public static void use() {
 		LocalPlayer player = Minecraft.getInstance().player;
-		if (player == null || !Session.playing() || player.tickCount >= thrown && player.tickCount < thrown + PACE) {
+		if (player == null || !Session.playing()) {
+			return;
+		}
+		// Somebody who has come back to life counts their ticks anew.
+		int wait = next - player.tickCount;
+		if (wait > 0 && wait <= REST) {
 			return;
 		}
 		Daggers daggers = Daggers.held(player) == null ? null : mine();
 		if (daggers != null && daggers.ready() > 0) {
-			thrown = player.tickCount;
+			next = player.tickCount + PACE;
 			BeatingHeart.attack();
 		}
 	}
@@ -82,7 +90,11 @@ public final class DaggerHand {
 	public static void swing() {
 		Minecraft client = Minecraft.getInstance();
 		Daggers daggers = client.player == null || Daggers.held(client.player) == null ? null : mine();
-		if (daggers != null && daggers.callable() && !(client.hitResult instanceof EntityHitResult)) {
+		if (daggers == null || !daggers.callable()) {
+			return;
+		}
+		next = client.player.tickCount + REST;
+		if (!(client.hitResult instanceof EntityHitResult)) {
 			BeatingHeart.attack();
 		}
 	}

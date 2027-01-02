@@ -59,7 +59,7 @@ public final class BeatingHeart implements Placed {
 	static final Light BEAT = Light.of(0xFFA23C, 3.2);
 	/** Seconds from one beat to the next, and how far beside one an attack still belongs to it. */
 	private static final double PERIOD = 1.05;
-	private static final double WINDOW = .13;
+	private static final double WINDOW = .2;
 	private static final int CELLS = 5;
 
 	/** The rings and cells around the crosshair, as fine as the screen; this many GUI pixels to each side. */
