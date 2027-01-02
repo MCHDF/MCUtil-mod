@@ -8,6 +8,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -33,6 +35,15 @@ public final class Session {
 	public static boolean playing() {
 		Wire.Dungeon dungeon = get(Wire.Dungeon.class);
 		return dungeon != null && dungeon.in() && !dungeon.building();
+	}
+
+	/**
+	 * Playing with the dungeon's own HUD and keys. In creative mode the practice room leaves the hotbar to the game:
+	 * whoever is testing there needs it, and the plugin lets them put into it what they like.
+	 */
+	public static boolean dungeonHotbar() {
+		LocalPlayer player = Minecraft.getInstance().player;
+		return playing() && !(get(Wire.Dungeon.class).practice() && player != null && player.hasInfiniteMaterials());
 	}
 
 	/** The last message of this type since the player entered, or null. */

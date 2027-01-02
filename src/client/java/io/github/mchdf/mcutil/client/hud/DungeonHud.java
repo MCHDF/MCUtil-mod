@@ -20,7 +20,8 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * Puts the HUD at the bottom of the screen in place of the vanilla hotbar, bars and action bar. A player who is down
- * has no use for slots and HP, so only the wave line and the notices stay.
+ * has no use for slots and HP, so only the wave line and the notices stay. In the practice room in creative mode the
+ * vanilla parts are back ({@link Session#dungeonHotbar}).
  */
 public final class DungeonHud {
 	private static final List<Identifier> REPLACED = List.of(VanillaHudElements.HOTBAR, VanillaHudElements.HEALTH_BAR,
@@ -69,13 +70,16 @@ public final class DungeonHud {
 			hud.model.clear();
 			hud.waves.clear();
 		});
-		REPLACED.forEach(part -> Hud.hide(part, Session::playing));
-		Hud.raise(VanillaHudElements.CHAT, UP, Session::playing);
-		Hud.raise(VanillaHudElements.AIR_BAR, UP, Session::playing);
+		REPLACED.forEach(part -> Hud.hide(part, Session::dungeonHotbar));
+		Hud.raise(VanillaHudElements.CHAT, UP, Session::dungeonHotbar);
+		Hud.raise(VanillaHudElements.AIR_BAR, UP, Session::dungeonHotbar);
 		Hud.add(hud::draw);
 	}
 
 	private void draw(GuiGraphicsExtractor graphics, View view) {
+		if (!Session.dungeonHotbar()) {
+			return;
+		}
 		Minecraft client = Minecraft.getInstance();
 		if (scale != client.getWindow().getGuiScale()) {
 			scale = client.getWindow().getGuiScale();

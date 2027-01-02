@@ -17,6 +17,7 @@ import net.minecraft.client.Options;
  * The keys of the HUD while playing in the dungeon, whatever the player has bound them to: the first four hotbar keys
  * use a consumable at once, or throw it away while the drop key is held. The weapon stays in the hand, so the other
  * hotbar keys, the wheel and the drop key alone do nothing. The relic's key is the vanilla one for swapping hands.
+ * Where the hotbar is left to the game ({@link Session#dungeonHotbar}), so are all of these but the relic's.
  */
 final class SlotKeys {
 	/** The slot of the weapon. */
@@ -38,7 +39,7 @@ final class SlotKeys {
 	}
 
 	private void tick(Minecraft client) {
-		if (!Session.playing() || client.player == null || client.player.isSpectator()) {
+		if (!Session.dungeonHotbar() || client.player == null || client.player.isSpectator()) {
 			return;
 		}
 		Options options = client.options;
