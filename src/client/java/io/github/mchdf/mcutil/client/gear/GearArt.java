@@ -1,8 +1,8 @@
 package io.github.mchdf.mcutil.client.gear;
 
 import io.github.mchdf.mcutil.client.pixel.Colors;
+import io.github.mchdf.mcutil.client.pixel.Icons;
 import io.github.mchdf.mcutil.client.pixel.Image;
-import io.github.mchdf.mcutil.client.pixel.Images;
 import io.github.mchdf.mcutil.client.pixel.Pixels;
 import java.util.HashMap;
 import java.util.Locale;
@@ -63,7 +63,7 @@ enum GearArt {
 		outlined(on, drawn, x, y);
 	}
 
-	/** A vanilla item as it looks in a slot, from the game's own textures or a resource pack's. */
+	/** An item as it looks in a slot, from the game's own textures or a resource pack's, or a picture of the mod's own; see {@link Icons#item}. */
 	static void item(Pixels on, String item, int x, int y) {
 		Pixels drawn = new Pixels(18, 18);
 		if (item.startsWith("leather_")) {
@@ -76,7 +76,7 @@ enum GearArt {
 	}
 
 	private static void lay(Pixels on, String texture, int tint) {
-		Image image = Images.get("minecraft:textures/item/" + texture + ".png");
+		Image image = Icons.item(texture);
 		// An animated texture has its frames below each other.
 		on.image(image, 0, 0, image.width(), image.width(), 1, 1, 16, 16, tint);
 	}

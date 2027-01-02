@@ -133,16 +133,16 @@ record Offer(int left, String kind, String name, int color, int tier, String tag
 	}
 
 	private static boolean melee(Wire.Weapon weapon) {
-		return !weapon.family().equals("bow") && !weapon.family().equals("resonance");
+		return !weapon.family().equals("dagger") && !weapon.family().equals("resonance");
 	}
 
 	private static String damage(Wire.Weapon weapon) {
-		return (weapon.family().equals("bow") ? "약 " : "") + number(weapon.damage());
+		return (weapon.family().equals("dagger") ? "약 " : "") + number(weapon.damage());
 	}
 
 	private static String pace(Wire.Weapon weapon) {
 		return switch (weapon.family()) {
-			case "bow" -> "당겨 쏘기";
+			case "dagger" -> number(weapon.speed()) + "초마다";
 			case "resonance" -> "충전 " + number(weapon.speed()) + "초";
 			default -> number(weapon.speed());
 		};

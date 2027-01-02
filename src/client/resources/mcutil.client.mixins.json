@@ -19,6 +19,7 @@
 		"GameRendererMixin",
 		"GuiMixin",
 		"HudMixin",
+		"ItemModelResolverMixin",
 		"KeyboardInputMixin",
 		"LevelRendererMixin",
 		"LightmapRenderStateExtractorMixin",

@@ -23,9 +23,9 @@ record Thing(Image picture, List<Face> faces, int width, int height, Kind kind) 
 		return new Thing(picture, Face.slab(picture), ITEM, ITEM, Kind.ITEM);
 	}
 
-	/** The picture of an item, 16 pixels to a side even if a resource pack has a finer one. */
-	private static Image vanilla(String name) {
-		Image picture = Images.get("minecraft:textures/item/" + name + ".png");
+	/** The picture of an item as {@link Icons#item} names it, 16 pixels to a side even if a resource pack has a finer one. */
+	private static Image picture(String name) {
+		Image picture = Icons.item(name);
 		if (picture.width() == ITEM && picture.height() == ITEM) {
 			return picture;
 		}
@@ -37,15 +37,16 @@ record Thing(Image picture, List<Face> faces, int width, int height, Kind kind) 
 	}
 
 	static Thing weapon(String family, int tier) {
-		return item(vanilla(switch (family) {
+		return item(picture(switch (family) {
 			case "sword", "axe" -> MATERIALS[Math.clamp(tier, 1, MATERIALS.length) - 1] + "_" + family;
+			case "dagger" -> "mcutil:item/dagger";
 			case "resonance" -> "echo_shard";
 			default -> family;
 		}));
 	}
 
 	static Thing armor(int tier) {
-		return item(vanilla(ARMOR[Math.clamp(tier, 0, ARMOR.length - 1)] + "_chestplate"));
+		return item(picture(ARMOR[Math.clamp(tier, 0, ARMOR.length - 1)] + "_chestplate"));
 	}
 
 	static Thing consumable(String id) {
@@ -55,7 +56,7 @@ record Thing(Image picture, List<Face> faces, int width, int height, Kind kind) 
 	/** A power-up as a card: a dark face, its edge in the colour of its rarity and the picture of its kind in the middle. */
 	static Thing power(String icon, int edge) {
 		int[] argb = new int[CARD_WIDTH * CARD_HEIGHT];
-		Image picture = vanilla(icon);
+		Image picture = picture(icon);
 		for (int y = 0; y < CARD_HEIGHT; y++) {
 			for (int x = 0; x < CARD_WIDTH; x++) {
 				int in = Math.min(Math.min(x, CARD_WIDTH - 1 - x), Math.min(y, CARD_HEIGHT - 1 - y));

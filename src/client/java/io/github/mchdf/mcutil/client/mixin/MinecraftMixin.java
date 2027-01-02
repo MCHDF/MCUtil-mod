@@ -2,6 +2,7 @@ package io.github.mchdf.mcutil.client.mixin;
 
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import io.github.mchdf.mcutil.client.relic.Reins;
+import io.github.mchdf.mcutil.client.weapon.DaggerHand;
 import io.github.mchdf.mcutil.client.weapon.Swings;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
@@ -23,7 +24,7 @@ abstract class MinecraftMixin {
 	@Shadow
 	public @Nullable LocalPlayer player;
 
-	/** A bow that is drawn stays drawn, and is loosed or drawn on once the player is back. */
+	/** A trident or a cannon that is held ready stays so, and is let go or held on once the player is back. */
 	@ModifyExpressionValue(method = "handleKeybinds",
 			at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;isUsingItem()Z", ordinal = 0))
 	private boolean mcutil$keepDrawn(boolean using) {
@@ -43,6 +44,7 @@ abstract class MinecraftMixin {
 			target = "Lnet/minecraft/client/player/LocalPlayer;swing(Lnet/minecraft/world/InteractionHand;Lnet/minecraft/world/item/component/SwingAnimation;Z)Z"))
 	private void mcutil$swing(CallbackInfoReturnable<Boolean> info) {
 		Swings.begin(player);
+		DaggerHand.swing();
 	}
 
 	@ModifyVariable(method = "continueAttack", at = @At("HEAD"), argsOnly = true)
@@ -54,6 +56,8 @@ abstract class MinecraftMixin {
 	private void mcutil$use(CallbackInfo info) {
 		if (Reins.held() != null) {
 			info.cancel();
+		} else {
+			DaggerHand.use();
 		}
 	}
 }

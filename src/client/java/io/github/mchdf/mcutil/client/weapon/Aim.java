@@ -31,6 +31,11 @@ final class Aim {
 		return Maths.unit(Maths.add(player.eye(), player.look(), FAR).subtract(muzzle(player)));
 	}
 
+	/** Whether the picture is what the one with the weapon sees with their own eyes. */
+	static boolean seenByOwner(Scene scene) {
+		return scene.own() && Minecraft.getInstance().options.getCameraType().isFirstPerson();
+	}
+
 	/** A place before a player's eyes: x to the right, y up, −z ahead. */
 	static Vec3 before(Body player, double x, double y, double z) {
 		Vec3 right = Maths.look(player.yaw() + Math.PI / 2, 0);

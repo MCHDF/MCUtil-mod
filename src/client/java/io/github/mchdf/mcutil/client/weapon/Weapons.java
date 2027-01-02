@@ -35,17 +35,21 @@ public final class Weapons {
 			return;
 		}
 		Flights.look(client.level);
+		DaggerHand.tick(client);
 		for (Player player : client.level.players()) {
 			Weapon weapon = Using.weapon(player);
 			if (weapon != null) {
 				hold(player.getId(), weapon);
+			}
+			Weapon daggers = Daggers.held(player);
+			if (daggers != null) {
+				Daggers.of(player.getId(), daggers);
 			}
 		}
 	}
 
 	private static void hold(int who, Weapon weapon) {
 		switch (weapon.family()) {
-			case BOW -> begin(who, new BowDraw(weapon));
 			case TRIDENT -> begin(who, new TridentRaise(weapon));
 			case RESONANCE -> begin(who, new CannonCharge(weapon));
 			default -> {
@@ -61,17 +65,10 @@ public final class Weapons {
 
 	private static void hear(Wire.WeaponFx fx) {
 		Weapon weapon = Weapon.of(fx.family(), fx.tier());
-		if (weapon == null) {
+		if (weapon == null || weapon.family() == Family.DAGGER && Daggers.hear(fx, weapon)) {
 			return;
 		}
 		switch (fx.act()) {
-			case "shot" -> {
-				boolean full = fx.n().getFirst() >= 1;
-				Flights.expect(fx.mobs().getFirst(), new ArrowFlight(fx.who(), weapon, full));
-				if (full) {
-					Strike.play(fx.who(), strike -> Bow.loose(strike, weapon));
-				}
-			}
 			case "thrown" -> {
 				Flights.expect(fx.mobs().getFirst(), new TridentFlight(fx.who(), weapon));
 				Strike.play(fx.who(), strike -> Trident.leave(strike, weapon));
@@ -82,7 +79,7 @@ public final class Weapons {
 				Strike.play(fx.who(), strike -> Cannon.fire(strike, weapon, end, fx.act().equals("echo"), fx.n().get(7)));
 			}
 			default -> {
-				if (weapon.family() == Family.BOW || weapon.family() == Family.TRIDENT) {
+				if (weapon.family() == Family.TRIDENT) {
 					land(fx);
 				}
 				Strike.play(fx.who(), strike -> strike(strike, weapon, fx));
@@ -90,10 +87,9 @@ public final class Weapons {
 		}
 	}
 
-	/** An arrow or a trident that does not go on behind the mob it has hit has ended its flight. */
+	/** A trident that does not go on behind the mob it has hit has ended its flight. */
 	private static void land(Wire.WeaponFx fx) {
 		if (fx.act().equals("hit") && fx.mobs().size() > 1 && fx.n().get(6) < 1) {
-			ArrowFlight.strike(fx.mobs().get(1), place(fx, 3));
 			TridentFlight.strike(fx.mobs().get(1));
 		}
 	}
@@ -136,28 +132,24 @@ public final class Weapons {
 
 	private static void hit(Strike strike, Weapon weapon, Body mob, Wire.WeaponFx fx) {
 		Vec3 direction = place(fx, 0);
-		boolean flown = fx.mobs().size() > 1;
 		switch (weapon.family()) {
 			case SWORD -> Sword.hit(strike, weapon, mob, direction);
 			case AXE -> Axe.hit(strike, weapon, mob, direction);
 			case TRIDENT -> {
-				if (flown) {
+				if (fx.mobs().size() > 1) {
 					Trident.hitThrown(strike, weapon, mob, direction, place(fx, 3));
 				} else {
 					Trident.hit(strike, weapon, mob, direction);
 				}
 			}
-			case BOW -> {
-				if (flown) {
-					Bow.hit(strike, weapon, mob, direction, place(fx, 3), fx.n().get(6) >= 1);
-				}
-			}
 			case RESONANCE -> Cannon.hit(strike, weapon, mob, direction, false);
+			case DAGGER -> {
+			}
 		}
 	}
 
 	/** Three of the message's numbers, as a place or a direction. */
-	private static Vec3 place(Wire.WeaponFx fx, int from) {
+	static Vec3 place(Wire.WeaponFx fx, int from) {
 		return new Vec3(fx.n().get(from), fx.n().get(from + 1), fx.n().get(from + 2));
 	}
 }

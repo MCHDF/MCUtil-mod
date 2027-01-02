@@ -5,6 +5,7 @@ import io.github.mchdf.mcutil.net.Wire;
 import io.github.mchdf.mcutil.net.Wire.GearNote;
 import io.github.mchdf.mcutil.net.Wire.GearPiece;
 import io.github.mchdf.mcutil.net.Wire.GearRow;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.function.Consumer;
@@ -21,6 +22,7 @@ public final class GearSample {
 		view.show(switch (state) {
 			case "novice" -> novice();
 			case "long" -> longest();
+			case "dagger" -> dagger();
 			default -> hero();
 		});
 		switch (state) {
@@ -122,6 +124,21 @@ public final class GearSample {
 						new GearRow("상위 인장", "+3", null, null), new GearRow("귀환의 깃털", "+2", null, null)),
 				List.of(new GearNote(null, null, "보상은 던전에서 나갈 때 받아요", null)),
 				"끝낸 1회차 보상은 지켜요. 이번 회차는 일반 인장 2개만 받아요.", false);
+	}
+
+	/** The same with 비도 and its power-ups. */
+	private static Wire.Gear dagger() {
+		Wire.Gear hero = hero();
+		List<GearPiece> pieces = new ArrayList<>(hero.pieces());
+		pieces.set(0, new GearPiece("WEAPON", "mcutil:item/dagger", "명장의 비도", null, 3, 6, "피해 9.5 · 출혈 I", List.of(
+				new GearNote("RED", "출혈 I", "적중 시 3초 동안 초당 피해 1 (최대 3중첩)", null),
+				new GearNote("SOFT", "던지기", "우클릭을 누르고 있으면 0.3초마다 한 자루씩 던져요", null),
+				new GearNote("SOFT", "부르기", "좌클릭하면 모두 돌아오며 한 번 더 베요", null))));
+		List<GearRow> powers = List.of(
+				power("멀티 샷", "1/2", "BLUE", "던질 때 25% 확률로 두 자루가 날아가요. 더 나온 비도도 꽂혔다가, 부를 때 한 번 더 베요"),
+				power("깊이 박기", "2/4", null, "한 몹에 꽂힌 비도 한 자루마다, 부를 때 그 몹이 받는 피해가 6% 늘어요"),
+				power("칼바람", "1/1", "BLUE", "네 자루 이상 부르면 2초 동안 비도가 둘레를 돌며 가까운 몹을 0.5초마다 베요"));
+		return new Wire.Gear(hero.place(), pieces, hero.stats(), powers, 4, hero.bag(), hero.bagNotes(), hero.quit(), hero.practice());
 	}
 
 	private static Wire.Gear novice() {

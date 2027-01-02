@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.function.Consumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
@@ -82,6 +83,13 @@ public final class Scene {
 		Minecraft client = Minecraft.getInstance();
 		Entity entity = client.level == null ? null : client.level.getEntity(id);
 		return entity == null ? null : Body.of(entity, partial(client, entity));
+	}
+
+	/** Which way somebody's body is turned, wherever they look; it counts as {@link Body#yaw}. */
+	public double turn(Body of) {
+		Minecraft client = Minecraft.getInstance();
+		return client.level != null && client.level.getEntity(of.id()) instanceof LivingEntity living
+				? (Mth.rotLerp(partial(client, living), living.yBodyRotO, living.yBodyRot) + 180) * Maths.RAD : of.yaw();
 	}
 
 	/** Whether whoever the effect belongs to has just raised their weapon for another blow. */

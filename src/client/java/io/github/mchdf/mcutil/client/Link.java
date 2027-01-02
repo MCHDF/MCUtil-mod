@@ -65,7 +65,7 @@ public final class Link {
 			greetings++;
 			String version = FabricLoader.getInstance().getModContainer(MCUtil.MOD_ID)
 					.map(mod -> mod.getMetadata().getVersion().getFriendlyString()).orElse("");
-			List<String> draws = Painter.works() ? List.of(QueenActs.ID) : List.of();
+			List<String> draws = Painter.works() ? List.of(Wire.DAGGER, QueenActs.ID) : List.of(Wire.DAGGER);
 			ClientPlayNetworking.send(new WirePayload(Wire.write(new Wire.Hello(Wire.VERSION, version, draws))));
 		}
 	}

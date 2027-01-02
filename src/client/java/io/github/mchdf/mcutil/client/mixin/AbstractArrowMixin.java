@@ -6,7 +6,7 @@ import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
-/** In the dungeon an arrow from a fully drawn bow leaves a trail of light instead of the game's stars. */
+/** In the dungeon an arrow flies without the stars of a critical one: 서리 사냥꾼 shoots such arrows, and its look is its own. */
 @Mixin(AbstractArrow.class)
 abstract class AbstractArrowMixin {
 	@ModifyExpressionValue(method = "tick", at = @At(value = "INVOKE",

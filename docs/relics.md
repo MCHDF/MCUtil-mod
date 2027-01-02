@@ -241,12 +241,14 @@ One press on a mob within 18 blocks. Not on bosses, riders or mounts. Cooldown 4
 No cooldown: five cells to fill.
 
 - The beat runs in the mod: every 1.05 s, from when the relic is put on.
-- → `beat`: sent right before the attack itself when the player attacks (melee), looses an arrow or trident, or
-  releases the cannon within 0.13 s of a beat. The plugin takes a hit whose attack lies within 3 ticks of a `beat` as
-  one on the beat. It takes no more beats than there are.
+- → `beat`: sent right before the attack itself when the player attacks (melee), throws a dagger or a trident, calls the
+  daggers back, or releases the cannon within 0.2 s of a beat. The plugin takes a hit whose attack lies within 3 ticks of a `beat` as
+  one on the beat. It takes no more beats than there are: a `beat` less than 10 ticks after the first on a beat is another attack
+  on that same beat, which hurts more as well but fills no second cell.
 - ← `beat` `[cells, of 5]` `mobs` the mob: a hit on the beat, ×1.4 (every hit of that attack), one cell more. Sound:
   warden's heartbeat, higher with every cell.
-- ← `miss` `[cells, of 5]`: a hit beside the beat; one cell fewer. Not sent when there was none to lose.
+- ← `miss` `[cells, of 5]`: an attack beside the beat has hit; one cell fewer. Not sent when there was none to lose, nor for a
+  thrown dagger: those come too often to keep to the beat. Calling the daggers back is an attack like any other.
 - → `use`: with five cells.
 - ← `use` `[x, y, z, radius 7, 0.045]` `mobs` in the radius: the heart bursts and is empty. The wave reaches a mob
   0.045 s for every block later: ×1.6, thrown, dazed 1 s. The player is healed by 3. Sound: heartbeat, explosion.
