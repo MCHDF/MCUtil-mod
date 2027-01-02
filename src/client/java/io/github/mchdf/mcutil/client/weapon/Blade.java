@@ -278,6 +278,11 @@ final class Blade {
 		return state == State.HOME;
 	}
 
+	/** Whether it is out and has not been called back. */
+	boolean out() {
+		return state != State.HOME && state != State.COMING;
+	}
+
 	/** Whether it is on its way out or back, its tip ahead. */
 	boolean flying() {
 		return state == State.FLYING || coming();
