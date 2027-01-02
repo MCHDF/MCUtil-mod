@@ -5,6 +5,12 @@ public final class Icons {
 	private Icons() {
 	}
 
+	/** A vanilla item by its name, or with {@code "mcutil:"} before it a picture of the mod's own by its place under textures/. */
+	public static Image item(String name) {
+		return Images.get(name.startsWith("mcutil:") ? "mcutil:textures/" + name.substring("mcutil:".length()) + ".png"
+				: "minecraft:textures/item/" + name + ".png");
+	}
+
 	/** A consumable, 16 by 16: one of its pixels on one GUI pixel. */
 	public static Image consumable(String id) {
 		return Images.get("mcutil:textures/icon/consumable/" + id + ".png");

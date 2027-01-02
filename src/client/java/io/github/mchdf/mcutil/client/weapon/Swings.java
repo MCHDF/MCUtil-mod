@@ -33,7 +33,7 @@ public final class Swings {
 			return;
 		}
 		Weapon weapon = Weapon.of(who.getMainHandItem());
-		if (weapon == null || weapon.family() == Family.BOW || weapon.family() == Family.RESONANCE) {
+		if (weapon == null || weapon.family() == Family.DAGGER || weapon.family() == Family.RESONANCE) {
 			return;
 		}
 		Arm arm = ARMS.computeIfAbsent(who.getId(), id -> new Arm());

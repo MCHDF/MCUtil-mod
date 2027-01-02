@@ -4,7 +4,6 @@
 	"compatibilityLevel": "JAVA_25",
 	"client": [
 		"AbstractArrowAccessor",
-		"AbstractArrowMixin",
 		"AccessibilityOptionsScreenMixin",
 		"ArmedEntityRenderStateMixin",
 		"AvatarRendererMixin",
@@ -19,6 +18,7 @@
 		"GameRendererMixin",
 		"GuiMixin",
 		"HudMixin",
+		"ItemModelResolverMixin",
 		"KeyboardInputMixin",
 		"LevelRendererMixin",
 		"LightmapRenderStateExtractorMixin",

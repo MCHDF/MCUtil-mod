@@ -12,6 +12,7 @@ import java.util.function.UnaryOperator;
 public final class ShopScenes {
 	private static final Wire.Weapon SWORD = weapon("sword", 3, "명장의 검", 9, 1.6, trait("bleed", "출혈", 1, "적중 시 3초 동안 초당 피해 1 (최대 3중첩)"));
 	private static final Wire.Weapon AXE = weapon("axe", 3, "명장의 도끼", 15, .9, trait("knockback", "넉백", 1, "밀치기 1단계만큼 밀어내요"));
+	private static final Wire.Weapon DAGGER = weapon("dagger", 3, "명장의 비도", 9.5, .3, trait("bleed", "출혈", 1, "적중 시 3초 동안 초당 피해 1 (최대 3중첩)"));
 
 	private ShopScenes() {
 	}
@@ -28,6 +29,7 @@ public final class ShopScenes {
 		scene(preview, "shop-reroll", 1440, 810, shop -> shop, window -> move(window, 7));
 		scene(preview, "shop-heal", 1440, 810, shop -> shop, window -> move(window, 3));
 		scene(preview, "shop-power", 1440, 810, shop -> shop, window -> move(window, 6));
+		scene(preview, "shop-dagger", 1440, 810, shop -> ownPowers(with(shop, 520, 1, DAGGER)), window -> move(window, 6));
 		scene(preview, "shop-1080", 1920, 1080, shop -> shop, window -> move(window, 2));
 		scene(preview, "shop-720", 1280, 720, shop -> shop, window -> move(window, 2));
 		scene(preview, "shop-small", 854, 480, shop -> shop, window -> move(window, 2));
@@ -98,8 +100,8 @@ public final class ShopScenes {
 						weapon("sword", 4, "전승의 검", 11, 1.6, trait("fire", "화염", 2, "5초 동안 불붙음. 불타는 적에게 피해 +15%")), null, null),
 				new Wire.Good(1, "WEAPON", "명장의 도끼", 1, false, 210, 210, 35, 175, 110, null,
 						weapon("axe", 3, "명장의 도끼", 15, .9, trait("knockback", "넉백", 1, "맞은 적을 밀어내요")), null, null),
-				new Wire.Good(2, "WEAPON", "전승의 활", 1, true, 345, 240, 35, 205, 135, null,
-						weapon("bow", 4, "전승의 활", 13, 0, trait("pierce", "관통", 2, "적 2명을 더 뚫어요"), trait("frost", "냉기", 2, "3초 동안 크게 느려져요")), null, null),
+				new Wire.Good(2, "WEAPON", "전승의 비도", 1, true, 345, 240, 35, 205, 135, null,
+						weapon("dagger", 4, "전승의 비도", 13, .3, trait("pierce", "관통", 2, "적 2명을 더 뚫어요"), trait("frost", "냉기", 2, "3초 동안 크게 느려져요")), null, null),
 				new Wire.Good(3, "HEAL", "회복 물약", 3, false, 15, 15, 0, 15, -1, null, null, null,
 						new Wire.Supply("heal", 0, "흔함", "마시면 최대 체력의 30%를 바로 회복해요", 3, 5, null, null, null)),
 				new Wire.Good(4, "CONSUMABLE", "폭탄", 2, false, 35, 35, 0, 35, -1, null, null, null,
@@ -122,6 +124,20 @@ public final class ShopScenes {
 			goods.set(place, new Wire.Good(good.entry(), good.kind(), good.name(), 0, false, 0, 0, 0, 0, -1, null, good.weapon(), null, good.supply()));
 		}
 		return new Wire.Shop(true, shop.id(), shop.rerolls(), shop.rerollPrice(), shop.rerollNext(), shop.silver(), shop.tokens(), goods, shop.worn(), shop.wornArmor());
+	}
+
+	/** One of the power-ups of 비도 lies on the counter, and two more where the potions are. */
+	private static Wire.Shop ownPowers(Wire.Shop shop) {
+		List<Wire.Good> goods = new ArrayList<>(shop.goods());
+		goods.set(6, power(5, "깊이 박기", "deep_stab", 0, "보통", "한 몹에 꽂힌 비도 한 자루마다, 부를 때 그 몹이 받는 피해가 늘어요", "한 자루마다", "+3%", "+6%"));
+		goods.set(3, power(3, "멀티 샷", "multi_shot", 1, "귀함", "던질 때 두 자루가 날아가기도 해요. 더 나온 비도도 꽂혔다가, 부를 때 한 번 더 베요", "확률", "+25%", "+50%"));
+		goods.set(4, power(4, "칼바람", "whirl", 1, "귀함", "네 자루 이상 부르면 2초 동안 비도가 둘레를 돌며 가까운 몹을 0.5초마다 베요", null, null, null));
+		return new Wire.Shop(true, shop.id(), shop.rerolls(), shop.rerollPrice(), shop.rerollNext(), shop.silver(), shop.tokens(), goods, shop.worn(), shop.wornArmor());
+	}
+
+	private static Wire.Good power(int entry, String name, String icon, int rarity, String tag, String text, String value, String now, String next) {
+		return new Wire.Good(entry, "POWER", name, 1, false, 280, 280, 0, 280, 195, null, null, null,
+				new Wire.Supply("mcutil:icon/power/" + icon, rarity, tag, text, 1, 2, value, now, next));
 	}
 
 	private static Wire.Weapon weapon(String family, int tier, String name, double damage, double speed, Wire.Trait... traits) {

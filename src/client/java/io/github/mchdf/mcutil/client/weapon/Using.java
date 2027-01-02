@@ -6,7 +6,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.LivingEntity;
 import org.jspecify.annotations.Nullable;
 
-/** A weapon that is being drawn, raised or charged. */
+/** A weapon that is being raised or charged. */
 final class Using {
 	private static final double TICKS = 20;
 	private static final int BACK = 0x8C150B0F;
@@ -29,7 +29,7 @@ final class Using {
 		return living.getTicksUsingItem(client.getDeltaTracker().getGameTimeDeltaPartialTick(false)) / TICKS;
 	}
 
-	/** A ring around the crosshair that says how far a bow is drawn or a shot is charged. */
+	/** A ring around the crosshair that says how far a shot is charged. */
 	static void gauge(View view, Pixels px, double k, int color) {
 		double x = view.width() / 2.0;
 		double y = view.height() / 2.0;

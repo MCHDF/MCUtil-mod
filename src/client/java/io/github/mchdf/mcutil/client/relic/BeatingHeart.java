@@ -98,7 +98,7 @@ public final class BeatingHeart implements Placed {
 	/** Whether the player has already heard that all cells are full. */
 	private boolean told;
 
-	/** The player attacks, looses an arrow or releases the cannon at this very moment. */
+	/** The player attacks, throws or calls back a dagger, or releases the cannon at this very moment. */
 	public static void attack() {
 		LocalPlayer player = Minecraft.getInstance().player;
 		BeatingHeart heart = player == null ? null : Effects.find(BeatingHeart.class, player.getId());

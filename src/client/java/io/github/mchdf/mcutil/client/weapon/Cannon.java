@@ -12,7 +12,6 @@ import io.github.mchdf.mcutil.client.fx.Scene;
 import io.github.mchdf.mcutil.client.fx.Style;
 import java.util.ArrayList;
 import java.util.List;
-import net.minecraft.client.Minecraft;
 import net.minecraft.world.phys.Vec3;
 
 /** 공명포: a wave of sound along a line, and half a second later its smaller, violet echo. */
@@ -29,16 +28,11 @@ final class Cannon {
 		Scene scene = strike.scene();
 		Vec3 from = Aim.muzzle(scene.me());
 		Light c = echo ? Hues.ECHO : Hues.WAVE;
-		strike.show(LIFE, new Beam(from, end, weapon.force(), c, echo, over, seenByOwner(scene), Maths.rnd(0, 9)));
+		strike.show(LIFE, new Beam(from, end, weapon.force(), c, echo, over, Aim.seenByOwner(scene), Maths.rnd(0, 9)));
 		scene.burst(end, echo ? 8 : 16, Pieces.drops(c).life(.5).gravity(2));
 		if (!echo) {
 			scene.shake(.2);
 		}
-	}
-
-	/** Whether the picture is what the one who fires sees with their own eyes. Only then does the wave bend all of it. */
-	private static boolean seenByOwner(Scene scene) {
-		return scene.own() && Minecraft.getInstance().options.getCameraType().isFirstPerson();
 	}
 
 	/** The wave needs a moment to reach the mob. */

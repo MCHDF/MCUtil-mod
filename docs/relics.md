@@ -241,8 +241,8 @@ One press on a mob within 18 blocks. Not on bosses, riders or mounts. Cooldown 4
 No cooldown: five cells to fill.
 
 - The beat runs in the mod: every 1.05 s, from when the relic is put on.
-- → `beat`: sent right before the attack itself when the player attacks (melee), looses an arrow or trident, or
-  releases the cannon within 0.13 s of a beat. The plugin takes a hit whose attack lies within 3 ticks of a `beat` as
+- → `beat`: sent right before the attack itself when the player attacks (melee), throws a dagger or a trident, calls the
+  daggers back, or releases the cannon within 0.13 s of a beat. The plugin takes a hit whose attack lies within 3 ticks of a `beat` as
   one on the beat. It takes no more beats than there are.
 - ← `beat` `[cells, of 5]` `mobs` the mob: a hit on the beat, ×1.4 (every hit of that attack), one cell more. Sound:
   warden's heartbeat, higher with every cell.
