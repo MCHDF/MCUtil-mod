@@ -115,9 +115,14 @@ final class Daggers implements Placed {
 		return (int) six.stream().filter(Blade::home).count();
 	}
 
-	/** Whether one can be called back. */
-	boolean out() {
+	/** Whether one is away from its place. */
+	private boolean out() {
 		return ready() < COUNT || !extras.isEmpty();
+	}
+
+	/** Whether one can be called back: it is out, and not on its way back already. */
+	boolean callable() {
+		return all().anyMatch(blade -> !blade.home() && !blade.coming());
 	}
 
 	/** Whether one has left the hand a moment ago, and the next is not there yet. */

@@ -82,7 +82,7 @@ public final class DaggerHand {
 	public static void swing() {
 		Minecraft client = Minecraft.getInstance();
 		Daggers daggers = client.player == null || Daggers.held(client.player) == null ? null : mine();
-		if (daggers != null && daggers.out() && !(client.hitResult instanceof EntityHitResult)) {
+		if (daggers != null && daggers.callable() && !(client.hitResult instanceof EntityHitResult)) {
 			BeatingHeart.attack();
 		}
 	}
